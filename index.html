@@ -62,6 +62,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #crosshair .l,#crosshair .r{height:2px;width:9px;top:-1px}
 #crosshair .dot{width:2px;height:2px;left:-1px;top:-1px}
 #crosshair.hide{display:none}
+#reloadRing{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;opacity:0;transition:opacity .15s;pointer-events:none;transform:rotate(-90deg)}
+#reloadRing.on{opacity:1}
+#reloadRing circle{fill:none;stroke-width:2.5;stroke-linecap:round}
+#reloadRing .bg{stroke:rgba(0,0,0,.45)}
+#reloadRing .fg{stroke:var(--amber);stroke-dasharray:150.8;stroke-dashoffset:150.8;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
+#reloadRing.clear .fg{stroke:#ff8a6b}
+.tbtn.need{border-color:var(--amber);color:var(--amber);animation:needR 1.8s ease-in-out infinite}
+@keyframes needR{0%,100%{box-shadow:0 0 0 0 rgba(255,178,63,0)}50%{box-shadow:0 0 0 5px rgba(255,178,63,.28)}}
+@media (prefers-reduced-motion:reduce){.tbtn.need{animation:none;box-shadow:0 0 0 3px rgba(255,178,63,.25)}}
 #hitmarker{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}
 #hitmarker::before,#hitmarker::after{content:"";position:absolute;left:50%;top:0;width:2px;height:100%;margin-left:-1px;background:linear-gradient(to bottom,currentColor 0 34%,transparent 34% 66%,currentColor 66%);}
 #hitmarker::before{transform:rotate(45deg)}#hitmarker::after{transform:rotate(-45deg)}
@@ -424,6 +433,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <canvas id="compass" width="1120" height="88"></canvas>
     <div id="minimapWrap"><canvas id="minimap" width="360" height="360"></canvas></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
+    <svg id="reloadRing" viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="24"/><circle class="fg" cx="28" cy="28" r="24"/></svg>
     <div id="hitmarker"></div>
     <div id="killTag"></div>
     <div id="dmgInd"></div>
@@ -4678,9 +4688,10 @@ function equip(i, instant = false) {
 }
 function startReload() {
   const w = WEAPON.cur;
-  if (w && w.jam && w.reloadT <= 0 && WEAPON.switchT <= 0) { w.jam = false; w.clearing = true; w.reloadT = 0.9; sfxClick(1500, 0.18, 0.15); sfxClick(2400, 0.16, 0.55); return; }
+  if (w && w.jam && w.reloadT <= 0 && WEAPON.switchT <= 0) { w.jam = false; w.clearing = true; w.reloadT = w.reloadDur = 0.9; sfxClick(1500, 0.18, 0.15); sfxClick(2400, 0.16, 0.55); return; }
   if (!w || w.reloadT > 0 || w.mag >= w.def.mag || w.reserve <= 0 || WEAPON.switchT > 0) return;
-  w.reloadT = w.def.reload * (w.mag === 0 ? 1.15 : 1);
+  w.reloadT = w.reloadDur = w.def.reload * (w.mag === 0 ? 1.15 : 1);
+  updateWeaponHUD();
   sfxReload(w.def);
 }
 const _dir = new V3(), _hp = new V3(), _mz = new V3(), _ej = new V3();
@@ -4791,6 +4802,7 @@ function weaponUpdate(dt) {
     w.reloadT -= dt;
     if (w.reloadT <= 0) { if (w.clearing) { w.clearing = false; w.reloadT = 0; } else { const need = def.mag - w.mag, take = Math.min(need, w.reserve); w.mag += take; w.reserve -= take; w.reloadT = 0; } updateWeaponHUD(); }
   }
+  reloadRingUpdate(w);
   const canAct = P.alive && !ui && WEAPON.switchT <= 0 && STATE.mode === 'playing';
   const kb = SETTINGS.ctrl === 'keys';
   const adsWant = canAct && (INPUT.mouseAds || INPUT.tAds || (kb && key('KeyK'))) && !P.sprinting && w.reloadT <= 0 && P.healT <= 0;
@@ -4834,7 +4846,7 @@ function weaponUpdate(dt) {
   // reload pose & mag animation
   const m = w.model;
   if (w.reloadT > 0) {
-    const k = 1 - w.reloadT / (def.reload * (1.0));
+    const k = 1 - w.reloadT / (w.reloadDur || def.reload);
     const env = Math.sin(clamp(k, 0, 1) * Math.PI);
     rz += env * 0.45; rx += env * 0.15; y += -env * 0.02; x += -env * 0.012;
     const md = k < 0.25 ? k / 0.25 : k < 0.55 ? 1 : k < 0.7 ? 1 - (k - 0.55) / 0.15 : 0;
@@ -5609,11 +5621,23 @@ function banner(big, small, dur = 3.5) {
   const b = $('banner'); b.querySelector('.big').textContent = big; b.querySelector('.small').textContent = small || '';
   b.style.opacity = '1'; clearTimeout(b._t); b._t = setTimeout(() => (b.style.opacity = '0'), dur * 1000);
 }
+// reload progress ring around the crosshair (phones: no need to read the small weapon panel)
+const RR = { el: null, fg: null, on: false, last: -1 };
+function reloadRingUpdate(w) {
+  if (!RR.el) { RR.el = $('reloadRing'); RR.fg = RR.el && RR.el.querySelector('.fg'); if (!RR.el) return; }
+  const on = w.reloadT > 0 && PLAYER.alive && STATE.mode === 'playing';
+  if (on !== RR.on) { RR.on = on; RR.el.classList.toggle('on', on); RR.el.classList.toggle('clear', !!w.clearing); RR.last = -1; }
+  if (!on) return;
+  const k = clamp(1 - w.reloadT / (w.reloadDur || w.def.reload), 0, 1);
+  const q = Math.round(k * 60); if (q === RR.last) return; RR.last = q;
+  RR.fg.style.strokeDashoffset = (150.8 * (1 - q / 60)).toFixed(1);
+}
 function updateWeaponHUD() {
   const w = WEAPON.cur; if (!w) return;
   $('wName').textContent = w.def.name;
   const a = $('wAmmo'); a.innerHTML = `${w.mag}<small> / ${w.reserve}</small>`;
   a.classList.toggle('low', w.mag <= Math.ceil(w.def.mag * 0.2));
+  const tr = $('tReload'); if (tr) tr.classList.toggle('need', !!w.jam || (w.reloadT <= 0 && w.reserve > 0 && w.mag <= Math.ceil(w.def.mag * 0.2)));
   $('wMode').innerHTML = (w.jam ? '<b style="color:#ff6b6b">卡壳 · [R]</b>' : w.reloadT > 0 ? (w.clearing ? '排除故障…' : '换弹中…') : w.def.modes[w.mode]) + ` · <span style="color:${w.dur < 60 ? '#ff8a6b' : 'inherit'}">耐久 ${Math.round(w.dur)}%</span>`;
   $('wSlots').innerHTML = WEAPON.list.map((x, i) => `<span class="${i === WEAPON.idx ? 'on' : ''}">${i + 1} ${x.def.short}</span>`).join('');
 }
