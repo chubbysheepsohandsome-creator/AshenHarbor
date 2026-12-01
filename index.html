@@ -118,18 +118,19 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 /* ---------- touch ---------- */
 #touch{position:absolute;inset:0;pointer-events:none}
 #touch .zone{position:absolute;pointer-events:auto}
-#lookZone{right:0;top:0;bottom:0;left:40%}
-#moveZone{left:0;top:30%;bottom:0;width:40%}
+#lookZone{right:0;top:0;bottom:0;left:42%}
+#moveZone{left:0;top:22%;bottom:0;width:42%}
 #stick{position:absolute;width:130px;height:130px;margin:-65px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.18);opacity:.0;pointer-events:none;transition:opacity .15s}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.35)}
 #stick.on{opacity:1}
 #stick.sprint{border-color:var(--amber)}
-.tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);background:rgba(10,12,11,.5);display:flex;align-items:center;justify-content:center;font-family:var(--f-display);font-size:13px;font-weight:600;letter-spacing:.04em;color:rgba(255,255,255,.9);touch-action:none;-webkit-tap-highlight-color:transparent;transform:translateZ(0)}
+.tbtn{position:absolute;pointer-events:auto;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(10,12,11,.42);display:flex;align-items:center;justify-content:center;font-family:var(--f-display);font-size:13px;font-weight:600;letter-spacing:.04em;color:rgba(255,255,255,.9);touch-action:none;-webkit-tap-highlight-color:transparent;transform:translateZ(0)}
 .tbtn.on{border-color:var(--amber);color:var(--amber)}
 .tbtn:active,.tbtn.press{background:rgba(255,178,63,.25)}
-.tbtn.fire{width:88px;height:88px;font-size:15px;border-color:rgba(255,120,90,.7)}
-.tbtn.m{width:60px;height:60px}
+.tbtn.fire{width:92px;height:92px;font-size:15px;border-color:rgba(255,120,90,.7)}
+.tbtn.m{width:58px;height:58px}
 .tbtn.s{width:46px;height:46px;font-size:11.5px}
+#tInteract{width:64px!important;height:64px!important}
 .tbtn.sq{border-radius:10px}
 .tbtn svg{width:46%;height:46%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;filter:none}
 .tbtn.fire svg{width:44%;height:44%}
@@ -437,21 +438,21 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div class="zone" id="moveZone"></div>
     <div class="zone" id="lookZone"></div>
     <div id="stick"><i></i></div>
-    <button aria-label="开火" class="tbtn fire" id="tFire" style="right:calc(48px + env(safe-area-inset-right,0px));bottom:calc(110px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
-    <button aria-label="开火" class="tbtn m" id="tFire2" style="left:calc(28px + env(safe-area-inset-left,0px));top:calc(42% - 30px)"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
-    <button aria-label="瞄准" class="tbtn m" id="tAds" style="right:calc(158px + env(safe-area-inset-right,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle class="f" cx="12" cy="12" r="1.6"/></svg></button>
-    <button aria-label="跳" class="tbtn m" id="tJump" style="right:calc(34px + env(safe-area-inset-right,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7"/><path d="M5 19l7-7 7 7"/></svg></button>
-    <button aria-label="蹲" class="tbtn m" id="tCrouch" style="right:calc(108px + env(safe-area-inset-right,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 5l7 7 7-7"/><path d="M5 12l7 7 7-7"/></svg></button>
-    <button aria-label="换弹" class="tbtn m" id="tReload" style="right:calc(182px + env(safe-area-inset-right,0px));bottom:calc(60px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg></button>
-    <button aria-label="切枪" class="tbtn s" id="tSwap" style="right:calc(240px + env(safe-area-inset-right,0px));bottom:calc(130px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/></svg></button>
-    <button aria-label="治疗" class="tbtn s" id="tHeal" style="right:calc(250px + env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/></svg></button>
-    <button aria-label="绷带" class="tbtn s" id="tBand" style="right:calc(250px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 15l10-10 4 4-10 10z"/><path d="M9 11l1 1M11 9l1 1M13 13l-1-1"/></svg></button>
-    <button aria-label="手雷" class="tbtn s" id="tFrag" style="right:calc(298px + env(safe-area-inset-right,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M10 6h4v3h-4zM14 6l3-2"/></svg></button>
-    <button aria-label="插板" class="tbtn s" id="tPlate" style="right:calc(298px + env(safe-area-inset-right,0px));bottom:calc(102px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.6-3.4 8.4-8 9.8-4.6-1.4-8-5.2-8-9.8V5.5z"/><path d="M8.5 12h7"/></svg></button>
+    <button aria-label="开火" class="tbtn fire" id="tFire" style="right:calc(36px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
+    <button aria-label="开火" class="tbtn m" id="tFire2" style="left:calc(26px + env(safe-area-inset-left,0px));top:calc(38% - 30px)"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
+    <button aria-label="瞄准" class="tbtn m" id="tAds" style="right:calc(166px + env(safe-area-inset-right,0px));bottom:calc(158px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle class="f" cx="12" cy="12" r="1.6"/></svg></button>
+    <button aria-label="跳" class="tbtn m" id="tJump" style="right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7"/><path d="M5 19l7-7 7 7"/></svg></button>
+    <button aria-label="蹲" class="tbtn m" id="tCrouch" style="right:calc(92px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 5l7 7 7-7"/><path d="M5 12l7 7 7-7"/></svg></button>
+    <button aria-label="换弹" class="tbtn m" id="tReload" style="right:calc(146px + env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg></button>
+    <button aria-label="切枪" class="tbtn s" id="tSwap" style="right:calc(214px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/></svg></button>
+    <button aria-label="治疗" class="tbtn s" id="tHeal" style="right:calc(270px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/></svg></button>
+    <button aria-label="绷带" class="tbtn s" id="tBand" style="right:calc(326px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 15l10-10 4 4-10 10z"/><path d="M9 11l1 1M11 9l1 1M13 13l-1-1"/></svg></button>
+    <button aria-label="手雷" class="tbtn s" id="tFrag" style="right:calc(214px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M10 6h4v3h-4zM14 6l3-2"/></svg></button>
+    <button aria-label="插板" class="tbtn s" id="tPlate" style="right:calc(382px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.6-3.4 8.4-8 9.8-4.6-1.4-8-5.2-8-9.8V5.5z"/><path d="M8.5 12h7"/></svg></button>
     <button aria-label="搜索" class="tbtn m" id="tInteract" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/></svg></button>
-    <button aria-label="背包" class="tbtn s sq" id="tBag" style="right:calc(212px + env(safe-area-inset-right,0px));top:calc(18px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="14" rx="3"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/><path d="M8.5 13.5h7v4h-7z"/></svg></button>
-    <button aria-label="地图" class="tbtn s sq" id="tMap" style="right:calc(212px + env(safe-area-inset-right,0px));top:calc(72px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg></button>
-    <button aria-label="暂停" class="tbtn s sq" id="tPause" style="left:50%;margin-left:-23px;top:calc(62px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></svg></button>
+    <button aria-label="背包" class="tbtn s sq" id="tBag" style="right:calc(132px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="14" rx="3"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/><path d="M8.5 13.5h7v4h-7z"/></svg></button>
+    <button aria-label="地图" class="tbtn s sq" id="tMap" style="right:calc(184px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg></button>
+    <button aria-label="暂停" class="tbtn s sq" id="tPause" style="right:calc(236px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></svg></button>
   </div>
 
   <div id="lootPanel" class="sheet" hidden>
@@ -700,8 +701,8 @@ const SETTINGS = Object.assign({
 function saveSettings() { store.set('settings', SETTINGS); }
 
 const QUALITY = {
-  low:    { pr: 0.7,  shadows: false, shadowSize: 1024, shadowRange: 45,  bloom: false, ao: false, refl: false, reflScale: 0,    msaa: 0, hint: '关闭阴影、反射与后期，适合老款平板或核显。' },
-  medium: { pr: 1.0,  shadows: true,  shadowSize: 2048, shadowRange: 55,  bloom: true,  ao: false, refl: false, reflScale: 0,    msaa: IS_TOUCH ? 2 : 4, hint: '2K 软阴影 + 泛光 + 电影调色 + 环境光照烘焙。iPad 推荐。' },
+  low:    { pr: IS_TOUCH ? 1.4 : 0.8,  shadows: false, shadowSize: 1024, shadowRange: 45,  bloom: false, ao: false, refl: false, reflScale: 0,    msaa: 0, hint: '关闭阴影、反射与后期，适合老款平板或核显。' },
+  medium: { pr: IS_TOUCH ? 1.6 : 1.0,  shadows: true,  shadowSize: 2048, shadowRange: 55,  bloom: true,  ao: false, refl: false, reflScale: 0,    msaa: IS_TOUCH ? 2 : 4, hint: '2K 软阴影 + 泛光 + 电影调色 + 环境光照烘焙。iPad 推荐。' },
   high:   { pr: 1.35, shadows: true,  shadowSize: 4096, shadowRange: 80,  bloom: true,  ao: true, aoSamples: 8, refl: true,  reflScale: 0.5,  msaa: IS_TOUCH ? 2 : 4, hint: '加入 GTAO 环境光遮蔽、实时平面反射（积水/湿地面）与 4K 阴影。M 系列 iPad 与独显电脑可用。' },
   ultra:  { pr: 2.0,  shadows: true,  shadowSize: 4096, shadowRange: 110, bloom: true,  ao: true,  refl: true,  reflScale: 0.75, msaa: 4, hint: '光追级：GTAO 地平线环境光遮蔽 + 高精度实时反射 + 4K 软阴影 + 原生分辨率。需要较强显卡。' },
 };
@@ -3141,7 +3142,7 @@ function applyQuality(rebuild = true) {
   if (dustPoints) dustPoints.material.uniforms.uScale.value = innerHeight * basePR();
 }
 function setDynRes(s) {
-  drScale = clamp(s, 0.5, 1);
+  drScale = clamp(s, IS_TOUCH ? 0.78 : 0.5, 1);
   const pr = basePR() * drScale;
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);
@@ -6697,7 +6698,7 @@ function frame() {
     if (SETTINGS.showFps) { $('fps').hidden = false; $('fps').textContent = `${(1000 / ms).toFixed(0)} FPS · ${ms.toFixed(1)}ms · 渲染 ${(drScale * 100).toFixed(0)}% · ${renderer.info.render.calls} DC`; }
     if (SETTINGS.dynRes && STATE.mode === 'playing' && TIME - perf.lastAdj > (IS_TOUCH ? 1 : 2)) {
       const hi = IS_TOUCH ? 19 : 24, lo = IS_TOUCH ? 13.5 : 14.5;
-      if (ms > hi && drScale > 0.5) { setDynRes(drScale - (ms > 30 ? 0.15 : 0.1)); perf.lastAdj = TIME; }
+      if (ms > hi && drScale > (IS_TOUCH ? 0.78 : 0.5)) { setDynRes(drScale - (ms > 30 ? 0.15 : 0.1)); perf.lastAdj = TIME; }
       else if (ms < lo && drScale < 1) { setDynRes(drScale + 0.05); perf.lastAdj = TIME; }
     }
     perf.fpsAcc = 0; perf.fpsN = 0;
