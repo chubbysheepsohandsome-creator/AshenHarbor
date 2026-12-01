@@ -585,6 +585,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
         <div class="field"><label for="sVol">音量 <span class="mono" id="sVolV"></span></label><input type="range" id="sVol" min="0" max="1" step="0.05"></div>
       </div>
       <div class="row2">
+        <div class="field"><span class="fl">触屏辅助瞄准</span><div class="seg" id="aaSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
         <div class="field"><span class="fl">动态分辨率</span><div class="seg" id="dynSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
         <div class="field"><span class="fl">帧率显示</span><div class="seg" id="fpsSeg"><button data-v="1">显示</button><button data-v="0">隐藏</button></div></div>
       </div>
@@ -696,7 +697,7 @@ const store = {
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 const DPR = window.devicePixelRatio || 1;
 const SETTINGS = Object.assign({
-  quality: IS_TOUCH ? (Math.min(screen.width, screen.height) < 600 ? 'low' : 'medium') : 'high', sens: 1, touchSens: 1, fov: 78, volume: 0.8, showFps: false, dynRes: true, difficulty: 'normal', ctrl: 'mouse',
+  quality: IS_TOUCH ? (Math.min(screen.width, screen.height) < 600 ? 'low' : 'medium') : 'high', sens: 1, touchSens: 1, aimAssist: true, fov: 78, volume: 0.8, showFps: false, dynRes: true, difficulty: 'normal', ctrl: 'mouse',
 }, store.get('settings', {}));
 function saveSettings() { store.set('settings', SETTINGS); }
 
@@ -2628,6 +2629,36 @@ function raycast(ox, oy, oz, dx, dy, dz, tmax, bullet = false) {
   HIT.nx = bax === 0 ? -Math.sign(dx) : 0; HIT.ny = bax === 1 ? -Math.sign(dy) : 0; HIT.nz = bax === 2 ? -Math.sign(dz) : 0;
   return bc ? best : Infinity;
 }
+// ---- touch aim assist (slowdown near targets, gentle magnetism while firing/ADS, snap on ADS) ----
+const AIM = { slow: 1, t: null, tT: 0, adsWas: false };
+function aimAssist(dt) {
+  AIM.slow = 1;
+  if (!(IS_TOUCH && touchMode) || SETTINGS.aimAssist === false || !WEAPON.cur) return;
+  const cp = camera.position, cyaw = P.yaw, cpit = P.pitch;
+  AIM.tT -= dt;
+  if (AIM.tT <= 0) { // re-pick a target ~7 times a second (LOS checks are not free)
+    AIM.tT = 0.14; AIM.t = null; let best = 0.16;
+    for (const e of ENEMIES) {
+      if (e.dead || e.puppet || !e.root || !e.root.visible) continue;
+      const tx = e.pos.x, ty = e.pos.y + 1.25 - 0.4 * (e.crouch || 0), tz = e.pos.z, dx = tx - cp.x, dy = ty - cp.y, dz = tz - cp.z, d = Math.hypot(dx, dz);
+      if (d > 75 || d < 0.6) continue;
+      let dyaw = Math.atan2(-dx, -dz) - cyaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+      const dp = Math.atan2(dy, d) - cpit, err = Math.hypot(dyaw * Math.cos(cpit), dp);
+      const lim = 0.16 * Math.min(1, 12 / Math.max(6, d) + 0.35);
+      if (err < Math.min(best, lim) && losClear(cp.x, cp.y, cp.z, tx, ty, tz)) { best = err; AIM.t = e; }
+    }
+  }
+  const e = AIM.t; if (!e || e.dead) { AIM.adsWas = INPUT.tAds; return; }
+  const tx = e.pos.x, ty = e.pos.y + 1.25 - 0.4 * (e.crouch || 0), tz = e.pos.z, dx = tx - cp.x, dy = ty - cp.y, dz = tz - cp.z, d = Math.hypot(dx, dz);
+  let dyaw = Math.atan2(-dx, -dz) - cyaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+  const dp = Math.atan2(dy, d) - cpit, err = Math.hypot(dyaw * Math.cos(cpit), dp);
+  if (err > 0.2) { AIM.t = null; return; }
+  AIM.slow = err < 0.04 ? 0.5 : err < 0.09 ? 0.72 : 0.88;
+  const firing = [...TP.values()].some((t) => t.role === 'fire'), ads = WEAPON.adsT > 0.5;
+  if (INPUT.tAds && !AIM.adsWas && err < 0.14) { P.yaw += dyaw * 0.65; P.pitch += dp * 0.65; } // ADS snap
+  AIM.adsWas = INPUT.tAds;
+  if (firing || ads) { const k = Math.min(1, dt * (ads ? 5 : 3.2)) * (1 - err / 0.2); P.yaw += dyaw * k; P.pitch += dp * k * 0.8; }
+}
 function losClear(ax, ay, az, bx, by, bz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz);
   if (L < 0.01) return true;
@@ -3566,7 +3597,7 @@ function playerUpdate(dt) {
   if (!uiBlock) {
     const ms = 0.0021 * SETTINGS.sens * adsK;
     P.yaw -= INPUT.mdx * ms; P.pitch -= INPUT.mdy * ms;
-    const ts = 0.0052 * SETTINGS.touchSens * adsK;
+    const ts = 0.0052 * SETTINGS.touchSens * adsK * AIM.slow;
     P.yaw -= INPUT.tLookX * ts; P.pitch -= INPUT.tLookY * ts;
     P.lookDX = INPUT.mdx * ms + INPUT.tLookX * ts; P.lookDY = INPUT.mdy * ms + INPUT.tLookY * ts;
     if (SETTINGS.ctrl === 'keys') {
@@ -3581,6 +3612,7 @@ function playerUpdate(dt) {
     }
   } else { P.lookDX = P.lookDY = 0; KLOOK.vx = KLOOK.vy = 0; }
   INPUT.mdx = INPUT.mdy = 0; INPUT.tLookX = INPUT.tLookY = 0;
+  if (!uiBlock) aimAssist(dt);
   P.pitch = clamp(P.pitch, -1.48, 1.48);
 
   // ---- movement intent ----
@@ -6246,7 +6278,7 @@ function openSettings() {
   initAudio();
   $('settingsPanel').hidden = false;
   segSet('qualSeg', SETTINGS.quality); $('qualHint').textContent = QUALITY[SETTINGS.quality].hint;
-  segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0);
+  segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('aaSeg', SETTINGS.aimAssist !== false ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0);
   segSet('ctrlSeg', SETTINGS.ctrl); $('ctrlHint').textContent = CTRL_HINT[SETTINGS.ctrl] || '';
   for (const [id, k, f] of [['sSens', 'sens', (v) => v.toFixed(2)], ['sTouch', 'touchSens', (v) => v.toFixed(2)], ['sFov', 'fov', (v) => v | 0], ['sVol', 'volume', (v) => Math.round(v * 100) + '%']]) {
     $(id).value = SETTINGS[k]; $(id + 'V').textContent = f(SETTINGS[k]);
@@ -6257,6 +6289,7 @@ $('btnSettings').addEventListener('click', openSettings);
 $('btnSettings2').addEventListener('click', openSettings);
 $('settingsClose').addEventListener('click', () => { $('settingsPanel').hidden = true; sfxUI(); });
 $('qualSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.quality = b.dataset.v; saveSettings(); segSet('qualSeg', b.dataset.v); $('qualHint').textContent = QUALITY[b.dataset.v].hint; applyQuality(); sfxUI(); });
+$('aaSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.aimAssist = b.dataset.v === '1'; saveSettings(); segSet('aaSeg', b.dataset.v); });
 $('dynSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.dynRes = b.dataset.v === '1'; saveSettings(); segSet('dynSeg', b.dataset.v); if (!SETTINGS.dynRes) setDynRes(1); });
 const CTRL_HINT = { mouse: '鼠标转视角，左键射击，右键瞄准。', keys: '不需要鼠标：方向键转视角（鼠标灵敏度滑块同时控制转速），J 射击，K 瞄准，菜单用方向键 + 回车。' };
 $('ctrlSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.ctrl = b.dataset.v; saveSettings(); segSet('ctrlSeg', b.dataset.v); $('ctrlHint').textContent = CTRL_HINT[b.dataset.v]; if (SETTINGS.ctrl === 'keys') releasePointer(); sfxUI(); });
@@ -6763,7 +6796,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { THREE, MAT, COLLIDERS, POI, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { THREE, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
