@@ -701,8 +701,8 @@ const SETTINGS = Object.assign({
 function saveSettings() { store.set('settings', SETTINGS); }
 
 const QUALITY = {
-  low:    { pr: IS_TOUCH ? 1.4 : 0.8,  shadows: false, shadowSize: 1024, shadowRange: 45,  bloom: false, ao: false, refl: false, reflScale: 0,    msaa: 0, hint: '关闭阴影、反射与后期，适合老款平板或核显。' },
-  medium: { pr: IS_TOUCH ? 1.6 : 1.0,  shadows: true,  shadowSize: 2048, shadowRange: 55,  bloom: true,  ao: false, refl: false, reflScale: 0,    msaa: IS_TOUCH ? 2 : 4, hint: '2K 软阴影 + 泛光 + 电影调色 + 环境光照烘焙。iPad 推荐。' },
+  low:    { pr: IS_TOUCH ? 1.3 : 0.8,  shadows: false, shadowSize: 1024, shadowRange: 45,  bloom: false, ao: false, refl: false, reflScale: 0,    msaa: 0, lite: IS_TOUCH, hint: '关闭阴影、反射与后期，适合老款平板或核显。' },
+  medium: { pr: IS_TOUCH ? 1.4 : 1.0,  shadows: true,  shadowSize: IS_TOUCH ? 1024 : 2048, shadowRange: IS_TOUCH ? 45 : 55,  bloom: true,  ao: false, refl: false, reflScale: 0,    msaa: IS_TOUCH ? 0 : 4, hint: '2K 软阴影 + 泛光 + 电影调色 + 环境光照烘焙。iPad 推荐。' },
   high:   { pr: 1.35, shadows: true,  shadowSize: 4096, shadowRange: 80,  bloom: true,  ao: true, aoSamples: 8, refl: true,  reflScale: 0.5,  msaa: IS_TOUCH ? 2 : 4, hint: '加入 GTAO 环境光遮蔽、实时平面反射（积水/湿地面）与 4K 阴影。M 系列 iPad 与独显电脑可用。' },
   ultra:  { pr: 2.0,  shadows: true,  shadowSize: 4096, shadowRange: 110, bloom: true,  ao: true,  refl: true,  reflScale: 0.75, msaa: 4, hint: '光追级：GTAO 地平线环境光遮蔽 + 高精度实时反射 + 4K 软阴影 + 原生分辨率。需要较强显卡。' },
 };
@@ -893,7 +893,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(SETTINGS.fov, innerWidth / innerHeight, 0.03, 900);
+const camera = new THREE.PerspectiveCamera(SETTINGS.fov, innerWidth / innerHeight, 0.03, IS_TOUCH ? 520 : 900);
 camera.rotation.order = 'YXZ';
 camera.layers.enable(1);
 scene.add(camera);
@@ -3101,10 +3101,11 @@ function buildComposer() {
     ? { sat: 1.1, con: 0.32, sh: [-0.012, 0.0, 0.022], hi: [0.03, 0.012, -0.018], vig: 0.55 }
     : { sat: 0.94, con: 0.38, sh: [-0.01, 0.008, 0.022], hi: [0.035, 0.016, -0.012], vig: 0.62 };
   gradePass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2(1 / (w * pr), 1 / (h * pr)) }, uTime: { value: 0 }, uSharp: { value: pr < 0.95 ? 0.55 : 0.32 },
+    uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2(1 / (w * pr), 1 / (h * pr)) }, uTime: { value: 0 }, uSharp: { value: IS_TOUCH ? 0.15 : pr < 0.95 ? 0.55 : 0.32 },
       uSat: { value: GR.sat }, uCon: { value: GR.con }, uSh: { value: new THREE.Vector3(...GR.sh) }, uHi: { value: new THREE.Vector3(...GR.hi) }, uVig: { value: GR.vig } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uTime, uSharp, uSat, uCon, uVig; uniform vec3 uSh, uHi; varying vec2 vUv;
+    fragmentShader: `#define GRAIN ${IS_TOUCH ? '0.0' : '0.018'}
+      uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uTime, uSharp, uSat, uCon, uVig; uniform vec3 uSh, uHi; varying vec2 vUv;
       float h12(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
         vec3 c = texture2D(tDiffuse, vUv).rgb;
@@ -3116,7 +3117,7 @@ function buildComposer() {
         c = mix(c, c * c * (3.0 - 2.0 * c), uCon);
         c += uSh * (1.0 - l) * (1.0 - l) + uHi * l * l;
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * uVig;
-        c += (h12(vUv * 1000.0 + fract(uTime) * 91.0) - 0.5) * 0.018;
+        c += (h12(vUv * 1000.0 + fract(uTime) * 91.0) - 0.5) * GRAIN;
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -3142,12 +3143,12 @@ function applyQuality(rebuild = true) {
   if (dustPoints) dustPoints.material.uniforms.uScale.value = innerHeight * basePR();
 }
 function setDynRes(s) {
-  drScale = clamp(s, IS_TOUCH ? 0.78 : 0.5, 1);
+  drScale = clamp(s, IS_TOUCH ? 0.7 : 0.5, 1);
   const pr = basePR() * drScale;
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);
   composer.setSize(innerWidth, innerHeight);
-  if (gradePass) { gradePass.uniforms.uPx.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); gradePass.uniforms.uSharp.value = pr < 0.95 ? 0.55 : 0.32; }
+  if (gradePass) { gradePass.uniforms.uPx.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); gradePass.uniforms.uSharp.value = IS_TOUCH ? 0.15 : pr < 0.95 ? 0.55 : 0.32; }
 }
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -3665,7 +3666,7 @@ function playerUpdate(dt) {
   const rec = WEAPON.firingT > 0.12 ? 1.2 : 7;
   P.recoilP = damp(P.recoilP, 0, rec, dt); P.recoilY = damp(P.recoilY, 0, rec, dt);
   FEEL.shake = damp(FEEL.shake, 0, 16, dt); FEEL.roll = damp(FEEL.roll, 0, 12, dt); FEEL.fovK = damp(FEEL.fovK, 0, 14, dt);
-  const shk = FEEL.shake * FEEL.shake * 0.0045;
+  const shk = FEEL.shake * FEEL.shake * (IS_TOUCH ? 0.0025 : 0.0045);
   camera.rotation.set(clamp(P.pitch + P.recoilP + (Math.random() - 0.5) * shk, -1.5, 1.5), P.yaw + P.recoilY + (Math.random() - 0.5) * shk, -P.lean * 0.14 - (fx * 0.012 * P.bobAmt) + FEEL.roll, 'YXZ');
   if (FEEL.xhT > 0) { FEEL.xhT -= dt; if (FEEL.xhT <= 0) UI.cross.classList.remove('hit'); }
   // FOV
@@ -3693,7 +3694,7 @@ function damagePlayer(dmg, fromPos, kind = 'bullet', head = false) {
   P.hp -= d;
   P.lastHurt = TIME;
   sfxHurt();
-  $('dmgFlash').style.transition = 'none'; $('dmgFlash').style.opacity = String(clamp(d / 30, 0.25, 0.8));
+  $('dmgFlash').style.transition = 'none'; $('dmgFlash').style.opacity = String(clamp(d / 40, 0.15, IS_TOUCH ? 0.4 : 0.55));
   requestAnimationFrame(() => { $('dmgFlash').style.transition = 'opacity .5s'; $('dmgFlash').style.opacity = '0'; });
   if (fromPos) addDamageIndicator(fromPos);
   WEAPON.kickY -= 0.02; P.recoilP += rnd(-0.02, 0.03); P.recoilY += rnd(-0.03, 0.03);
@@ -4682,7 +4683,7 @@ function fireShot() {
   FEEL.fovK = Math.min(3, FEEL.fovK + (def.big ? 1.6 : 0.45));
   WEAPON.flashT = def.snd === 'sup' ? 0.0 : 0.045;
   vmFlash.rotation.z = Math.random() * 6.28; const fs = rnd(0.8, 1.25) * (def.pellets ? 1.5 : 1); vmFlash.scale.set(fs, fs, fs);
-  flashLight.position.copy(_mz); flashLight.intensity = def.snd === 'sup' ? 0 : 30;
+  flashLight.position.copy(_mz); flashLight.intensity = Math.max(flashLight.intensity, def.snd === 'sup' ? 0 : IS_TOUCH ? 7 : 16);
   fxMuzzleSmoke(_mz.x, _mz.y, _mz.z);
   sfxGun(def.snd || def.id);
   noiseEvent(o, def.noiseR || 95);
@@ -4806,7 +4807,7 @@ function weaponUpdate(dt) {
   // flash
   WEAPON.flashT -= dt;
   vmFlash.visible = WEAPON.flashT > 0;
-  if (WEAPON.flashT <= 0) flashLight.intensity = 0;
+  flashLight.intensity *= Math.exp(-dt * 22); if (flashLight.intensity < 0.05) flashLight.intensity = 0;
   // scope overlay
   const scoped = def.scope && WEAPON.adsT > 0.9;
   WEAPON.root.visible = P.alive;
@@ -4855,8 +4856,8 @@ function buildEnemyAssets() {
     const scarf = C(boss ? 0x1c1d1f : fr ? 0x3a4450 : MAP_ID === 'desert' ? 0xb8a684 : 0x5a5e4e), lens = C(0x0b0f14), od = C(0x4e5338);
     const band = C(boss ? 0xa02a1e : 0x2fd3c4);
     const R2 = (w, h, d, r = 0.03) => RB(w, h, d, r, Math.max(w, h, d) > 0.2 ? 2 : 1);
-    const LA = (prof, sx = 1, sz = 1, seg = 12) => { const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.scale(sx, 1, sz); return g; };
-    const CAP = (r, L) => new THREE.CapsuleGeometry(r, Math.max(0.01, L - 2 * r), 4, 12);
+    const LA = (prof, sx = 1, sz = 1, seg = IS_TOUCH ? 8 : 12) => { const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.scale(sx, 1, sz); return g; };
+    const CAP = (r, L) => new THREE.CapsuleGeometry(r, Math.max(0.01, L - 2 * r), IS_TOUCH ? 2 : 4, IS_TOUCH ? 8 : 12);
     const strap = C(boss ? 0x0f1012 : fr ? 0x222831 : 0x5a4e36), bala = C(boss ? 0x1a1b1d : fr ? 0x2b2f35 : 0x34352f), steel = C(0x2a2c2e), ant = C(0x18191a);
     ENEMY_GEO[k + 'body'] = partsGeo([
       [LA([[0, 0.84], [0.15, 0.86], [0.168, 0.93], [0.16, 1.02], [0.152, 1.1], [0.168, 1.22], [0.188, 1.33], [0.186, 1.41], [0.15, 1.47], [0.08, 1.51], [0, 1.52]], 1.12, 0.66, 18), cloth, 0, 0, 0],
@@ -4921,6 +4922,12 @@ function buildEnemyAssets() {
   ]);
 }
 // Rig shared by enemies and teammate avatars
+let ENEMY_GUN_LO = null; const ENEMY_FAR = {};
+function farGeo(k) { if (ENEMY_FAR[k]) return ENEMY_FAR[k]; const camo = k === 'n', cl = camo ? [0.95, 0.95, 0.95, 1] : k === 'b' ? [0.14, 0.15, 0.16] : [0.24, 0.29, 0.36], vs = camo ? [0.62, 0.6, 0.5] : [0.1, 0.11, 0.12], sk = [0.65, 0.48, 0.36], dk = [0.08, 0.08, 0.09];
+  const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  return (ENEMY_FAR[k] = partsGeo([[B(0.15, 0.9, 0.17), cl, -0.1, 0.45, 0], [B(0.15, 0.9, 0.17), cl, 0.1, 0.45, 0], [B(0.42, 0.62, 0.26), vs, 0, 1.22, 0], [B(0.2, 0.22, 0.22), sk, 0, 1.66, 0], [B(0.25, 0.1, 0.27), dk, 0, 1.79, 0], [B(0.12, 0.5, 0.14), cl, -0.25, 1.2, -0.12, -0.9], [B(0.12, 0.5, 0.14), cl, 0.25, 1.2, -0.12, -0.9], [B(0.07, 0.13, 0.8), dk, 0.05, 1.32, -0.35]])); }
+// mobile LOD: far soldiers use a box gun and skip the shadow pass
+function soldierLOD(s, d) { const lv = d > (IS_TOUCH ? 28 : 60) ? (d > (IS_TOUCH ? 60 : 110) ? 2 : 1) : 0; if (lv === s.lod) return; s.lod = lv; s.gunHi.visible = lv === 0; s.gunLo.visible = lv === 1; s.far.visible = lv === 2; s.thL.visible = s.thR.visible = s.upper.visible = lv < 2; s.root.traverse((o) => { if (o.isMesh) o.castShadow = lv < 2; }); }
 function buildSoldier(k) {
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
   const mkLeg = (sx) => { const th = new THREE.Mesh(ENEMY_GEO[k + 'thigh'], ENEMY_MAT); th.position.set(sx, 0.9, 0); const sh = new THREE.Mesh(ENEMY_GEO[k + 'shin'], ENEMY_MAT); sh.position.set(0, -0.46, 0); th.add(sh); root.add(th); return [th, sh]; };
@@ -4929,9 +4936,11 @@ function buildSoldier(k) {
   upper.add(new THREE.Mesh(ENEMY_GEO[k + 'body'], ENEMY_MAT));
   const arms = new THREE.Group(); arms.position.set(0, 1.38, 0); upper.add(arms);
   arms.add(new THREE.Mesh(ENEMY_GEO[k + 'arms'], ENEMY_MAT));
-  arms.add(new THREE.Mesh(ENEMY_GEO.gun, ENEMY_HARD));
+  const gunHi = new THREE.Mesh(ENEMY_GEO.gun, ENEMY_HARD); arms.add(gunHi);
+  const gunLo = new THREE.Mesh(ENEMY_GUN_LO || (ENEMY_GUN_LO = (() => { const g = new THREE.BoxGeometry(0.07, 0.12, 0.8); const b = new THREE.Box3().setFromBufferAttribute(ENEMY_GEO.gun.attributes.position); const c = b.getCenter(new V3()), sz = b.getSize(new V3()); g.scale(sz.x / 0.07 * 0.8, sz.y / 0.12 * 0.7, sz.z / 0.8); g.translate(c.x, c.y, c.z); return g; })()), ENEMY_HARD); gunLo.visible = false; arms.add(gunLo);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  return { root, thL, shL, thR, shR, upper, arms };
+  const far = new THREE.Mesh(farGeo(k), ENEMY_MAT); far.visible = false; root.add(far);
+  return { root, thL, shL, thR, shR, upper, arms, gunHi, gunLo, far, lod: 0 };
 }
 function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw) {
   const vs = Math.hypot(vx, vz);
@@ -5068,7 +5077,7 @@ class Enemy {
     if (this.puppet) { this.puppetUpdate(dt); return; }
     if (this.dead) { this.deathAnim(dt); return; }
     const D = DIFF[RAID_DIFF] || DIFF.normal;
-    this.root.visible = this.pos.distanceTo(camera.position) < 190;
+    { const _d = this.pos.distanceTo(camera.position); this.root.visible = _d < 190; if (this.s && this.s.gunHi) soldierLOD(this.s, _d); }
     const targets = enemyTargets();
     if (this.tgt && !targets.includes(this.tgt)) this.tgt = null;
     // ---- perception ----
@@ -6578,7 +6587,7 @@ function explode(p, owner) {
   for (let k = 0; k < 4; k++) fxImpact(p.x, p.y + 0.1, p.z, rnd(-0.5, 0.5), 1, rnd(-0.5, 0.5), 'concrete');
   for (let k = 0; k < 8; k++) fxMuzzleSmoke(p.x + rnd(-0.8, 0.8), p.y + rnd(0, 1.2), p.z + rnd(-0.8, 0.8));
   spawnDecal(p.x, groundAt(p.x, p.z, p.y + 0.5) + 0.01, p.z, 0, 1, 0);
-  flashLight.position.set(p.x, p.y + 0.6, p.z); flashLight.intensity = 260; setTimeout(() => { if (WEAPON.flashT <= 0) flashLight.intensity = 0; }, 90);
+  flashLight.position.set(p.x, p.y + 0.6, p.z); flashLight.intensity = IS_TOUCH ? 70 : 140;
   const dc = camera.position.distanceTo(p);
   if (AU.ctx) {
     const { pan, dist } = panFor(p), t = AU.ctx.currentTime + dist / 343, o = out(pan, dist), vol = clamp(2.2 / (1 + dist / 14), 0.05, 1.4);
@@ -6655,8 +6664,10 @@ function menuCam(dt) {
 }
 const _focus = new V3();
 function intelTick() { for (const b of STATE.intelMarks || []) b.material.uniforms.uTime.value = TIME; }
-function frame() {
+let _lastFrame = 0;
+function frame(now) {
   requestAnimationFrame(frame);
+  if (IS_TOUCH && now && now - _lastFrame < 15.5) return; _lastFrame = now || 0;
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
   const paused = STATE.mode === 'paused';
@@ -6690,16 +6701,17 @@ function frame() {
   if (Q.shadows) updateSunShadow(_focus);
   if (Q.refl && REFL.mesh) renderReflection();
   updateScopeRT();
-  composer.render(dt);
+  if (Q.lite) renderer.render(scene, camera); else composer.render(dt);
   // perf / dynamic resolution
   perf.fpsAcc += raw; perf.fpsN++;
   if (perf.fpsAcc > 0.5) {
     const ms = perf.fpsAcc / perf.fpsN * 1000;
     if (SETTINGS.showFps) { $('fps').hidden = false; $('fps').textContent = `${(1000 / ms).toFixed(0)} FPS · ${ms.toFixed(1)}ms · 渲染 ${(drScale * 100).toFixed(0)}% · ${renderer.info.render.calls} DC`; }
-    if (SETTINGS.dynRes && STATE.mode === 'playing' && TIME - perf.lastAdj > (IS_TOUCH ? 1 : 2)) {
-      const hi = IS_TOUCH ? 19 : 24, lo = IS_TOUCH ? 13.5 : 14.5;
-      if (ms > hi && drScale > (IS_TOUCH ? 0.78 : 0.5)) { setDynRes(drScale - (ms > 30 ? 0.15 : 0.1)); perf.lastAdj = TIME; }
-      else if (ms < lo && drScale < 1) { setDynRes(drScale + 0.05); perf.lastAdj = TIME; }
+    if (SETTINGS.dynRes && STATE.mode === 'playing' && TIME - perf.lastAdj > (IS_TOUCH ? 4 : 2)) {
+      const hi = IS_TOUCH ? 24 : 24, lo = IS_TOUCH ? 15 : 14.5;
+      perf.bad = ms > hi ? (perf.bad || 0) + 1 : 0; perf.good = ms < lo ? (perf.good || 0) + 1 : 0;
+      if (perf.bad >= (IS_TOUCH ? 3 : 1) && drScale > (IS_TOUCH ? 0.7 : 0.5)) { setDynRes(Math.round((drScale - 0.15) * 20) / 20); perf.lastAdj = TIME; perf.bad = 0; }
+      else if (perf.good >= (IS_TOUCH ? 12 : 2) && drScale < 1) { setDynRes(Math.round((drScale + 0.1) * 20) / 20); perf.lastAdj = TIME; perf.good = 0; }
     }
     perf.fpsAcc = 0; perf.fpsN = 0;
   }
