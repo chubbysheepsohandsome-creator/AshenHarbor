@@ -387,6 +387,22 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #stick i{width:46px;height:46px;margin:-23px}
   #tFire2{top:58%!important}
 }
+/* HUD legibility on bright daylight scenes (autopilot 2026-12-02) */
+#vitals .bar{background:rgba(8,10,12,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+#vitals .lbl,#meds,#weaponInfo .wname,#weaponInfo .ammo small,#objective{color:rgba(240,235,224,.86)}
+#vitals,#weaponInfo,#topLeft{text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.45)}
+#weaponInfo .slots span{background:rgba(8,10,12,.38);border-color:rgba(233,228,218,.3);color:rgba(240,235,224,.86)}
+#weaponInfo .slots span.on{background:rgba(40,28,6,.5)}
+@media (pointer:coarse){
+  #vitals,#weaponInfo,#topLeft{border-radius:10px;padding:6px 10px}
+  #vitals,#topLeft{background:linear-gradient(90deg,rgba(6,8,10,.5),rgba(6,8,10,.32) 70%,rgba(6,8,10,0));margin-left:-10px}
+  #weaponInfo{background:linear-gradient(270deg,rgba(6,8,10,.5),rgba(6,8,10,.32) 70%,rgba(6,8,10,0));margin-right:-10px}
+}
+@media (pointer:coarse) and (max-height:540px){
+  #topLeft{padding:3px 10px}
+  #vitals{padding:4px 10px;top:calc(84px + env(safe-area-inset-top,0px))}
+  #weaponInfo{padding:3px 10px;top:calc(120px + env(safe-area-inset-top,0px))}
+}
 @media (prefers-reduced-motion:reduce){#killfeed div,#toasts div{animation-duration:.01s;animation-delay:0s;opacity:1}}
 </style>
 
