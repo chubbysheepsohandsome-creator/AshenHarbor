@@ -309,8 +309,8 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 #team .b{flex:1;max-width:120px;height:4px;background:rgba(255,255,255,.12);position:relative}
 #team .b i{position:absolute;inset:0 auto 0 0;background:#5fc3ff}
 #team .ts{font-family:var(--f-mono);color:var(--ink-dim);font-size:12px}
-#rotateHint{position:absolute;inset:auto 0 0 0;padding:10px;text-align:center;font-size:13px;background:var(--panel);display:none;z-index:30}
-@media (orientation:portrait) and (pointer:coarse){#rotateHint{display:block}}
+#rotateHint{position:fixed;inset:0;padding:10px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font-size:17px;letter-spacing:2px;background:#07090b;color:#e8e2d4;z-index:9999}#rotateHint::before{content:'';width:46px;height:78px;border:3px solid #f2a93b;border-radius:9px;animation:rotph 1.6s ease-in-out infinite}@keyframes rotph{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#rotateHint{display:flex}}
 @media (max-height:520px){#minimapWrap{width:130px;height:130px}#killfeed{top:160px}#weaponInfo .ammo{font-size:34px}#vitals{width:220px}}
 #menu .col>:first-child,.colA>:first-child{margin-top:auto}#menu .col>:last-child,.colB>:last-child{margin-bottom:auto}
 .colA,.colB{display:contents}
@@ -654,7 +654,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div class="bar"><i id="loadBar"></i></div>
     <div class="s" id="loadText">初始化渲染器…</div>
   </div>
-  <div id="rotateHint">横屏体验更佳 · 请旋转设备</div>
+  <div id="rotateHint">请横置手机<small style="font-size:12px;color:#f2a93b;letter-spacing:1px">灰烬港区是横屏射击游戏 · 转不过来请在控制中心关闭「竖排方向锁定」</small></div>
 </div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/","three-mesh-bvh":"./vendor/libs/three-mesh-bvh.module.js"}}</script>
