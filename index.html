@@ -120,7 +120,7 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 #touch .zone{position:absolute;pointer-events:auto}
 #lookZone{right:0;top:0;bottom:0;left:42%}
 #moveZone{left:0;top:22%;bottom:0;width:42%}
-#stick{position:absolute;width:130px;height:130px;margin:-65px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.18);opacity:.0;pointer-events:none;transition:opacity .15s}
+#stick{position:absolute;left:max(16%,calc(env(safe-area-inset-left) + 110px));top:68%;width:130px;height:130px;margin:-65px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.18);opacity:.32;pointer-events:none;transition:opacity .15s}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.35)}
 #stick.on{opacity:1}
 #stick.sprint{border-color:var(--amber)}
@@ -1562,8 +1562,15 @@ function lampPost(cx, cz, dirX = 0, dirZ = 1) {
   addBox(cx + dirX * 1.5, cz + dirZ * 1.5, 0.5, 0.5, 0.14, 6.85, 'lamp', { collide: false, bake: false });
 }
 function tree(cx, cz, s = 1) {
-  addCyl(cx, cz, 0.18 * s, 3 * s, 0, 'wood', { color: [0.45, 0.35, 0.28], seg: 7, colR: 0.25 * s });
-  for (let i = 0; i < 3; i++) addCyl(cx, cz, (2.2 - i * 0.55) * s, 2.4 * s, (2 + i * 1.5) * s, 'foliage', { rTop: 0.05, seg: 9, collide: false, color: [0.85 + i * 0.06, 0.9 + i * 0.05, 0.8] });
+  // layered pine: more, thinner tiers with jitter and light/dark banding so it reads as foliage, not three cones
+  const h = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1; s *= 0.9 + h * 0.3;
+  addCyl(cx, cz, 0.16 * s, 3.4 * s, 0, 'wood', { color: [0.42, 0.33, 0.26], seg: 7, colR: 0.25 * s, rTop: 0.09 * s });
+  const tiers = 6;
+  for (let i = 0; i < tiers; i++) {
+    const k = i / (tiers - 1), r = (2.35 - k * 1.75) * s, jx = Math.sin(h * 40 + i * 2.1) * 0.1 * s, jz = Math.cos(h * 33 + i * 1.7) * 0.1 * s;
+    const shade = (i % 2 ? 0.8 : 0.93) + k * 0.12;
+    addCyl(cx + jx, cz + jz, r, 1.55 * s, (1.5 + i * 0.95) * s, 'foliage', { rTop: r * 0.12, seg: 10, collide: false, color: [shade * 0.92, shade, shade * 0.86] });
+  }
 }
 function hangingLamp(x, z, y, color = 0xffc98a, intensity = 0) {
   addBox(x, z, 0.04, 0.04, 1.4, y - 1.4, 'steel', { collide: false, bake: false });
@@ -6218,7 +6225,7 @@ addEventListener('pointermove', (e) => {
 function tpUp(e) {
   const t = TP.get(e.pointerId); if (!t) return;
   TP.delete(e.pointerId);
-  if (t.role === 'move') { INPUT.tMoveX = INPUT.tMoveY = 0; INPUT.tSprint = false; stickEl.classList.remove('on', 'sprint'); knob.style.transform = ''; }
+  if (t.role === 'move') { INPUT.tMoveX = INPUT.tMoveY = 0; INPUT.tSprint = false; stickEl.classList.remove('on', 'sprint'); knob.style.transform = ''; stickEl.style.left = ''; stickEl.style.top = ''; }
   if (t.role === 'fire') { INPUT.tFire = Math.max(0, INPUT.tFire - 1); $('tFire').classList.remove('press'); $('tFire2').classList.remove('press'); }
 }
 addEventListener('pointerup', tpUp); addEventListener('pointercancel', tpUp);
