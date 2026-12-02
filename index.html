@@ -78,7 +78,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #hitmarker{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}
 #hitmarker::before,#hitmarker::after{content:"";position:absolute;left:50%;top:0;width:2px;height:100%;margin-left:-1px;background:linear-gradient(to bottom,currentColor 0 34%,transparent 34% 66%,currentColor 66%);}
 #hitmarker::before{transform:rotate(45deg)}#hitmarker::after{transform:rotate(-45deg)}
-#hitmarker{color:#fff}#hitmarker.kill{color:var(--danger)}#hitmarker.head{color:var(--amber)}
+#hitmarker{color:#fff}#hitmarker.kill{color:var(--danger)}#hitmarker.head{color:var(--amber)}#hitmarker.armor{color:#8fd0ff;filter:drop-shadow(0 0 2px rgba(0,0,0,.85))}#hitmarker.brk{color:#bfe6ff;filter:drop-shadow(0 0 3px rgba(80,170,255,.8))}
 #hitmarker.pop{animation:hmPop .14s ease-out}
 #hitmarker.kill.pop{animation:hmPopK .3s ease-out}
 @keyframes hmPop{0%{transform:scale(1.7)}100%{transform:scale(1)}}
@@ -86,6 +86,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #crosshair.hit i{background:#ff6a4d}
 #killTag{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.18em;font-size:15px;color:var(--danger);text-shadow:0 0 6px rgba(0,0,0,.9);opacity:0;pointer-events:none;white-space:nowrap}
 #killTag.head{color:var(--amber)}
+#armorTag{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.16em;font-size:14px;color:#9fd6ff;text-shadow:0 0 5px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.95);opacity:0;pointer-events:none;white-space:nowrap}
+#armorTag.show{animation:armorTag .8s ease-out forwards}
+@keyframes armorTag{0%{opacity:0;transform:translateX(-50%) scale(1.3)}14%{opacity:1;transform:translateX(-50%) scale(1)}65%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){#armorTag.show{animation:armorTagR .8s linear forwards}@keyframes armorTagR{0%,70%{opacity:1}100%{opacity:0}}}
 #killTag.show{animation:killTag .9s ease-out forwards}
 @keyframes killTag{0%{opacity:0;transform:translateX(-50%) scale(1.5)}12%{opacity:1;transform:translateX(-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-8px)}}
 button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
@@ -439,7 +443,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <svg id="reloadRing" viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="24"/><circle class="fg" cx="28" cy="28" r="24"/></svg>
     <div id="hitmarker"></div>
-    <div id="killTag"></div>
+    <div id="killTag"></div><div id="armorTag"></div>
     <div id="dmgInd"></div>
     <div id="detInd" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="banner"><div class="big"></div><div class="small"></div></div>
@@ -3507,9 +3511,12 @@ function sfxStep(sprint, surface = 'concrete') {
   noiseBurst(t, AU.master, { f: surface === 'metal' ? 1500 : surface === 'wood' ? 500 : 700, q: surface === 'metal' ? 4 : 0.8, type: 'bandpass', a: 0.003, d: 0.07, g, rate: rnd(0.8, 1.2) });
   noiseBurst(t + 0.01, AU.master, { f: 3800, q: 1, a: 0.002, d: 0.03, g: g * 0.35 });
 }
-function sfxHit(head, kill) {
+function sfxHit(head, kill, arm) {
   if (!AU.ctx) return;
   const t = AU.ctx.currentTime;
+  // armour: soft plate knock on hits it soaks, a short ceramic crack when it gives out
+  if (arm === 'hit') tone(t, AU.master, { f0: 1150, f1: 900, type: 'triangle', a: 0.001, d: 0.05, g: 0.07 });
+  if (arm === 'break' && !kill) { noiseBurst(t + 0.01, AU.master, { f: 2600, q: 1.4, a: 0.001, d: 0.09, g: 0.22 }); noiseBurst(t + 0.05, AU.master, { f: 1900, q: 1.2, a: 0.001, d: 0.12, g: 0.16 }); tone(t + 0.01, AU.master, { f0: 1400, f1: 700, type: 'triangle', a: 0.001, d: 0.14, g: 0.08 }); }
   // crisp tick + body thud on every hit
   noiseBurst(t, AU.master, { f: 3400, q: 2.5, a: 0.0004, d: 0.025, g: 0.26 });
   tone(t, AU.master, { f0: 180, f1: 70, type: 'sine', a: 0.001, d: 0.07, g: 0.32 });
@@ -5119,9 +5126,9 @@ class Enemy {
   damage(dmg, part, from, shooter = LOCALT, ap = false) {
     if (this.dead) return;
     this.hurtT = TIME; this.suppress = Math.min(1, this.suppress + 0.4); this.coverT = Math.min(this.coverT, 0.15);
-    let d = dmg;
+    let d = dmg, arm = '';
     if (part === 'head') d *= this.boss ? (ap ? 0.8 : 0.55) : (ap ? 1 : 0.8); // helmet
-    else if (part === 'body' && this.armor > 0) { const ab = Math.min(this.armor, d * (ap ? 0.12 : 0.45)); this.armor -= ab; d -= ab; }
+    else if (part === 'body' && this.armor > 0) { const ab = Math.min(this.armor, d * (ap ? 0.12 : 0.45)); this.armor -= ab; d -= ab; arm = this.armor <= 0.01 ? 'break' : ab > 0.5 ? 'hit' : ''; if (arm === 'break') this.armor = 0; }
     this.hp -= d;
     this.lastKnown.copy(shooter.pos);
     this.alert = 1; this.tgt = shooter;
@@ -5129,7 +5136,7 @@ class Enemy {
     this.yawT = Math.atan2(-(from.x - this.pos.x), -(from.z - this.pos.z));
     this.aimT *= 0.5;
     const killed = this.hp <= 0;
-    if (shooter === LOCALT) { showHitmarker(part === 'head', killed); sfxHit(part === 'head', killed); }
+    if (shooter === LOCALT) { showHitmarker(part === 'head', killed, arm); sfxHit(part === 'head', killed, arm); }
     if (killed) this.die(part === 'head', shooter);
     else if (Math.random() < 0.5) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = rnd(0.5, 1); }
   }
@@ -5604,13 +5611,15 @@ function toast(text, color) {
   while ($('toasts').children.length > 5) $('toasts').lastChild.remove();
 }
 function killfeed(text) { const d = document.createElement('div'); d.textContent = text; $('killfeed').prepend(d); setTimeout(() => d.remove(), 5100); }
-function showHitmarker(head, kill) {
-  const h = UI.hm; h.className = kill ? 'kill' : head ? 'head' : '';
+function showHitmarker(head, kill, arm) {
+  const h = UI.hm; h.className = kill ? 'kill' : head ? 'head' : arm === 'break' ? 'brk' : arm === 'hit' ? 'armor' : '';
+  if (arm === 'break' && !kill) { const a = $('armorTag'); a.textContent = '◇  护甲击碎'; a.className = ''; void a.offsetWidth; a.classList.add('show'); }
   void h.offsetWidth; h.classList.add('pop');
   h.style.transition = 'none'; h.style.opacity = '1'; h.style.transform = kill ? 'scale(1.35)' : 'scale(1)';
   UI.hmT = kill ? 0.4 : head ? 0.22 : 0.16;
   UI.cross.classList.add('hit'); FEEL.xhT = 0.09;
   if (kill) {
+    $('armorTag').className = '';
     const k = $('killTag'); k.className = head ? 'head' : ''; k.textContent = head ? '✕  爆头击杀' : '✕  击杀';
     void k.offsetWidth; k.classList.add('show');
     FEEL.fovK = Math.min(3, FEEL.fovK + 0.8);
