@@ -68,6 +68,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #reloadRing .bg{stroke:rgba(0,0,0,.45)}
 #reloadRing .fg{stroke:var(--amber);stroke-dasharray:150.8;stroke-dashoffset:150.8;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
 #reloadRing.clear .fg{stroke:#ff8a6b}
+#detInd{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#detInd i{position:absolute;left:-12px;top:-7px;width:24px;height:13px;opacity:0;background:#f4efe6;clip-path:polygon(50% 0,100% 100%,78% 100%,50% 42%,22% 100%,0 100%);filter:drop-shadow(0 0 1.5px rgba(0,0,0,.95));will-change:transform,opacity}
+#detInd i.warn{background:#ffb23f}
+#detInd i.spot{background:#ff4a3a}
 .tbtn.need{border-color:var(--amber);color:var(--amber);animation:needR 1.8s ease-in-out infinite}
 @keyframes needR{0%,100%{box-shadow:0 0 0 0 rgba(255,178,63,0)}50%{box-shadow:0 0 0 5px rgba(255,178,63,.28)}}
 @media (prefers-reduced-motion:reduce){.tbtn.need{animation:none;box-shadow:0 0 0 3px rgba(255,178,63,.25)}}
@@ -437,6 +441,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div id="hitmarker"></div>
     <div id="killTag"></div>
     <div id="dmgInd"></div>
+    <div id="detInd" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="banner"><div class="big"></div><div class="small"></div></div>
     <div id="prompt" hidden></div>
     <div id="progress" hidden><div class="label">撤离中</div><div class="bar"><i></i></div></div>
@@ -5169,9 +5174,10 @@ class Enemy {
         const light = sampleSkyMap(best.pos.x, best.pos.z);
         const vis = (best.crouch > 0.5 ? 0.6 : 1) * (best.speed < 0.5 ? 0.75 : 1) * lerp(0.65, 1, light);
         const notice = (0.2 + bestD / 32) / vis * (this.alert ? 0.35 : 1) * D.react;
+        this.notice = notice;
         this.seeT += step;
         if (this.seeT > notice) {
-          if (this.state !== 'combat') { this.state = 'combat'; this.aimT = 0; alertNear(this.pos, 30, best.pos); }
+          if (this.state !== 'combat') { this.state = 'combat'; this.aimT = 0; alertNear(this.pos, 30, best.pos); if (best === LOCALT) this.spotMeT = TIME; }
           this.lastKnown.copy(best.pos); this.alert = 1; this.lostT = 0; this.spotT = TIME;
         }
       } else this.seeT = Math.max(0, this.seeT - step * 0.4);
@@ -5621,6 +5627,36 @@ function banner(big, small, dur = 3.5) {
   const b = $('banner'); b.querySelector('.big').textContent = big; b.querySelector('.small').textContent = small || '';
   b.style.opacity = '1'; clearTimeout(b._t); b._t = setTimeout(() => (b.style.opacity = '0'), dur * 1000);
 }
+// detection chevrons: show which way an unaware enemy is starting to notice you (white → amber), red pulse when spotted
+const DET = { els: null, st: [] };
+function detectionHUD() {
+  if (!DET.els) { const c = $('detInd'); if (!c) return; DET.els = [...c.children]; DET.st = DET.els.map(() => ({ key: '', show: false })); }
+  const P = PLAYER, list = [];
+  if (P.alive && STATE.mode === 'playing' && typeof ENEMIES !== 'undefined') for (const e of ENEMIES) {
+    if (e.dead || e.puppet) continue;
+    let k = 0, spot = false;
+    if (e.spotMeT != null && TIME - e.spotMeT < 1.4) { spot = true; k = 1 + (1.4 - (TIME - e.spotMeT)); }
+    else if (e.state !== 'combat' && e.tgt === LOCALT && e.seeT > 0.02 && e.notice) k = clamp(e.seeT / e.notice, 0, 0.99);
+    if (k > 0.04) list.push([k, e, spot]);
+  }
+  list.sort((a, b) => b[0] - a[0]);
+  const R = clamp(innerHeight * 0.2, 66, 84), head = -P.yaw;
+  for (let i = 0; i < DET.els.length; i++) {
+    const el = DET.els[i], st = DET.st[i], it = list[i];
+    if (!it) { if (st.show) { st.show = false; st.key = ''; el.style.opacity = '0'; } continue; }
+    const [k, e, spot] = it;
+    const a = Math.atan2(e.pos.x - P.pos.x, -(e.pos.z - P.pos.z)) - head;
+    const t = spot ? 1 - (k - 1) / 1.4 : 0;
+    const sc = spot ? 1.3 - 0.25 * Math.min(1, t * 4) : 0.8 + 0.35 * k;
+    const op = spot ? (t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35) : 0.3 + 0.65 * k;
+    const cls = spot ? 'spot' : k > 0.55 ? 'warn' : '';
+    const key = Math.round(a * 60) + '|' + Math.round(sc * 40) + '|' + Math.round(op * 30) + cls;
+    if (key === st.key) continue; st.key = key; st.show = true;
+    if (el.className !== cls) el.className = cls;
+    el.style.opacity = op.toFixed(2);
+    el.style.transform = `rotate(${a.toFixed(3)}rad) translateY(${-R}px) scale(${sc.toFixed(2)})`;
+  }
+}
 // reload progress ring around the crosshair (phones: no need to read the small weapon panel)
 const RR = { el: null, fg: null, on: false, last: -1 };
 function reloadRingUpdate(w) {
@@ -5912,6 +5948,7 @@ function updateHUD(dt) {
     const a = Math.atan2(dx, -dz) - head;
     el.style.transform = `rotate(${a}rad)`;
   }
+  detectionHUD();
   drawTeamHUD();
   hudAcc += dt;
   drawCompass();
