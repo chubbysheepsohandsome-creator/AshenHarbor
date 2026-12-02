@@ -371,9 +371,9 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #topLeft .zone{font-size:10.5px;letter-spacing:.12em}
   #timer{font-size:19px}
   #objective{font-size:10.5px;max-width:42vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #compass{height:30px;width:min(420px,38vw)}
+  #compass{height:36px;width:min(420px,38vw)}
   #minimapWrap{width:100px;height:100px}
-  #killfeed{left:50%;right:auto;transform:translateX(-50%);top:calc(40px + env(safe-area-inset-top,0px));align-items:center;font-size:11px}
+  #killfeed{left:50%;right:auto;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top,0px));align-items:center;font-size:11px}
   #killfeed div{border-right:0;border-bottom:2px solid var(--danger)}
   #vitals{top:calc(78px + env(safe-area-inset-top,0px));bottom:auto;width:168px;gap:3px}
   #vitals .bar{height:6px}#vitals .num{font-size:12px;width:28px}#vitals .lbl{font-size:10.5px;width:28px}
@@ -5675,46 +5675,95 @@ const EXTRACTS = [
   { id: 'heli', name: '直升机坪', x: 76, z: 92, y: 0 },
 ];
 let _cmpHead = -1;
+// phones: keep the compass clear of the top buttons (drops below them when the centre is too narrow)
+let _cmpPlaceT = -99, _cmpPlaceK = '';
+function placeCompass() {
+  const c = $('compass'), k = $('killfeed'); if (!c) return;
+  const key = innerWidth + 'x' + innerHeight;
+  const btns = ['tPause', 'tMap', 'tBag'].map((id) => $(id)).filter((e) => e && e.offsetParent);
+  if (!btns.length) return;
+  if (key === _cmpPlaceK) return; _cmpPlaceK = key;
+  c.style.top = ''; c.style.width = ''; if (k) k.style.top = '';
+  const hit = (a, b) => a.left < b.right + 4 && a.right + 4 > b.left && a.top < b.bottom && a.bottom > b.top;
+  let cr = c.getBoundingClientRect(), low = 0;
+  for (const b of btns) { const r = b.getBoundingClientRect(); if (hit(cr, r)) low = Math.max(low, r.bottom); }
+  if (!low) return;
+  c.style.top = Math.round(low + 6) + 'px';
+  cr = c.getBoundingClientRect();
+  const tl = $('topLeft');
+  if (tl && tl.offsetParent) { const r = tl.getBoundingClientRect(); if (hit(cr, r)) c.style.width = Math.max(160, Math.floor(2 * (innerWidth / 2 - r.right - 8))) + 'px'; }
+  cr = c.getBoundingClientRect();
+  if (k) k.style.top = Math.round(cr.bottom + 4) + 'px';
+}
 function drawCompass() {
-  const g = UI.compass, W = g.canvas.width, H = g.canvas.height;
+  // drawn in CSS pixels at device resolution, so phone text is crisp and not squashed
+  if (IS_TOUCH) { const nw = performance.now(); if (nw - _cmpPlaceT > 1000) { _cmpPlaceT = nw; placeCompass(); } }
+  const g = UI.compass, cv = g.canvas;
+  const cw = cv.clientWidth || 560, chh = cv.clientHeight || 44, dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const bw = Math.round(cw * dpr), bh = Math.round(chh * dpr);
+  if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; _cmpHead = -1; }
   const head = ((-PLAYER.yaw * 180 / Math.PI) % 360 + 360) % 360;
-  const ck = Math.round(head * 4) + '|' + Math.floor(performance.now() / 250) + '|' + (UI.dmgInd ? UI.dmgInd.childElementCount : 0);
+  const ck = Math.round(head * 4) + '|' + Math.floor(performance.now() / 250) + '|' + (UI.dmgInd ? UI.dmgInd.childElementCount : 0) + '|' + bw;
   if (ck === _cmpHead) return;
   _cmpHead = ck;
-  g.clearRect(0, 0, W, H);
-  const span = 150, ppd = W / span;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = cw, H = chh, u = H / 44, ph = IS_TOUCH;
+  const span = ph ? 120 : 150, ppd = W / span;
+  const yBand0 = 11 * u, yBand1 = 27 * u, yLbl = 19 * u, yMk = 35 * u, mk = Math.max(3.5, 4.5 * u);
   const grad = g.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(0.15, 'rgba(0,0,0,.35)'); grad.addColorStop(0.85, 'rgba(0,0,0,.35)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = grad; g.fillRect(0, 18, W, 40);
+  grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(0.15, 'rgba(0,0,0,.42)'); grad.addColorStop(0.85, 'rgba(0,0,0,.42)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad; g.fillRect(0, yBand0, W, yBand1 - yBand0);
   g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fBig = Math.max(11, 13 * u), fNum = Math.max(8.5, 9 * u), fMk = Math.max(10, 9 * u);
   const lbl = { 0: '北', 45: '东北', 90: '东', 135: '东南', 180: '南', 225: '西南', 270: '西', 315: '西北' };
   for (let d = Math.floor((head - span / 2) / 5) * 5; d <= head + span / 2; d += 5) {
     const x = W / 2 + (d - head) * ppd, dd = ((d % 360) + 360) % 360;
     const fade = 1 - Math.abs(x - W / 2) / (W / 2);
     g.globalAlpha = clamp(fade * 1.6, 0, 1);
-    if (lbl[dd] !== undefined) { g.fillStyle = dd === 0 ? '#ffb23f' : '#ece6da'; g.font = '700 26px "Noto Sans SC", sans-serif'; g.fillText(lbl[dd], x, 38); }
-    else if (dd % 15 === 0) { g.fillStyle = 'rgba(236,230,218,.8)'; g.font = '500 18px "Share Tech Mono", monospace'; g.fillText(String(dd), x, 38); }
-    else { g.fillStyle = 'rgba(236,230,218,.55)'; g.fillRect(x - 1, 50, 2, 8); }
+    if (lbl[dd] !== undefined) { g.fillStyle = dd === 0 ? '#ffb23f' : '#ece6da'; g.font = `700 ${fBig}px "Noto Sans SC", sans-serif`; g.fillText(lbl[dd], x, yLbl); }
+    else if (dd % 15 === 0) { if (!ph || dd % 30 === 0) { g.fillStyle = 'rgba(236,230,218,.8)'; g.font = `500 ${fNum}px "Share Tech Mono", monospace`; g.fillText(String(dd), x, yLbl); } else { g.fillStyle = 'rgba(236,230,218,.7)'; g.fillRect(x - 0.75, yBand1 - 6 * u, 1.5, 5 * u); } }
+    else { g.fillStyle = 'rgba(236,230,218,.5)'; g.fillRect(x - 0.5, yBand1 - 4 * u, 1, 3.5 * u); }
   }
   g.globalAlpha = 1;
-  // markers: extracts
+  // markers: extracts (diamond + outlined distance; labels never overlap, edge-clamped ones get an arrow)
+  const mks = [];
   for (const e of STATE.extracts) {
     const dx = e.x - PLAYER.pos.x, dz = e.z - PLAYER.pos.z;
-    let b = Math.atan2(dx, -dz) * 180 / Math.PI; let rel = ((b - head + 540) % 360) - 180;
-    rel = clamp(rel, -span / 2 + 4, span / 2 - 4);
-    const x = W / 2 + rel * ppd;
-    g.fillStyle = '#6fe2a8'; g.beginPath(); g.moveTo(x, 64); g.lineTo(x - 8, 74); g.lineTo(x, 84); g.lineTo(x + 8, 74); g.fill();
-    g.font = '500 16px "Share Tech Mono", monospace'; g.fillText(Math.round(Math.hypot(dx, dz)) + 'm', x + 30, 76);
+    const b = Math.atan2(dx, -dz) * 180 / Math.PI, raw = ((b - head + 540) % 360) - 180;
+    const lim = span / 2 - 6, rel = clamp(raw, -lim, lim);
+    mks.push({ x: W / 2 + rel * ppd, edge: raw > lim ? 1 : raw < -lim ? -1 : 0, txt: Math.round(Math.hypot(dx, dz)) + 'm' });
+  }
+  mks.sort((a, b) => a.x - b.x);
+  g.font = `700 ${fMk}px "Share Tech Mono", monospace`; g.lineJoin = 'round';
+  let lastR = -1e9;
+  for (const m of mks) {
+    g.fillStyle = '#6fe2a8'; g.strokeStyle = 'rgba(8,12,10,.85)'; g.lineWidth = 1.5;
+    g.beginPath();
+    if (m.edge) { const s = m.edge; g.moveTo(m.x + s * mk * 1.2, yMk); g.lineTo(m.x - s * mk * 0.6, yMk - mk); g.lineTo(m.x - s * mk * 0.6, yMk + mk); }
+    else { g.moveTo(m.x, yMk - mk); g.lineTo(m.x - mk * 0.8, yMk); g.lineTo(m.x, yMk + mk); g.lineTo(m.x + mk * 0.8, yMk); }
+    g.closePath(); g.stroke(); g.fill();
+    const tw = g.measureText(m.txt).width;
+    let side = m.edge > 0 || m.x + mk * 1.3 + 2 + tw > W - 2 ? -1 : 1;
+    let tx = side > 0 ? m.x + mk + 2 + tw / 2 : m.x - mk * (m.edge < 0 ? 1.3 : 0.9) - 2 - tw / 2;
+    if (tx - tw / 2 < lastR + 7) { tx = lastR + 7 + tw / 2; if (side < 0 && tx + tw / 2 > m.x - mk) tx = m.x + mk * 1.3 + 2 + tw / 2; }
+    tx = clamp(tx, tw / 2 + 2, W - tw / 2 - 2);
+    g.lineWidth = 3; g.strokeText(m.txt, tx, yMk + 0.5); g.fillText(m.txt, tx, yMk + 0.5);
+    lastR = tx + tw / 2;
   }
   // recent damage sources
   g.fillStyle = '#ff5440';
   for (const el of $('dmgInd').children) {
     const dx = el.dataset.x - PLAYER.pos.x, dz = el.dataset.z - PLAYER.pos.z;
     const rel = ((Math.atan2(dx, -dz) * 180 / Math.PI - head + 540) % 360) - 180;
-    if (Math.abs(rel) < span / 2) g.fillRect(W / 2 + rel * ppd - 3, 14, 6, 6);
+    if (Math.abs(rel) < span / 2) { const s = Math.max(3, 3.5 * u); g.fillRect(W / 2 + rel * ppd - s / 2, yBand0 - s - 1, s, s); }
   }
-  g.fillStyle = '#ffb23f'; g.fillRect(W / 2 - 1, 8, 2, 12);
-  g.font = '700 20px "Share Tech Mono", monospace'; g.fillText(String(Math.round(head) % 360).padStart(3, '0'), W / 2, 6 + 0);
+  // heading readout: small plate above the band, no longer clipped at the top edge
+  const hs = String(Math.round(head) % 360).padStart(3, '0');
+  g.font = `700 ${Math.max(9, 9.5 * u)}px "Share Tech Mono", monospace`;
+  const hw = g.measureText(hs).width + 6;
+  g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(W / 2 - hw / 2, 0, hw, yBand0);
+  g.fillStyle = '#ffb23f'; g.fillText(hs, W / 2, yBand0 / 2 + 0.5);
+  g.fillRect(W / 2 - 0.75, yBand0, 1.5, 5 * u);
 }
 function drawMinimap() {
   const g = UI.mini, W = g.canvas.width, S = UI.baseScale;
