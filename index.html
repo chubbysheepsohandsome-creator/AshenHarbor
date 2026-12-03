@@ -5189,6 +5189,7 @@ class Enemy {
         }
       } else this.seeT = Math.max(0, this.seeT - step * 0.4);
       if (heard && this.state !== 'combat') this.hear(heard.pos, 2.5);
+      if (NADES.length && !this.nade) this.spotNade(D);
     }
     const T = this.tgt;
     const distP = T ? this.pos.distanceTo(T.pos) : 999;
@@ -5196,7 +5197,10 @@ class Enemy {
     let mvx = 0, mvz = 0, spd = 0;
     const toward = (tx, tz, s) => { const dx = tx - this.pos.x, dz = tz - this.pos.z, L = Math.hypot(dx, dz); if (L < 0.01) return L; mvx = dx / L; mvz = dz / L; spd = s; return L; };
     if (this.state === 'combat' && !T) { this.state = 'investigate'; this.lookT = 0; }
-    if (this.state === 'patrol') {
+    // a live frag nearby: look at it, then sprint for distance or cover (overrides everything else)
+    const evading = this.nade ? this.evade(dt) : false;
+    if (evading) { mvx = this._evx; mvz = this._evz; spd = this._evs; }
+    else if (this.state === 'patrol') {
       const p = this.pts[this.pi % this.pts.length];
       if (this.pts.length === 1) { this.state = 'guard'; }
       else if (this.wait > 0) { this.wait -= dt; this.yawT += Math.sin(TIME * 0.7 + this.id) * dt * 0.5; }
@@ -5297,7 +5301,7 @@ class Enemy {
     }
     const ml = Math.hypot(mvx, mvz);
     if (ml > 0.001) { mvx /= ml; mvz /= ml; }
-    this.crouch = damp(this.crouch, this.crouchWant && this.state === 'combat' ? 1 : 0, 6, dt);
+    this.crouch = damp(this.crouch, this.crouchWant && (this.state === 'combat' || this.nade) ? 1 : 0, 6, dt);
     const sp = spd * (1 - this.crouch * 0.45);
     this.vel.x = damp(this.vel.x, mvx * sp, 8, dt); this.vel.z = damp(this.vel.z, mvz * sp, 8, dt);
     this.h = lerp(1.75, 1.2, this.crouch);
@@ -5309,7 +5313,7 @@ class Enemy {
       this.lastPos.copy(this.pos); this.stuckT = 0;
     }
     // ---- facing & animation ----
-    const turn = this.state === 'combat' ? 7 : 3.5;
+    const turn = this.state === 'combat' || this.nade ? 7 : 3.5;
     this.yaw += clamp(angDiff(this.yaw, this.yawT), -turn * dt, turn * dt);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
@@ -5373,6 +5377,53 @@ class Enemy {
       if (sc < bs) { bs = sc; best = { x, z, peek }; }
     }
     return best;
+  }
+  // notice a live grenade: seen within the field of view, or heard clinking right at our feet
+  spotNade(D) {
+    for (const n of NADES) {
+      if (n.owner === this || n.fuse < 0.3) continue;
+      const dx = n.p.x - this.pos.x, dz = n.p.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d > 6.5 || Math.abs(n.p.y - this.pos.y) > 3) continue;
+      const ang = Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz)));
+      const fov = this.state === 'combat' ? 1.6 : this.alert ? 1.3 : 1.0;
+      const seen = ang < fov && losClear(this.pos.x, this.eyeY, this.pos.z, n.p.x, n.p.y + 0.08, n.p.z);
+      const heard = !seen && d < 2.8 && n.bounced > 0;
+      if (!seen && !heard) continue;
+      this.nade = n; this.evadeT = 0; this.evadeDir = null; this.evadeRe = 0;
+      this.evadeReact = (rnd(0.55, 1.05) + (heard ? 0.35 : 0) + (this.healT > 0 || this.reloadT > 0 ? 0.3 : 0)) * D.react;
+      return;
+    }
+  }
+  // returns true while the grenade drives movement; result in _evx/_evz/_evs
+  evade(dt) {
+    const n = this.nade;
+    if (!NADES.includes(n) || this.evadeT > 4.5) { this.nade = null; this.evadeDir = null; this.burst = 0; return false; }
+    this.evadeT += dt; this.burst = 0; this.healT = 0;
+    const dx = n.p.x - this.pos.x, dz = n.p.z - this.pos.z, d = Math.hypot(dx, dz);
+    this._evx = this._evz = this._evs = 0;
+    if (this.evadeT < this.evadeReact) { this.yawT = Math.atan2(-dx, -dz); return true; }   // freeze and stare at it for a beat
+    const by = this.pos.y;
+    if (d > 7.6 || (d > 3.5 && !losClear(n.p.x, n.p.y + 0.3, n.p.z, this.pos.x, by + 1.2, this.pos.z))) { this.crouchWant = true; return true; }  // safe: hunker down until it goes off
+    this.evadeRe -= dt;
+    if (!this.evadeDir || this.evadeRe <= 0) {
+      this.evadeRe = 0.5;
+      let best = null, bs = -1e9;
+      const away = Math.atan2(-dx, -dz);
+      for (let i = 0; i < 12; i++) {
+        const a = away + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6);
+        const sx = Math.sin(a), sz = Math.cos(a);
+        if (!coverFree(this.pos.x + sx * 1.4, this.pos.z + sz * 1.4, 0.4, by + 0.3, by + 1.6)) continue;
+        const x = this.pos.x + sx * 3.5, z = this.pos.z + sz * 3.5;
+        if (!coverFree(x, z, 0.4, by + 0.3, by + 1.6) || Math.abs(groundAt(x, z, by + 0.6) - by) > 0.6) continue;
+        const nd = Math.hypot(x - n.p.x, z - n.p.z);
+        const sc = nd * 1.2 + (losClear(n.p.x, n.p.y + 0.3, n.p.z, x, by + 1.0, z) ? 0 : 4) - Math.ceil(i / 2) * 0.15;
+        if (sc > bs) { bs = sc; best = a; }
+      }
+      this.evadeDir = best ?? away;
+    }
+    this._evx = Math.sin(this.evadeDir); this._evz = Math.cos(this.evadeDir); this._evs = 4.1;
+    this.crouchWant = false; this.yawT = Math.atan2(-this._evx, -this._evz);
+    return true;
   }
   hear(pos, jitter) {
     if (this.state === 'combat') return;
@@ -5778,6 +5829,8 @@ function drawCompass() {
     const lim = span / 2 - 6, rel = clamp(raw, -lim, lim);
     mks.push({ x: W / 2 + rel * ppd, edge: raw > lim ? 1 : raw < -lim ? -1 : 0, txt: Math.round(Math.hypot(dx, dz)) + 'm' });
   }
+  // several extracts clamped to the same edge share one arrow ("128·175m") instead of stacking labels
+  for (const s of [-1, 1]) { const ed = mks.filter((m) => m.edge === s); if (ed.length > 1) { const ds = ed.map((m) => parseInt(m.txt)).sort((a, b) => a - b); for (const m of ed) mks.splice(mks.indexOf(m), 1); mks.push({ x: ed[0].x, edge: s, txt: ds.join('·') + 'm' }); } }
   mks.sort((a, b) => a.x - b.x);
   g.font = `700 ${fMk}px "Share Tech Mono", monospace`; g.lineJoin = 'round';
   let lastR = -1e9;
@@ -6931,7 +6984,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { THREE, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { THREE, NADES, throwNade, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
