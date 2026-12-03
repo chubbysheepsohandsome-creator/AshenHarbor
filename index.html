@@ -5198,6 +5198,7 @@ class Enemy {
     let mvx = 0, mvz = 0, spd = 0;
     const toward = (tx, tz, s) => { const dx = tx - this.pos.x, dz = tz - this.pos.z, L = Math.hypot(dx, dz); if (L < 0.01) return L; mvx = dx / L; mvz = dz / L; spd = s; return L; };
     if (this.state === 'combat' && !T) { this.state = 'investigate'; this.lookT = 0; }
+    if (this.srch && this.state !== 'investigate') this.srch = null;
     // a live frag nearby: look at it, then sprint for distance or cover (overrides everything else)
     const evading = this.nade ? this.evade(dt) : false;
     if (evading) { mvx = this._evx; mvz = this._evz; spd = this._evs; }
@@ -5214,14 +5215,30 @@ class Enemy {
       this.yawT = this.home.distanceTo(this.pos) > 1 ? this.yawT : this.yawT + Math.sin(TIME * 0.35 + this.id) * dt * 0.8;
       if (this.home.distanceTo(this.pos) > 1.2) { toward(this.home.x, this.home.z, 1.4); this.yawT = Math.atan2(-mvx, -mvz); }
     } else if (this.state === 'investigate') {
-      const L = this.boss || this.guard ? 0 : toward(this.lastKnown.x, this.lastKnown.z, 2.9);
-      if (L > 1.2) this.yawT = Math.atan2(-mvx, -mvz);
-      else {
-        mvx = mvz = 0; spd = 0;
-        this.lookT += dt; this.yawT += dt * 1.1;
-        if (this.lookT > 6) { this.lookT = 0; this.state = this.guard || this.pts.length === 1 ? 'guard' : 'patrol'; }
+      // search: move to where the noise / contact was, sweep it, then check a couple of nearby corners the squad isn't already covering
+      const lk = this.lastKnown, fresh = TIME - this.spotT < 20;
+      if (!this.srch || Math.hypot(lk.x - this.srch.kx, lk.z - this.srch.kz) > 1.5) this.srch = { kx: lk.x, kz: lk.z, pts: null, i: 0, pause: 0, base: this.yawT, t: 0 };
+      const S = this.srch; S.t += dt;
+      const sweep = (dur) => { mvx = mvz = 0; spd = 0; S.pause += dt; this.yawT = S.base + Math.sin(S.pause * 1.7) * 0.95; return S.pause > dur; };
+      const done = () => { this.lookT = 0; this.srch = null; this.state = this.guard || this.pts.length === 1 ? 'guard' : 'patrol'; };
+      if (this.boss || this.guard) {
+        // hold position: face the noise and sweep around it instead of spinning on the spot
+        if (S.i === 0) { S.base = Math.atan2(-(lk.x - this.pos.x), -(lk.z - this.pos.z)); S.i = 1; }
+        if (sweep(6)) done();
+        if (this.boss && this.home.distanceTo(this.pos) > 5) toward(this.home.x, this.home.z, 2);
+      } else if (S.i === 0) {
+        const L = toward(lk.x, lk.z, fresh ? 2.9 : 2.3);
+        if (L > 1.2 && S.t < 14) { this.yawT = Math.atan2(-mvx, -mvz); S.base = this.yawT; }
+        else if (sweep(1.4)) { S.pts = this.searchPts(); S.i = 1; S.pause = 0; S.t = 0; }
+      } else {
+        const q = S.pts && S.pts[S.i - 1];
+        if (!q || S.t > 22) done();
+        else if (!q.at) {
+          const L = toward(q.x, q.z, 1.9);
+          if (L > 0.8 && S.t < 9 * S.i) { this.yawT = Math.atan2(-mvx, -mvz); S.base = this.yawT; }
+          else { q.at = true; S.pause = 0; }
+        } else if (sweep(q.dur || (q.dur = rnd(1.1, 1.6)))) { S.i++; S.pause = 0; }
       }
-      if (this.boss && this.home.distanceTo(this.pos) > 5) toward(this.home.x, this.home.z, 2);
     } else if (this.state === 'combat') {
       this.suppress = Math.max(0, this.suppress - dt * 0.35);
       if (this.nades == null) { this.nades = this.boss ? 2 : (this.id % 3 === 0 ? 1 : 0); this.healed = false; }
@@ -5425,6 +5442,33 @@ class Enemy {
     this._evx = Math.sin(this.evadeDir); this._evz = Math.cos(this.evadeDir); this._evs = 4.1;
     this.crouchWant = false; this.yawT = Math.atan2(-this._evx, -this._evz);
     return true;
+  }
+  // up to two spots around the last known position worth checking: reachable, on the same level, preferably hidden from where we
+  // stand now (around a corner), spread apart and not already claimed by a squadmate searching nearby
+  searchPts() {
+    const lk = this.lastKnown, by = this.pos.y, ey = this.eyeY, out = [];
+    const claimed = [];
+    for (const o of ENEMIES) if (o !== this && !o.dead && o.state === 'investigate' && o.srch && o.srch.pts) for (const q of o.srch.pts) claimed.push(q);
+    const cands = [];
+    for (const rad of [4, 7, 10]) for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + this.id * 0.53;
+      const x = lk.x + Math.cos(a) * rad, z = lk.z + Math.sin(a) * rad;
+      if (x >= SEA_X - 1) continue;
+      if (!coverFree(x, z, 0.45, by + 0.3, by + 1.7)) continue;
+      if (Math.abs(groundAt(x, z, by + 0.6) - by) > 0.5) continue;
+      if (!losClear(lk.x, by + 0.9, lk.z, x, by + 0.9, z)) continue;   // straight walk from the search centre
+      let sc = -Math.abs(rad - 7) * 0.3 + Math.random() * 0.8;
+      if (!losClear(this.pos.x, ey, this.pos.z, x, by + 1.2, z)) sc += 3;   // a corner we can't see into from here
+      for (const c of claimed) if (Math.hypot(c.x - x, c.z - z) < 5) sc -= 5;
+      cands.push({ x, z, a, sc });
+    }
+    cands.sort((p, q) => q.sc - p.sc);
+    for (const c of cands) {
+      if (out.length >= 2) break;
+      if (out.some(o => Math.abs(angDiff(o.a, c.a)) < 1.2)) continue;
+      out.push({ x: c.x, z: c.z, a: c.a, at: false });
+    }
+    return out;
   }
   hear(pos, jitter) {
     if (this.state === 'combat') return;
