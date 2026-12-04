@@ -84,6 +84,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 @keyframes hmPop{0%{transform:scale(1.7)}100%{transform:scale(1)}}
 @keyframes hmPopK{0%{transform:scale(2.3) rotate(12deg)}60%{transform:scale(1.2)}100%{transform:scale(1.35)}}
 #crosshair.hit i{background:#ff6a4d}
+#crosshair.af .dot{width:6px;height:6px;left:-3px;top:-3px;border-radius:50%;background:transparent;box-shadow:0 0 0 1.5px #ff8a5c,0 0 3px rgba(0,0,0,.85)}
+.tbtn.fire.auto,.tbtn.m.auto{border-color:#ff8a5c;box-shadow:0 0 0 2px rgba(255,138,92,.35),inset 0 0 14px rgba(255,138,92,.22)}
 #killTag{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.18em;font-size:15px;color:var(--danger);text-shadow:0 0 6px rgba(0,0,0,.9);opacity:0;pointer-events:none;white-space:nowrap}
 #killTag.head{color:var(--amber)}
 #armorTag{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.16em;font-size:14px;color:#9fd6ff;text-shadow:0 0 5px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.95);opacity:0;pointer-events:none;white-space:nowrap}
@@ -622,6 +624,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
       </div>
       <div class="row2">
         <div class="field"><span class="fl">触屏辅助瞄准</span><div class="seg" id="aaSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
+        <div class="field"><span class="fl">触屏自动开火</span><div class="seg" id="afSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div><div class="hint">准星压住已警觉的敌人时自动射击；未察觉的敌人需开镜才会自动开火（不暴露潜行）。</div></div>
         <div class="field"><span class="fl">动态分辨率</span><div class="seg" id="dynSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
         <div class="field"><span class="fl">帧率显示</span><div class="seg" id="fpsSeg"><button data-v="1">显示</button><button data-v="0">隐藏</button></div></div>
       </div>
@@ -2690,7 +2693,7 @@ function aimAssist(dt) {
   const dp = Math.atan2(dy, d) - cpit, err = Math.hypot(dyaw * Math.cos(cpit), dp);
   if (err > 0.2) { AIM.t = null; return; }
   AIM.slow = err < 0.04 ? 0.5 : err < 0.09 ? 0.72 : 0.88;
-  const firing = [...TP.values()].some((t) => t.role === 'fire'), ads = WEAPON.adsT > 0.5;
+  const firing = AF.on || [...TP.values()].some((t) => t.role === 'fire'), ads = WEAPON.adsT > 0.5;
   if (INPUT.tAds && !AIM.adsWas && err < 0.14) { P.yaw += dyaw * 0.65; P.pitch += dp * 0.65; } // ADS snap
   AIM.adsWas = INPUT.tAds;
   if (firing || ads) { const k = Math.min(1, dt * (ads ? 5 : 3.2)) * (1 - err / 0.2); P.yaw += dyaw * k; P.pitch += dp * k * 0.8; }
@@ -4798,6 +4801,33 @@ function surfKind(c) {
   if (m === 'wood') return 'wood';
   return 'concrete';
 }
+// ---- touch auto-fire: crosshair resting on a hostile fires for you (phones) ----
+const AF = { on: false, tgt: null, dwell: 0, lost: 9, chkT: 0, lastShot: -10, ui: false };
+const _afDir = new V3();
+function autoFireReset() { AF.on = false; AF.tgt = null; AF.dwell = 0; AF.lost = 9; }
+function autoFireWant(dt, canAct, w, def) {
+  const P = PLAYER;
+  if (!(IS_TOUCH && touchMode) || SETTINGS.autoFire === false || !canAct || P.sprinting || P.healT > 0 || w.reloadT > 0 || w.jam || WEAPON.block > 0.5) { autoFireReset(); return false; }
+  AF.chkT -= dt;
+  if (AF.chkT <= 0) { // ~20 checks a second: exact bullet ray vs walls + enemy hitboxes
+    AF.chkT = 0.05;
+    const o = camera.position; _afDir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const maxR = def.scope ? 300 : def.pellets ? 26 : def.pistol ? 60 : 120;
+    let best = Math.min(bulletcast(o.x, o.y, o.z, _afDir.x, _afDir.y, _afDir.z, maxR), maxR), be = null;
+    for (const e of ENEMIES) { const h = e.rayHit(o, _afDir, best); if (h) { best = h.t; be = e; } }
+    // alerted enemies only, unless the player is aiming down sights (keeps stealth in the player's hands)
+    AF.tgt = be && (be.puppet || be.state === 'combat' || be.state === 'investigate' || WEAPON.adsT > 0.5) ? be : null;
+  }
+  if (AF.tgt && AF.tgt.dead) { autoFireReset(); return false; }
+  if (AF.tgt) { AF.dwell += dt; AF.lost = 0; } else { AF.lost += dt; if (AF.lost > 0.2) AF.dwell = 0; }
+  AF.on = AF.dwell >= (WEAPON.adsT > 0.5 ? 0.08 : 0.14) && AF.lost <= 0.2; // short grace keeps a burst going through recoil bounce
+  return AF.on;
+}
+function autoFireUI() {
+  const on = AF.on && STATE.mode === 'playing';
+  if (on === AF.ui) return; AF.ui = on;
+  $('crosshair').classList.toggle('af', on); $('tFire').classList.toggle('auto', on); $('tFire2').classList.toggle('auto', on);
+}
 function weaponUpdate(dt) {
   const w = WEAPON.cur; if (!w) return;
   const P = PLAYER, def = w.def;
@@ -4821,8 +4851,12 @@ function weaponUpdate(dt) {
   const adsWant = canAct && (INPUT.mouseAds || INPUT.tAds || (kb && key('KeyK'))) && !P.sprinting && w.reloadT <= 0 && P.healT <= 0;
   WEAPON.adsT = damp(WEAPON.adsT, adsWant ? 1 : 0, (def.scope ? 11 : 14) * (def.adsSpeed || 1) / (def.adsSlow || 1), dt);
   if (WEAPON.adsT < 0.002) WEAPON.adsT = 0;
-  const trig = canAct && (INPUT.mouseFire || INPUT.tFire > 0 || (kb && key('KeyJ')));
+  const manual = canAct && (INPUT.mouseFire || INPUT.tFire > 0 || (kb && key('KeyJ')));
   const auto = def.modes[w.mode] === '全自动';
+  const afw = autoFireWant(dt, canAct, w, def) && !manual;
+  // auto-fire holds the trigger for automatics; semi/bolt/pump get paced taps (release one frame between shots)
+  const trig = manual || (afw && (auto || (!WEAPON.trigPrev && TIME - AF.lastShot >= Math.max(0.16, 60 / def.rpm))));
+  const shotN0 = WEAPON.shotN;
   if (trig && WEAPON.cd <= 0 && !P.sprinting && w.reloadT <= 0 && P.healT <= 0) {
     if (auto || !WEAPON.trigPrev) {
       if (w.jam) { if (!WEAPON.trigPrev) sfxEmpty(); }
@@ -4831,6 +4865,8 @@ function weaponUpdate(dt) {
     }
   }
   WEAPON.trigPrev = trig;
+  if (afw && WEAPON.shotN !== shotN0) AF.lastShot = TIME;
+  autoFireUI();
   // wall block (pull weapon back near geometry)
   const fwd = _tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
   const bt = raycast(camera.position.x, camera.position.y, camera.position.z, fwd.x, fwd.y, fwd.z, 0.9, false);
@@ -6190,7 +6226,7 @@ function pause() {
     if (STATE.coopPause) return;
     STATE.coopPause = true;
     closePanels(false); releasePointer();
-    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0;
+    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; autoFireReset(); autoFireUI();
     $('pauseSub').textContent = '联机中：战局不会暂停，敌人仍可能攻击你。';
     showScreen('pause'); $('touch').hidden = true;
     return;
@@ -6198,7 +6234,7 @@ function pause() {
   STATE.mode = 'paused';
   closePanels(false);
   releasePointer();
-  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0;
+  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; autoFireReset(); autoFireUI();
   $('pauseSub').textContent = `剩余时间 ${fmtTime(STATE.timeLeft)} · 背包价值 ${fmtMoney(bagValue())} · 击杀 ${PLAYER.kills}`;
   showScreen('pause');
   $('touch').hidden = true;
@@ -6527,7 +6563,7 @@ function openSettings() {
   initAudio();
   $('settingsPanel').hidden = false;
   segSet('qualSeg', SETTINGS.quality); $('qualHint').textContent = QUALITY[SETTINGS.quality].hint;
-  segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('aaSeg', SETTINGS.aimAssist !== false ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0);
+  segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('aaSeg', SETTINGS.aimAssist !== false ? 1 : 0); segSet('afSeg', SETTINGS.autoFire !== false ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0);
   segSet('ctrlSeg', SETTINGS.ctrl); $('ctrlHint').textContent = CTRL_HINT[SETTINGS.ctrl] || '';
   for (const [id, k, f] of [['sSens', 'sens', (v) => v.toFixed(2)], ['sTouch', 'touchSens', (v) => v.toFixed(2)], ['sFov', 'fov', (v) => v | 0], ['sVol', 'volume', (v) => Math.round(v * 100) + '%']]) {
     $(id).value = SETTINGS[k]; $(id + 'V').textContent = f(SETTINGS[k]);
@@ -6539,6 +6575,7 @@ $('btnSettings2').addEventListener('click', openSettings);
 $('settingsClose').addEventListener('click', () => { $('settingsPanel').hidden = true; sfxUI(); });
 $('qualSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.quality = b.dataset.v; saveSettings(); segSet('qualSeg', b.dataset.v); $('qualHint').textContent = QUALITY[b.dataset.v].hint; applyQuality(); sfxUI(); });
 $('aaSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.aimAssist = b.dataset.v === '1'; saveSettings(); segSet('aaSeg', b.dataset.v); });
+$('afSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.autoFire = b.dataset.v === '1'; saveSettings(); segSet('afSeg', b.dataset.v); });
 $('dynSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.dynRes = b.dataset.v === '1'; saveSettings(); segSet('dynSeg', b.dataset.v); if (!SETTINGS.dynRes) setDynRes(1); });
 const CTRL_HINT = { mouse: '鼠标转视角，左键射击，右键瞄准。', keys: '不需要鼠标：方向键转视角（鼠标灵敏度滑块同时控制转速），J 射击，K 瞄准，菜单用方向键 + 回车。' };
 $('ctrlSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.ctrl = b.dataset.v; saveSettings(); segSet('ctrlSeg', b.dataset.v); $('ctrlHint').textContent = CTRL_HINT[b.dataset.v]; if (SETTINGS.ctrl === 'keys') releasePointer(); sfxUI(); });
@@ -7045,7 +7082,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { THREE, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { THREE, AF, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
