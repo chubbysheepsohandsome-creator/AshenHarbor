@@ -96,6 +96,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #killTag.head{color:var(--amber)}
 #armorTag{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.16em;font-size:14px;color:#9fd6ff;text-shadow:0 0 5px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.95);opacity:0;pointer-events:none;white-space:nowrap}
 #armorTag.show{animation:armorTag .8s ease-out forwards}
+#bodyTag{position:absolute;left:50%;top:calc(50% + clamp(82px, 20vh + 10px, 96px));transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.14em;font-size:13px;color:#ffb23f;background:rgba(10,10,12,.55);padding:3px 10px;border-radius:4px;text-shadow:0 0 4px rgba(0,0,0,.9);opacity:0;pointer-events:none;white-space:nowrap}
+#bodyTag.show{animation:bodyTag 2.4s ease-out forwards}
+@keyframes bodyTag{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
 @keyframes armorTag{0%{opacity:0;transform:translateX(-50%) scale(1.3)}14%{opacity:1;transform:translateX(-50%) scale(1)}65%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){#armorTag.show{animation:armorTagR .8s linear forwards}@keyframes armorTagR{0%,70%{opacity:1}100%{opacity:0}}}
 #killTag.show{animation:killTag .9s ease-out forwards}
@@ -453,7 +456,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <svg id="reloadRing" viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="24"/><circle class="fg" cx="28" cy="28" r="24"/></svg>
     <div id="hitmarker"></div>
-    <div id="killTag"></div><div id="armorTag"></div>
+    <div id="killTag"></div><div id="armorTag"></div><div id="bodyTag">!  尸体被发现</div>
     <div id="dmgInd"></div>
     <div id="detInd" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="banner"><div class="big"></div><div class="small"></div></div>
@@ -5194,7 +5197,29 @@ class Enemy {
     killfeed(`${who} ▸ ${this.boss ? '指挥官「铁砧」' : '灰隼承包商'}${head ? ' · 爆头' : ''}`);
     createBodyLoot(this);
     if (NET.hosting) netEvent('k', this.idx, local ? (NET.me || '') : shooter.peer, head ? 1 : 0);
-    alertNear(this.pos, 26, shooter.pos);
+    // a suppressed kill no longer tells the whole area where the shooter is: only those who heard the body drop or saw it fall react,
+    // and they go and check the body instead of the shooter's exact spot
+    const quiet = shooter === LOCALT ? !!(WEAPON.cur && WEAPON.cur.def.snd === 'sup') : !!shooter.sup;
+    if (quiet) quietKillAlert(this); else { alertNear(this.pos, 26, shooter.pos); markBodySeen(this, 26); }
+  }
+  // patrols that come across a fallen squadmate (in view, line of sight) raise the alarm and search around the body
+  spotBody() {
+    const S = this.bodies || (this.bodies = new Set());
+    const view = this.alert ? 26 : 20, fov = this.alert ? 1.4 : 1.05;
+    for (const o of ENEMIES) {
+      if (!o.dead || o === this || S.has(o.idx)) continue;
+      const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d > view || Math.abs(o.pos.y - this.pos.y) > 6) continue;
+      if (d > 2.5 && Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz))) > fov) continue;
+      if (!losClear(this.pos.x, this.eyeY, this.pos.z, o.pos.x, o.pos.y + 0.35, o.pos.z)) continue;
+      S.add(o.idx);
+      const first = !o.found; o.found = true;
+      this.hear(o.pos, 1); this.bodyT = TIME;
+      // call it out: squadmates close by come and help search
+      for (const e of ENEMIES) if (e !== this && !e.dead && !e.puppet && e.state !== 'combat' && e.pos.distanceTo(this.pos) < 14) { (e.bodies || (e.bodies = new Set())).add(o.idx); e.hear(o.pos, 3); }
+      if (first) bodyFoundHUD();
+      return;
+    }
   }
   update(dt) {
     if (this.puppet) { this.puppetUpdate(dt); return; }
@@ -5234,6 +5259,7 @@ class Enemy {
       } else this.seeT = Math.max(0, this.seeT - step * 0.4);
       if (heard && this.state !== 'combat') this.hear(heard.pos, 2.5);
       if (NADES.length && !this.nade) this.spotNade(D);
+      if (this.state !== 'combat' && !this.nade && !best) this.spotBody();
     }
     const T = this.tgt;
     const distP = T ? this.pos.distanceTo(T.pos) : 999;
@@ -5581,6 +5607,31 @@ function alertNear(pos, radius, target) {
     if (e.pos.distanceTo(pos) < radius) e.hear(target, 4);
   }
 }
+// everyone who reacted to a death already knows about that body (no second 'discovery' later)
+function markBodySeen(dead, radius) {
+  for (const e of ENEMIES) if (e !== dead && !e.dead && e.pos.distanceTo(dead.pos) < radius) (e.bodies || (e.bodies = new Set())).add(dead.idx);
+}
+function quietKillAlert(dead) {
+  for (const e of ENEMIES) {
+    if (e === dead || e.dead || e.puppet) continue;
+    const dx = dead.pos.x - e.pos.x, dz = dead.pos.z - e.pos.z, d = Math.hypot(dx, dz);
+    if (d > 30) continue;
+    // heard the body hit the ground, or watched him go down
+    const heard = d < 8;
+    const saw = !heard && Math.abs(angDiff(e.yaw, Math.atan2(-dx, -dz))) < (e.alert ? 1.4 : 1.05) && losClear(e.pos.x, e.eyeY, e.pos.z, dead.pos.x, dead.pos.y + 0.9, dead.pos.z);
+    if (!heard && !saw) continue;
+    (e.bodies || (e.bodies = new Set())).add(dead.idx); dead.found = true;
+    if (e.state === 'combat') continue;
+    e.hear(dead.pos, heard ? 2.5 : 1); if (saw) e.bodyT = TIME;
+  }
+}
+const BODYHUD = { t: -99 };
+function bodyFoundHUD() {
+  if (STATE.mode !== 'playing' || TIME - BODYHUD.t < 3) return;
+  BODYHUD.t = TIME;
+  const a = $('bodyTag'); if (!a) return;
+  a.className = ''; void a.offsetWidth; a.classList.add('show');
+}
 function noiseEvent(pos, radius) {
   for (const e of ENEMIES) {
     if (e.dead || e.puppet) continue;
@@ -5854,6 +5905,7 @@ function detectionHUD() {
     if (e.dead || e.puppet) continue;
     let k = 0, spot = false;
     if (e.spotMeT != null && TIME - e.spotMeT < 1.4) { spot = true; k = 1 + (1.4 - (TIME - e.spotMeT)); }
+    else if (e.bodyT != null && TIME - e.bodyT < 1.8 && e.state !== 'combat') k = 0.99;
     else if (e.state !== 'combat' && e.tgt === LOCALT && e.seeT > 0.02 && e.notice) k = clamp(e.seeT / e.notice, 0, 0.99);
     if (k > 0.04) list.push([k, e, spot]);
   }
@@ -7720,6 +7772,7 @@ function handleEvent(peer, r, e) {
       spawnTracer(_na, _nb, 520, 0.018); if (snd !== 'sup') enemyFlash(_na); sfxGun(snd, _na);
       if (_nb.distanceTo(camera.position) < 50) { const d = _tmpV.subVectors(_na, _nb).normalize(); fxImpact(_nb.x, _nb.y, _nb.z, d.x, d.y, d.z, 'concrete'); }
       if (NET.hosting) noiseEvent(_na, snd === 'sup' ? 38 : 95);
+      if (r) r.sup = snd === 'sup';
       break;
     }
     case 'h': { // teammate hit an enemy (host applies)
