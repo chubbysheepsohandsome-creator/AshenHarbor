@@ -68,6 +68,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #reloadRing .bg{stroke:rgba(0,0,0,.45)}
 #reloadRing .fg{stroke:var(--amber);stroke-dasharray:150.8;stroke-dashoffset:150.8;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
 #reloadRing.clear .fg{stroke:#ff8a6b}
+#lootMk{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#lootMk b{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;opacity:0;transition:opacity .25s;will-change:transform,opacity;font:600 10.5px/1 var(--f-mono);color:#f4efe6;text-shadow:0 0 2px #000,0 0 3px #000;white-space:nowrap}
+#lootMk b i{display:block;width:11px;height:11px;transform:rotate(45deg);border:2px solid var(--c,#ffb23f);background:rgba(10,10,10,.35);box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 6px rgba(0,0,0,.5)}
+#lootMk b.new i{background:var(--c,#ffb23f)}
+#lootMk b em{font-style:normal;font-family:var(--f-body);font-size:11px;opacity:.95}
+#lootMk b em:empty{display:none}
 #detInd{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #detInd i{position:absolute;left:-12px;top:-7px;width:24px;height:13px;opacity:0;background:#f4efe6;clip-path:polygon(50% 0,100% 100%,78% 100%,50% 42%,22% 100%,0 100%);filter:drop-shadow(0 0 1.5px rgba(0,0,0,.95));will-change:transform,opacity}
 #detInd i.warn{background:#ffb23f}
@@ -443,6 +449,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     </div>
     <canvas id="compass" width="1120" height="88"></canvas>
     <div id="minimapWrap"><canvas id="minimap" width="360" height="360"></canvas></div>
+    <div id="lootMk" aria-hidden="true"><b><i></i><span></span><em></em></b><b><i></i><span></span><em></em></b><b><i></i><span></span><em></em></b><b><i></i><span></span><em></em></b></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <svg id="reloadRing" viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="24"/><circle class="fg" cx="28" cy="28" r="24"/></svg>
     <div id="hitmarker"></div>
@@ -5784,6 +5791,60 @@ function banner(big, small, dur = 3.5) {
   const b = $('banner'); b.querySelector('.big').textContent = big; b.querySelector('.small').textContent = small || '';
   b.style.opacity = '1'; clearTimeout(b._t); b._t = setTimeout(() => (b.style.opacity = '0'), dur * 1000);
 }
+// loot markers: small diamonds over nearby unlooted containers in line of sight (phones: tiny props are easy to walk past)
+// amber filled = not searched yet; outline in the best rarity colour still inside = searched but not emptied
+const LM = { els: null, st: [], acc: 0, list: [], los: new Map(), v: new THREE.Vector3() };
+function lootMarkers(dt) {
+  if (!LM.els) { const c = $('lootMk'); if (!c) return; LM.els = [...c.children].map((b) => ({ b, d: b.children[1], n: b.children[2] })); LM.st = LM.els.map(() => ({ k: '', on: false })); }
+  const P = PLAYER, w = WEAPON.cur;
+  const show = P.alive && STATE.mode === 'playing' && !UI.panelOpen && !(w && WEAPON.adsT > 0.35);
+  LM.acc -= dt;
+  if (show && LM.acc <= 0) {
+    LM.acc = 0.2; LM.list.length = 0;
+    const ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+    for (const c of CONTAINERS) {
+      if (c === STATE.interact) continue;
+      const dx = c.pos.x - ox, dy = c.pos.y + 0.25 - oy, dz = c.pos.z - oz, d = Math.hypot(dx, dy, dz);
+      if (d > 14 || d < 0.8) continue;
+      let left = 0, unseen = false, best = -1;
+      for (const it of c.items) { if (it.taken) continue; left++; if (!it.revealed) unseen = true; else { const d0 = ITEMS[it.id]; if (!d0.c && d0.r > best) best = d0.r; } }
+      if (!left) continue;
+      // line of sight against the movement colliders (cheap AABB grid); the container's own box is ignored by stopping short
+      const t = raycast(ox, oy, oz, dx / d, dy / d, dz / d, Math.max(0, d - 0.7));
+      if (t !== Infinity) continue;
+      LM.list.push({ c, d, unseen, best: best < 0 ? 0 : best });
+    }
+    LM.list.sort((a, b) => a.d - b.d); LM.list.length = Math.min(LM.list.length, LM.els.length);
+  }
+  const W = innerWidth, H = innerHeight, dim = STATE.suppress > 0.3 ? 0.4 : 1;
+  for (let i = 0; i < LM.els.length; i++) {
+    const E = LM.els[i], st = LM.st[i], it = show && LM.list[i] && LM.list[i].c !== STATE.interact ? LM.list[i] : null;
+    let vis = false;
+    if (it) {
+      const v = LM.v.set(it.c.pos.x, it.c.pos.y + 0.35, it.c.pos.z).project(camera);
+      vis = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && it.c.pos.distanceToSquared(PLAYER.pos) < 15 * 15;
+      if (vis) {
+        const x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
+        const d = Math.hypot(it.c.pos.x - PLAYER.pos.x, it.c.pos.z - PLAYER.pos.z);
+        const op = clamp(d < 10 ? 0.92 : 0.92 - (d - 10) * 0.15, 0, 0.92) * dim;
+        const cls = it.unseen ? 'new' : '', col = it.unseen ? '#ffb23f' : RAR[it.best].c;
+        const name = d < 6 ? it.c.name : '';
+        const k = Math.round(x) + '|' + Math.round(y) + '|' + Math.round(d) + '|' + cls + col + name + Math.round(op * 20);
+        if (k !== st.k) {
+          st.k = k;
+          if (E.b.className !== cls) E.b.className = cls;
+          E.b.style.setProperty('--c', col);
+          E.b.style.transform = `translate(${(x - 20).toFixed(1)}px,${(y - 8).toFixed(1)}px)`;
+          E.b.style.width = '40px';
+          E.d.textContent = Math.round(d) + 'm';
+          if (E.n.textContent !== name) E.n.textContent = name;
+          E.b.style.opacity = op.toFixed(2);
+        }
+      }
+    }
+    if (!vis && st.k !== '') { st.k = ''; E.b.style.opacity = '0'; }
+  }
+}
 // detection chevrons: show which way an unaware enemy is starting to notice you (white → amber), red pulse when spotted
 const DET = { els: null, st: [] };
 function detectionHUD() {
@@ -6108,6 +6169,7 @@ function updateHUD(dt) {
     el.style.transform = `rotate(${a}rad)`;
   }
   detectionHUD();
+  lootMarkers(dt);
   drawTeamHUD();
   hudAcc += dt;
   drawCompass();
@@ -7082,7 +7144,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { THREE, AF, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { THREE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
