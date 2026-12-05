@@ -5126,6 +5126,68 @@ function animateDeath(s, k, fallDir, baseY) {
   s.upper.position.y = lerp(s.upper.position.y, 0, k); s.upper.rotation.z = lerp(s.upper.rotation.z, 0, k);
 }
 
+// Enemy deaths: knees give way first, then the body topples away from the hit (shot from the front → falls back, from behind → pitches forward,
+// from the side → twists as it goes down); a headshot drops almost straight down; a grenade throws it away from the blast.
+// A fall that would end inside a wall is turned toward open space, and with walls all round the body slumps where it stands.
+function planEnemyFall(e, from, head) {
+  const yaw = e.yaw, cy = e.pos.y + 0.5;
+  let px = 0, pz = 0;
+  if (from && Number.isFinite(from.x) && Number.isFinite(from.z)) { px = e.pos.x - from.x; pz = e.pos.z - from.z; }
+  let L = Math.hypot(px, pz);
+  if (L < 0.05) { px = Math.sin(yaw); pz = Math.cos(yaw); L = 1; } // unknown source: fall backwards
+  px /= L; pz /= L;
+  const pa = Math.atan2(-px, -pz); // heading whose forward vector is the push direction
+  const clear = (a) => { const dx = -Math.sin(a), dz = -Math.cos(a); return losClear(e.pos.x, cy, e.pos.z, e.pos.x + dx * 1.55, e.pos.y + 0.35, e.pos.z + dz * 1.55); };
+  // candidate fall headings: along the push, then sideways, then back toward the shooter
+  let fa = null; const tries = [pa, pa + 0.8, pa - 0.8, pa + Math.PI / 2, pa - Math.PI / 2, pa + Math.PI];
+  for (const a of tries) if (clear(a)) { fa = a; break; }
+  const slump = fa === null; if (slump) fa = pa;
+  // fall either backwards (face away from the fall) or forwards (face the fall), whichever needs less turning
+  const dB = angDiff(yaw, fa + Math.PI), dF = angDiff(yaw, fa);
+  const back = Math.abs(dB) <= Math.abs(dF) + (head ? 0 : 0.35); // a shove from the front reads best as falling back
+  const turn = back ? dB : dF;
+  const r = (e.idx * 0.6180339) % 1; // stable per-enemy variety (same on host and co-op clients)
+  return {
+    dir: back ? 1 : -1, yaw0: yaw, twist: turn, roll: (r - 0.5) * 0.3, // |turn| ≤ ~π/2 because we pick back/forward by the smaller turn
+    amp: slump ? 0.42 : head ? 1.5 : 1.47, buckle: head ? 0.16 : 0.26 + r * 0.08, t0: head ? 0.06 : 0.14 + r * 0.06, t1: head ? 0.72 : 0.86 + r * 0.1,
+    head, slump, armL: 0.9 + r * 0.7, legSpread: (r - 0.5) * 0.5, thud: false,
+  };
+}
+function animateCrumple(e, dt) {
+  const F = e.fall, s = e.s;
+  e.deathT = Math.min(1.6, e.deathT + dt); const t = e.deathT;
+  const b = smooth(0, F.buckle, t);                 // knees give way
+  let f = smooth(F.t0, F.t1, t);                     // topple
+  f = f * f * (1.2 - 0.2 * f);                       // slow start, fast end like a real fall
+  const land = t > F.t1 ? Math.sin(Math.min(1, (t - F.t1) / 0.28) * Math.PI) * Math.exp(-(t - F.t1) * 6) : 0; // small settle bounce
+  const k = f - land * 0.06;
+  s.root.rotation.y = F.yaw0 + F.twist * smooth(0.02, F.t1 * 0.9, t);
+  s.root.rotation.x = k * F.amp * F.dir;
+  s.root.rotation.z = k * F.roll;
+  s.root.position.y = e.pos.y + f * (F.slump ? 0.02 : 0.1);
+  // legs: fold at the knees, then stretch out as the body hits the ground (stay folded when slumped against a wall)
+  const ext = F.slump ? 0 : smooth(F.t0 + 0.2, F.t1 + 0.15, t);
+  const thX = lerp(lerp(0, 0.95, b), F.dir > 0 ? 0.55 : -0.05, ext), shX = lerp(lerp(0, -1.35, b), -0.25, ext);
+  s.thL.rotation.x = thX + F.legSpread * ext; s.thR.rotation.x = thX * (F.head ? 1 : 0.8) - F.legSpread * ext;
+  s.shL.rotation.x = shX; s.shR.rotation.x = shX * 0.85;
+  s.thL.position.y = s.thR.position.y = lerp(0.9, 0.66, b * (1 - ext * 0.6));
+  s.upper.position.y = lerp(0, -0.24, b * (1 - ext * 0.6));
+  s.upper.rotation.x = lerp(0, F.dir > 0 ? -0.15 : 0.25, b) * (1 - ext * 0.5); s.upper.rotation.z = 0;
+  // arms go limp and swing with the fall
+  s.arms.rotation.x = lerp(s.arms.rotation.x, F.dir > 0 ? F.armL : 0.4 + F.armL * 0.5, Math.min(1, dt * (4 + f * 8)));
+  s.arms.rotation.y = lerp(s.arms.rotation.y, F.roll * 0.8, Math.min(1, dt * 4));
+  if (!F.thud && t >= F.t1) { F.thud = true; sfxBodyFall(e.pos, F.slump); }
+}
+function sfxBodyFall(pos, soft) {
+  if (!AU.ctx) return;
+  const { pan, dist } = panFor(pos); if (dist > 30) return;
+  const o = out(pan, dist); o.input.gain.value = clamp(1 / (1 + dist / 5), 0, 0.45) * (soft ? 0.6 : 1);
+  const t = AU.ctx.currentTime;
+  noiseBurst(t, o.input, { f: 260, type: 'lowpass', a: 0.004, d: 0.16, g: 0.5 });
+  tone(t, o.input, { f0: 70, f1: 45, a: 0.004, d: 0.14, g: 0.35 });
+  noiseBurst(t + 0.09, o.input, { f: 900, q: 0.8, a: 0.003, d: 0.07, g: 0.12 }); // gear rattle
+}
+
 // Targets the AI can hunt: the local player plus (on the host) remote teammates.
 let RAID_DIFF = SETTINGS.difficulty; // fixed at raid start; in co-op it is the host's
 const hostSimActive = () => !!(NET.rm && NET.hosting && NET.inRaid && NET.phase === 'raid' && STATE.mode !== 'playing');
@@ -5218,12 +5280,12 @@ class Enemy {
     this.aimT *= 0.5;
     const killed = this.hp <= 0;
     if (shooter === LOCALT) { showHitmarker(part === 'head', killed, arm); sfxHit(part === 'head', killed, arm); }
-    if (killed) this.die(part === 'head', shooter);
+    if (killed) this.die(part === 'head', shooter, from);
     else if (Math.random() < 0.5) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = rnd(0.5, 1); }
   }
-  die(head, shooter = LOCALT) {
+  die(head, shooter = LOCALT, from = null) {
     this.dead = true; this.deathT = 0; this.state = 'dead';
-    this.fallDir = (this.idx % 2) ? 1 : -1;
+    this.fall = planEnemyFall(this, from || shooter.pos, head);
     const local = shooter === LOCALT;
     if (local) { PLAYER.kills++; if (head) PLAYER.heads++; if (this.boss) PLAYER.bossKills = (PLAYER.bossKills || 0) + 1; }
     STATE.kills++;
@@ -5454,7 +5516,8 @@ class Enemy {
     this.s.upper.rotation.x -= f * 0.32; this.s.upper.rotation.z += f * 0.14 * (this.flinchS || 1);
   }
   deathAnim(dt) {
-    if (this.deathT < 1) { this.deathT += dt; animateDeath(this.s, smooth(0, 0.7, this.deathT), this.fallDir || 1, this.pos.y); }
+    if (!this.fall) this.fall = planEnemyFall(this, null, false);
+    if (this.deathT < 1.6) animateCrumple(this, dt);
   }
   // co-op client: follow the host's snapshot
   puppetUpdate(dt) {
@@ -5462,7 +5525,7 @@ class Enemy {
     const st = this.ncode & 3;
     if (st === 3) { // died on the host
       this.pos.copy(this.npos); this.root.position.copy(this.pos);
-      this.dead = true; this.deathT = 0; this.state = 'dead'; this.fallDir = (this.idx % 2) ? 1 : -1;
+      this.dead = true; this.deathT = 0; this.state = 'dead'; this.fall = planEnemyFall(this, this.killFrom, !!this.killHead);
       createBodyLoot(this);
       return;
     }
@@ -7840,7 +7903,7 @@ function handleEvent(peer, r, e) {
       const kr = NET.remotes.get(killer);
       killfeed(`${killer === NET.me ? WEAPON.cur.def.short : kr ? kr.nm : '队友'} ▸ ${en && en.boss ? '指挥官「铁砧」' : '灰隼承包商'}${head ? ' · 爆头' : ''}`);
       STATE.kills++;
-      if (en && en.puppet && !en.dead) en.ncode = 3;
+      if (en && en.puppet && !en.dead) { en.ncode = 3; en.killHead = head; en.killFrom = killer === NET.me ? camera.position.clone() : kr ? kr.pos.clone() : null; }
       break;
     }
     case 'd': { // host: an enemy hit me
