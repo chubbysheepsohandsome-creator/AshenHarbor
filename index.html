@@ -7105,9 +7105,25 @@ function menuCam(dt) {
 const _focus = new V3();
 function intelTick() { for (const b of STATE.intelMarks || []) b.material.uniforms.uTime.value = TIME; }
 let _lastFrame = 0;
+const PSAVE = { still: null, shT: 0, frames: 0 };
+const PORTRAIT_MQ = window.matchMedia ? matchMedia('(orientation:portrait) and (pointer:coarse)') : null;
+const _OVERLAYS = ['armoryPanel', 'settingsPanel', 'help'];
+function overlayUp() { for (const id of _OVERLAYS) { const el = $(id); if (el && !el.hidden) return true; } return false; }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (IS_TOUCH && now && now - _lastFrame < 15.5) return; _lastFrame = now || 0;
+  // battery saver: the in-raid frame rate is untouched (60 cap on touch); the menu / result backdrop (dimmed, slow
+  // orbit) renders at 30 fps, 15 fps under a full overlay (armory, settings, help), and a solo pause (frozen scene) at 4 fps.
+  // phone turned to portrait: the opaque 请横置手机 screen covers everything, so a solo raid pauses (enemies used to
+  // keep shooting behind it) and nothing but that screen needs drawing until the phone is turned back.
+  const _portrait = PORTRAIT_MQ && PORTRAIT_MQ.matches;
+  if (_portrait && STATE.mode === 'playing' && !STATE.coopPause) pause();
+  const _still = STATE.mode === 'paused' || STATE.mode === 'menu' || STATE.mode === 'result';
+  const _gap = STATE.mode === 'paused' || (_still && _portrait) ? 250 : _still ? (overlayUp() ? 64 : 32) : IS_TOUCH ? 15.5 : 0;
+  if (_gap && now && now - _lastFrame < _gap) return; _lastFrame = now || 0;
+  // nothing moves the sun or the shadow focus out of a raid: refresh the shadow map once a second instead of every frame
+  if (_still !== PSAVE.still) { PSAVE.still = _still; renderer.shadowMap.autoUpdate = !_still; renderer.shadowMap.needsUpdate = true; PSAVE.shT = now || 0; }
+  else if (_still && now - PSAVE.shT > 1000) { renderer.shadowMap.needsUpdate = true; PSAVE.shT = now; }
+  PSAVE.frames++;
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
   const paused = STATE.mode === 'paused';
@@ -7196,7 +7212,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { THREE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
