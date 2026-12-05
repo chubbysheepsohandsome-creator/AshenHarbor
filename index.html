@@ -1611,16 +1611,50 @@ function lampPost(cx, cz, dirX = 0, dirZ = 1) {
   addBox(cx + dirX * 0.8, cz + dirZ * 0.8, dirX ? 1.6 : 0.12, dirZ ? 1.6 : 0.12, 0.1, 6.95, 'steel', { color: [0.5, 0.5, 0.5], collide: false });
   addBox(cx + dirX * 1.5, cz + dirZ * 1.5, 0.5, 0.5, 0.14, 6.85, 'lamp', { collide: false, bake: false });
 }
+// one pine tier: a faceted bough skirt instead of a smooth cone. 8 drooping bough tips with notches between,
+// a ridge ring, a concave underside; vertex colour goes dark near the trunk / underneath and light at the tips
+function pineTier(cx, y0, cz, r, h, rot, seed, tint) {
+  const N = 8, M = N * 2, P = [], C = [];
+  const rnd = (k) => { const v = Math.sin(seed * 91.7 + k * 12.31) * 43758.5453; return v - Math.floor(v); };
+  const apex = [cx, y0 + h, cz], under = [cx, y0 + h * 0.22, cz];
+  const ring = [], rim = [];
+  for (let j = 0; j < M; j++) {
+    const a = rot + (j / M) * Math.PI * 2 + (rnd(j) - 0.5) * 0.18, tip = j % 2 === 0, ca = Math.cos(a), sa = Math.sin(a);
+    const rr1 = r * (tip ? 0.56 : 0.44) * (0.92 + rnd(j + 40) * 0.16), y1 = y0 + h * (tip ? 0.42 : 0.5);
+    const rr2 = r * (tip ? 0.94 + rnd(j + 80) * 0.16 : 0.66 + rnd(j + 120) * 0.08), y2 = y0 + (tip ? -h * (0.06 + rnd(j + 160) * 0.1) : h * 0.12);
+    ring.push([cx + ca * rr1, y1, cz + sa * rr1, tip]); rim.push([cx + ca * rr2, y2, cz + sa * rr2, tip]);
+  }
+  const [tr, tg, tb] = tint;
+  const col = (k) => [k * tr, k * tg, k * tb];
+  const cA = col(0.5), cU = col(0.36);
+  const tri = (a, ca_, b, cb, c, cc) => { P.push(...a.slice(0, 3), ...b.slice(0, 3), ...c.slice(0, 3)); C.push(...ca_, ...cb, ...cc); };
+  for (let j = 0; j < M; j++) {
+    const k = (j + 1) % M, r0 = ring[j], r1 = ring[k], m0 = rim[j], m1 = rim[k];
+    const cr0 = col(r0[3] ? 0.82 : 0.68), cr1 = col(r1[3] ? 0.82 : 0.68), cm0 = col(m0[3] ? 1.2 : 0.7), cm1 = col(m1[3] ? 1.2 : 0.7);
+    tri(apex, cA, r1, cr1, r0, cr0);
+    tri(r0, cr0, r1, cr1, m1, cm1); tri(r0, cr0, m1, cm1, m0, cm0);
+    tri(under, cU, m0, col(m0[3] ? 0.62 : 0.48), m1, col(m1[3] ? 0.62 : 0.48));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2));
+  g.computeVertexNormals();
+  worldUV(g, MATSCALE.foliage || 1.5);
+  pushStatic(g, 'foliage', { color: [1, 1, 1] });
+  g.attributes.color.array.set(C);
+}
 function tree(cx, cz, s = 1) {
-  // layered pine: more, thinner tiers with jitter and light/dark banding so it reads as foliage, not three cones
+  // layered pine: faceted, drooping bough tiers (each rotated) with tip highlights and a per-tree hue, so it reads as a conifer rather than stacked cones
   const h = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1; s *= 0.9 + h * 0.3;
   addCyl(cx, cz, 0.16 * s, 3.4 * s, 0, 'wood', { color: [0.42, 0.33, 0.26], seg: 7, colR: 0.25 * s, rTop: 0.09 * s });
+  const h2 = (h * 7.31) % 1, hue = [0.9 + h2 * 0.12, 1, 0.82 + (1 - h2) * 0.14];   // some trees bluer, some warmer
   const tiers = 6;
   for (let i = 0; i < tiers; i++) {
-    const k = i / (tiers - 1), r = (2.35 - k * 1.75) * s, jx = Math.sin(h * 40 + i * 2.1) * 0.1 * s, jz = Math.cos(h * 33 + i * 1.7) * 0.1 * s;
-    const shade = (i % 2 ? 0.8 : 0.93) + k * 0.12;
-    addCyl(cx + jx, cz + jz, r, 1.55 * s, (1.5 + i * 0.95) * s, 'foliage', { rTop: r * 0.12, seg: 10, collide: false, color: [shade * 0.92, shade, shade * 0.86] });
+    const k = i / (tiers - 1), r = (2.4 - k * 1.8) * s, jx = Math.sin(h * 40 + i * 2.1) * 0.1 * s, jz = Math.cos(h * 33 + i * 1.7) * 0.1 * s;
+    const shade = (i % 2 ? 0.86 : 0.95) + k * 0.1;
+    pineTier(cx + jx, (1.55 + i * 0.95) * s, cz + jz, r, 1.5 * s, h * 50 + i * 0.83, h * 1000 + i, [shade * hue[0], shade * hue[1], shade * hue[2]]);
   }
+  addCyl(cx, cz, 0.05 * s, 0.7 * s, (1.55 + tiers * 0.95) * s - 0.1 * s, 'foliage', { rTop: 0.005, seg: 5, collide: false, bake: false, color: [0.8, 0.88, 0.7] });
 }
 function hangingLamp(x, z, y, color = 0xffc98a, intensity = 0) {
   addBox(x, z, 0.04, 0.04, 1.4, y - 1.4, 'steel', { collide: false, bake: false });
