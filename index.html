@@ -1322,7 +1322,7 @@ function patchDyn(m) {
     sh.uniforms.uSkyXf = skyUniforms.uSkyXf;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPosS;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPosS = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvWPosS = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWPosS = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPosS;\nuniform sampler2D uSkyMap;\nuniform vec4 uSkyXf;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat sv = texture2D(uSkyMap, vWPosS.xz * uSkyXf.xy + uSkyXf.zw).r;\nreflectedLight.indirectDiffuse *= sv;\nreflectedLight.indirectSpecular *= sv * sv;');
@@ -3362,13 +3362,30 @@ function fxMuzzleSmoke(x, y, z) {
   if (Math.random() < 0.4) emit(FX_SMOKE, { life: rnd(0.4, 0.8), x, y, z, vx: rnd(-0.2, 0.2), vy: rnd(0.2, 0.6), vz: rnd(-0.2, 0.2), s0: 0.02, s1: 0.12, r: 0.7, g: 0.7, b: 0.7, a: 0.12, drag: 2 });
 }
 
+// pooled effects (tracers, bullet holes, shells) draw as one InstancedMesh each: a firefight used to add one draw
+// call per live tracer / hole / casing (up to 40 + 90 + 24). The pool entries stay plain Object3D proxies (position,
+// scale, visible, userData) so pooling, small-prop culling and resets work as before; instSync packs the visible
+// ones into the instance buffer. The meshes stay in the scene with count 0 so compileAsync warms their programs.
+function makeInst(geo, mat, cap, order) {
+  const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; im.renderOrder = order;
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(im); NOAO.push(im); return im;
+}
+function instSync(im, objs, get) {
+  let n = 0;
+  for (let i = 0; i < objs.length; i++) { const o = get ? get(objs[i]) : objs[i]; if (!o.visible) continue; o.updateMatrix(); im.setMatrixAt(n++, o.matrix); }
+  if (n || im.count) { im.count = n; im.instanceMatrix.needsUpdate = true; }
+}
+const INST = { tracer: null, decal: null, shell: null, decalDirty: false };
+const _getM = (o) => o.m;
+
 // tracers
 const TRACERS = [];
 let tracerGeo, tracerMat;
 function buildTracers() {
   tracerGeo = new THREE.BoxGeometry(1, 1, 1); tracerGeo.translate(0, 0, -0.5);
   tracerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.62, 0.25).multiplyScalar(9), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(tracerGeo, tracerMat); m.visible = false; m.renderOrder = 9; scene.add(m); NOAO.push(m); TRACERS.push({ m, t: 0, len: 0, from: new V3(), dir: new V3(), dist: 0, speed: 0 }); }
+  INST.tracer = makeInst(tracerGeo, tracerMat, 40, 9);
+  for (let i = 0; i < 40; i++) { const m = new THREE.Object3D(); m.visible = false; TRACERS.push({ m, t: 0, len: 0, from: new V3(), dir: new V3(), dist: 0, speed: 0 }); }
 }
 let tracerIdx = 0;
 function spawnTracer(from, to, speed = 420, width = 0.018) {
@@ -3388,6 +3405,7 @@ function updateTracers(dt) {
     const vis = Math.min(T.len, head);
     T.m.scale.z = Math.max(0.01, vis);
   }
+  instSync(INST.tracer, TRACERS, _getM);
 }
 
 // decals
@@ -3401,7 +3419,12 @@ function buildDecals() {
   });
   const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: 0.9 });
   const g = new THREE.PlaneGeometry(0.14, 0.14);
-  for (let i = 0; i < 90; i++) { const d = new THREE.Mesh(g, m); d.visible = false; d.renderOrder = 2; scene.add(d); NOAO.push(d); DECALS.push(d); }
+  INST.decal = makeInst(g, m, 90, 2);
+  for (let i = 0; i < 90; i++) { const d = new THREE.Object3D(); d.visible = false; DECALS.push(d); }
+}
+function syncDecals() {
+  if (!INST.decalDirty) return;
+  INST.decalDirty = false; instSync(INST.decal, DECALS);
 }
 function spawnDecal(x, y, z, nx, ny, nz) {
   const d = DECALS[decalIdx]; decalIdx = (decalIdx + 1) % DECALS.length;
@@ -3409,14 +3432,15 @@ function spawnDecal(x, y, z, nx, ny, nz) {
   d.lookAt(x + nx, y + ny, z + nz);
   d.rotateZ(Math.random() * 6.28);
   const s = rnd(0.7, 1.2); d.scale.set(s, s, s);
-  d.visible = true; d.userData.live = true;
+  d.visible = true; d.userData.live = true; INST.decalDirty = true;
 }
 
 // shells
 const SHELLS = [];
 function buildShells() {
   const g = new THREE.CylinderGeometry(0.0055, 0.0055, 0.04, 6); g.rotateZ(Math.PI / 2);
-  for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(g, MAT.d_brass); m.visible = false; scene.add(m); NOAO.push(m); SHELLS.push({ m, v: new V3(), w: new V3(), life: 0 }); }
+  INST.shell = makeInst(g, MAT.d_brass, 24, 0);
+  for (let i = 0; i < 24; i++) { const m = new THREE.Object3D(); m.visible = false; SHELLS.push({ m, v: new V3(), w: new V3(), life: 0 }); }
 }
 let shellIdx = 0;
 function spawnShell(pos, vel) {
@@ -3437,6 +3461,7 @@ function updateShells(dt) {
       S.v.y *= -0.35; S.v.x *= 0.5; S.v.z *= 0.5; S.w.multiplyScalar(0.5);
     }
   }
+  instSync(INST.shell, SHELLS, _getM);
 }
 function groundAt(x, z, fromY) {
   gridQuery(x - 0.1, z - 0.1, x + 0.1, z + 0.1, _cand);
@@ -5914,7 +5939,7 @@ function pcullUpdate() {
     const dx = d.position.x - cx, dy = d.position.y - cy, dz = d.position.z - cz;
     const r = 0.1 * d.scale.x, d2 = dx * dx + dy * dy + dz * dz;
     const vis = r * r > (d.visible ? lo : hi) * (d.visible ? lo : hi) * d2;
-    if (d.visible !== vis) d.visible = vis;
+    if (d.visible !== vis) { d.visible = vis; INST.decalDirty = true; }
     if (!vis) hid++;
   }
   PCULL.hidden = hid; PCULL.n = L.length + DECALS.length;
@@ -6587,6 +6612,7 @@ function startRaid(opts = {}) {
   $('killfeed').innerHTML = ''; $('toasts').innerHTML = '';
   for (const s of SHELLS) s.m.visible = false;
   for (const d of DECALS) { d.visible = false; d.userData.live = false; }
+  INST.decalDirty = true;
   camera.rotation.z = 0;
   updateWeaponHUD();
   banner(MAPS[MAP_ID].name, `${MAP_ID === 'desert' ? '12:30' : '17:42'} · ${DIFF[RAID_DIFF].label}难度 · ${opts.players > 1 ? opts.players + ' 人小队 · ' : ''}撤离点：${ex.map((e) => e.name).join(' / ')}`, 5);
@@ -7400,6 +7426,7 @@ function frame(now) {
     updateParticles(FX_ADD, dt); updateParticles(FX_SMOKE, dt);
     updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt);
   }
+  syncDecals();
   // shader clocks
   if (SHAFTS.mat) SHAFTS.mat.uniforms.uTime.value = TIME;
   if (dustPoints) dustPoints.material.uniforms.uTime.value = TIME;
@@ -7473,7 +7500,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
