@@ -3409,7 +3409,7 @@ function spawnDecal(x, y, z, nx, ny, nz) {
   d.lookAt(x + nx, y + ny, z + nz);
   d.rotateZ(Math.random() * 6.28);
   const s = rnd(0.7, 1.2); d.scale.set(s, s, s);
-  d.visible = true;
+  d.visible = true; d.userData.live = true;
 }
 
 // shells
@@ -4190,17 +4190,33 @@ function limb(g, a, b, r0, r1) {
   return m;
 }
 // arms: gloved hands that actually wrap the grip and the handguard
+// one draw call per material per hand: the glove / knuckle pieces of a hand never move relative to each other,
+// so after building a hand its ~10 little meshes are merged (saves ~18 draw calls every frame on rifles).
+function mergeHand(grp) {
+  const by = new Map();
+  for (const c of grp.children) if (c.isMesh && !c.children.length) { if (!by.has(c.material)) by.set(c.material, []); by.get(c.material).push(c); }
+  for (const [mat, list] of by) {
+    if (list.length < 2) continue;
+    const gs = list.map((c) => { c.updateMatrix(); const q = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); q.applyMatrix4(c.matrix); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') q.deleteAttribute(k); return q; });
+    const mg = mergeGeometries(gs, false); gs.forEach((q) => q.dispose());
+    if (!mg) continue;
+    list.forEach((c) => grp.remove(c));
+    vmMesh(grp, mg, mat, 0, 0, 0);
+  }
+}
 function buildArms2(g, gr, fo, pistol = false) {
   const right = new THREE.Group(); right.position.set(gr[0], gr[1], gr[2]); right.rotation.x = gr[3] ?? -0.3; g.add(right);
   P(right, RB(0.044, 0.06, 0.056, 0.014, 3), GM.glove, 0.006, -0.01, 0.012);
   for (let i = 0; i < 4; i++) { P(right, RB(0.016, 0.017, 0.038, 0.006), GM.glove, -0.006 + 0.0, -0.022 - i * 0.017, -0.03, 0, 0.0, 0); P(right, RB(0.012, 0.014, 0.012, 0.004), GM.knuckle, 0.019, -0.022 - i * 0.017, -0.012); }
   P(right, RB(0.015, 0.016, 0.045, 0.006), GM.glove, -0.022, 0.024, -0.004, 0.3, 0.2, 0);               // thumb over the top
   P(right, RB(0.012, 0.032, 0.012, 0.004), GM.glove, 0.0, 0.02, -0.035, 0.6);                             // trigger finger
+  mergeHand(right);
   limb(g, [gr[0] + 0.012, gr[1] - 0.035, gr[2] + 0.04], [gr[0] + 0.15, gr[1] - 0.32, gr[2] + 0.34], 0.03, 0.042);
   if (pistol) {
     const L = new THREE.Group(); L.position.set(gr[0] - 0.024, gr[1] - 0.03, gr[2] - 0.008); L.rotation.set(gr[3] ?? -0.3, 0.4, 0); g.add(L);
     P(L, RB(0.04, 0.06, 0.05, 0.013, 3), GM.glove, -0.012, -0.012, 0.0);
     for (let i = 0; i < 4; i++) P(L, RB(0.034, 0.015, 0.016, 0.006), GM.glove, 0.006, -0.02 - i * 0.015, -0.03);
+    mergeHand(L);
     limb(g, [gr[0] - 0.035, gr[1] - 0.06, gr[2] + 0.03], [gr[0] - 0.2, gr[1] - 0.32, gr[2] + 0.32], 0.03, 0.042);
     return;
   }
@@ -4208,6 +4224,7 @@ function buildArms2(g, gr, fo, pistol = false) {
   P(left, RB(0.05, 0.026, 0.07, 0.01, 3), GM.glove, -0.006, -0.012, 0.0);
   for (let i = 0; i < 4; i++) { P(left, RB(0.013, 0.036, 0.016, 0.005), GM.glove, 0.03, 0.005, -0.03 + i * 0.019, 0, 0, -0.2); P(left, RB(0.01, 0.014, 0.014, 0.004), GM.knuckle, 0.034, -0.012, -0.03 + i * 0.019); }
   P(left, RB(0.014, 0.034, 0.016, 0.005), GM.glove, -0.031, 0.008, -0.012, 0, 0, 0.25);
+  mergeHand(left);
   limb(g, [fo[0] - 0.012, fo[1] - 0.03, fo[2] + 0.035], [fo[0] - 0.19, fo[1] - 0.27, fo[2] + 0.36], 0.029, 0.041);
   P(g, RB(0.03, 0.012, 0.034, 0.004), GM.watch, fo[0] - 0.035, fo[1] - 0.03, fo[2] + 0.075, 0.6, 0.5);
   P(g, new THREE.CircleGeometry(0.009, 16), MAT.d_screen, fo[0] - 0.035, fo[1] - 0.022, fo[2] + 0.079, -0.95, 0.5, 0);
@@ -5849,6 +5866,59 @@ function buildPropAssets() {
   PROP_GEO.computer = [partsGeo([[BX(0.22, 0.48, 0.5), dk, 0, 0.24, 0], [BX(0.16, 0.02, 0.005), C(0x2a6f5a), 0, 0.42, -0.253], [BX(0.18, 0.3, 0.005), C(0x2a2b2d), 0, 0.22, -0.253]]), [0.12, 0.26, 0.26]];
   PROP_GEO.cabinet = [partsGeo([[BX(0.5, 1.3, 0.6), C(0x6c7169), 0, 0.65, 0], ...[0.2, 0.52, 0.84, 1.16].map((y) => [BX(0.44, 0.02, 0.01), dk, 0, y + 0.14, -0.302]), ...[0.2, 0.52, 0.84, 1.16].map((y) => [BX(0.12, 0.03, 0.02), gy, 0, y, -0.31])]), [0.26, 0.65, 0.31]];
 }
+// small-prop culling (phones): a crate, a lone sign or a bullet hole 120 m away covers one or two pixels but still
+// costs a full draw call. Every few frames each static piece's world bounding sphere is projected with the current
+// fov (and the scope's, while scoped) at the real render resolution; pieces under ~1.6 px radius are hidden, with
+// 25% hysteresis so nothing flickers at the edge. Lamps / emissive pieces always stay (a far light still reads).
+// Bullets ignore .visible (Raycaster only tests layers), so hit detection is unchanged.
+const PCULL = { list: [], n: 0, hidden: 0, on: true, px: 1.6 };
+function pcullAdd(o, flagKey) {
+  if (!o || !o.isMesh || !o.geometry) return;
+  const m = o.material;
+  if (m === MAT.lamp || (m && m.emissive && m.emissiveIntensity > 0 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05)) return;
+  const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+  o.updateMatrixWorld(true);
+  const sp = g.boundingSphere.clone().applyMatrix4(o.matrixWorld);
+  PCULL.list.push({ o, x: sp.center.x, y: sp.center.y, z: sp.center.z, r: sp.radius, flag: flagKey || null, off: false });
+}
+function pcullRebuild() {
+  for (const it of PCULL.list) if (it.off && !it.flag) it.o.visible = true;
+  PCULL.list.length = 0;
+  for (const m of STATIC_MESHES) pcullAdd(m);
+  for (const d of DECOR) d.traverse((m) => pcullAdd(m));
+  for (const c of CONTAINERS) if (c.mesh) pcullAdd(c.mesh);
+}
+const _pcV = new THREE.Vector3();
+function pcullUpdate() {
+  if ((PSAVE.frames & 3) !== 0) return;
+  const L = PCULL.list;
+  if (!PCULL.on) { if (PCULL.hidden) { for (const it of L) if (it.off) { it.off = false; if (!it.flag) it.o.visible = true; } PCULL.hidden = 0; } return; }
+  _pcV.setFromMatrixPosition(camera.matrixWorld);
+  const cx = _pcV.x, cy = _pcV.y, cz = _pcV.z;
+  const bufH = innerHeight * basePR() * drScale;
+  let k = (bufH / 2) / Math.tan(camera.fov * Math.PI / 360);
+  if (SCOPE.mat && SCOPE.mat.uniforms.uOn.value > 0 && SCOPE.rt) k = Math.max(k, (SCOPE.rt.height / 2) / Math.tan(SCOPE.cam.fov * Math.PI / 360));
+  const lo = PCULL.px / k, hi = lo * 1.25;
+  let hid = 0;
+  for (const it of L) {
+    const dx = it.x - cx, dy = it.y - cy, dz = it.z - cz;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const ratio = d > it.r ? it.r / (d - it.r * 0.5) : 1;
+    const off = it.off ? ratio < hi : ratio < lo;
+    if (off !== it.off) { it.off = off; if (!it.flag) it.o.visible = !off; }
+    if (off) hid++;
+  }
+  // decals keep their own spawn flag (DECALS[i].userData.live)
+  for (const d of DECALS) {
+    if (!d.userData.live) continue;
+    const dx = d.position.x - cx, dy = d.position.y - cy, dz = d.position.z - cz;
+    const r = 0.1 * d.scale.x, d2 = dx * dx + dy * dy + dz * dz;
+    const vis = r * r > (d.visible ? lo : hi) * (d.visible ? lo : hi) * d2;
+    if (d.visible !== vis) d.visible = vis;
+    if (!vis) hid++;
+  }
+  PCULL.hidden = hid; PCULL.n = L.length + DECALS.length;
+}
 function placeContainers(seed = (Math.random() * 1e9) | 0) {
   for (const c of CONTAINERS) if (c.mesh) scene.remove(c.mesh);
   CONTAINERS.length = 0;
@@ -6495,7 +6565,7 @@ function startRaid(opts = {}) {
   BAG.items.length = 0;
   resetWeapons(); WEAPON.root.visible = true;
   spawnEnemies(mulberry32((seed ^ 0x9e3779b9) | 0), opts.players || 1, !!opts.puppet);
-  placeContainers(seed);
+  placeContainers(seed); pcullRebuild();
   for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99;
   for (const b of STATE.intelMarks || []) scene.remove(b);
   STATE.intelMarks = [];
@@ -6516,7 +6586,7 @@ function startRaid(opts = {}) {
   $('objective').textContent = '开放撤离点：' + ex.map((e) => e.name).join(' / ');
   $('killfeed').innerHTML = ''; $('toasts').innerHTML = '';
   for (const s of SHELLS) s.m.visible = false;
-  for (const d of DECALS) d.visible = false;
+  for (const d of DECALS) { d.visible = false; d.userData.live = false; }
   camera.rotation.z = 0;
   updateWeaponHUD();
   banner(MAPS[MAP_ID].name, `${MAP_ID === 'desert' ? '12:30' : '17:42'} · ${DIFF[RAID_DIFF].label}难度 · ${opts.players > 1 ? opts.players + ' 人小队 · ' : ''}撤离点：${ex.map((e) => e.name).join(' / ')}`, 5);
@@ -7347,6 +7417,7 @@ function frame(now) {
   if (Q.shadows) updateSunShadow(_focus);
   if (Q.refl && REFL.mesh) renderReflection();
   updateScopeRT();
+  pcullUpdate();
   if (Q.lite) renderer.render(scene, camera); else composer.render(dt);
   // perf / dynamic resolution
   perf.fpsAcc += raw; perf.fpsN++;
@@ -7374,13 +7445,13 @@ async function init() {
   setLoad(0.37, '构建港区…'); await yieldUI();
   if (MAP_ID === 'desert') buildDesertMap(); else buildMap();
   buildGroundAndWater();
-  placeContainers();
+  placeContainers(); pcullRebuild();
   buildGrid();
   lap('map ' + COLLIDERS.length + ' colliders, ' + STATIC.length + ' static');
   await bakeSkyMap(); lap('skymap');
   await bakeStatic(); lap('bake');
   setLoad(0.87, '合并几何体、构建光照…'); await yieldUI();
-  mergeStatic(); buildHitset(); buildSky(); buildLamps(); buildShafts(); if (MAP_ID !== 'desert') buildPuddles();
+  mergeStatic(); pcullRebuild(); buildHitset(); buildSky(); buildLamps(); buildShafts(); if (MAP_ID !== 'desert') buildPuddles();
   FX_ADD = makeParticleSystem(500, true); FX_SMOKE = makeParticleSystem(420, false);
   buildAtmos();
   buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildWeapons(); buildMapBase();
@@ -7402,7 +7473,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
