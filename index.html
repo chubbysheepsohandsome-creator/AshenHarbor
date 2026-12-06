@@ -198,8 +198,20 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 .btn.danger{border-color:rgba(255,84,64,.6);color:var(--danger)}
 .cap{font-family:var(--f-mono);font-size:13px;color:var(--ink-dim)}
 #bagPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 60px);display:flex;flex-direction:column}
-#mapPanel{left:50%;top:50%;transform:translate(-50%,-50%);padding:12px;display:flex;flex-direction:column;gap:8px}
-#bigmap{width:min(76vh,88vw);height:min(76vh,88vw);display:block;background:#0d100f}
+#mapPanel{left:50%;top:50%;transform:translate(-50%,-50%);padding:12px;display:flex;flex-direction:row;gap:14px;align-items:stretch}
+#bigmap{width:min(calc(100vh - 52px),calc(100vw - 310px),860px);height:min(calc(100vh - 52px),calc(100vw - 310px),860px);width:min(calc(100dvh - 52px),calc(100vw - 310px),860px);height:min(calc(100dvh - 52px),calc(100vw - 310px),860px);display:block;background:#0d100f;border:1px solid var(--line);flex:none}
+.mapSide{width:240px;display:flex;flex-direction:column;gap:10px;min-height:0}
+#mapExt{display:flex;flex-direction:column;gap:5px;overflow:auto;min-height:0;flex:1}
+#mapExt div{display:flex;align-items:baseline;gap:8px;padding:7px 9px;background:rgba(111,226,168,.06);border-left:3px solid rgba(111,226,168,.45);font-size:13px}
+#mapExt div.near{background:rgba(111,226,168,.15);border-left-color:var(--signal)}
+#mapExt b{flex:1;color:var(--signal);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mapExt span{font-family:var(--f-mono);font-size:14px;color:var(--ink)}
+#mapExt i{font-style:normal;font-size:12px;color:var(--ink-dim);min-width:2.2em;text-align:right}
+#mapExt p{margin:0;font-size:12px;color:var(--ink-dim)}
+.mapSide .legend{gap:5px 12px;font-size:11.5px}
+.mapBtns{display:flex;gap:8px}.mapBtns .btn{flex:1;min-height:44px;padding:8px 10px}
+#mapZoom.on{border-color:var(--amber);color:var(--amber);background:rgba(255,178,63,.1)}
+@media (orientation:portrait){#mapPanel{flex-direction:column}#bigmap{width:min(88vw,calc(100vh - 300px));height:min(88vw,calc(100vh - 300px))}.mapSide{width:auto}#mapExt{max-height:120px}}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink-dim)}
 .legend b{display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:-1px}
 
@@ -384,7 +396,10 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   .armHead h2{font-size:16px}.armBal{padding:4px 10px}.armBal b{font-size:16px}
   .armGrid{flex:1;min-height:150px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
   .armCard{padding:9px;gap:5px}.armDesc{font-size:11.5px;line-height:1.45}
-  #bigmap{width:min(70vh,80vw);height:min(70vh,80vw);width:min(70dvh,80vw);height:min(70dvh,80vw)}
+  #mapPanel{padding:8px 10px;gap:10px}
+  #bigmap{width:min(calc(100vh - 38px),calc(100vw - 260px));height:min(calc(100vh - 38px),calc(100vw - 260px));width:min(calc(100dvh - 38px),calc(100vw - 260px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));height:min(calc(100dvh - 38px),calc(100vw - 260px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+  .mapSide{width:200px;gap:7px}.mapSide h3{font-size:13.5px;letter-spacing:.1em}
+  #mapExt div{padding:5px 8px;font-size:12.5px}
 }
 @media (pointer:coarse) and (max-height:540px){
   #topLeft{gap:2px}
@@ -516,9 +531,13 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   </div>
 
   <div id="mapPanel" class="sheet" hidden>
-    <div class="pHead" style="padding:0 0 8px"><div><h3>战区地图 · 灰烬港区</h3><div class="sub">绿色为开放撤离点，红点为最近暴露的敌人</div></div><button class="btn" id="mapClose">关闭 [M]</button></div>
-    <canvas id="bigmap" width="900" height="900"></canvas>
+    <canvas id="bigmap" width="600" height="600"></canvas>
+    <div class="mapSide">
+    <div><h3 id="mapTitle">战区地图 · 灰烬港区</h3><div class="sub" id="mapSub">红点为最近暴露的敌人</div></div>
+    <div id="mapExt"></div>
     <div class="legend"><span><b style="background:var(--amber)"></b>你的位置</span><span><b style="background:var(--signal)"></b>撤离点</span><span><b style="background:var(--danger)"></b>敌人</span><span><b style="background:#c9b27a"></b>可搜索容器</span></div>
+    <div class="mapBtns"><button class="btn" id="mapZoom">周边</button><button class="btn" id="mapClose">关闭 [M]</button></div>
+    </div>
   </div>
 
   <div id="menu" class="screen" hidden>
@@ -6204,23 +6223,96 @@ function drawMinimap() {
   const nx = W / 2 + Math.sin(PLAYER.yaw) * (W / 2 - 18), ny = W / 2 - Math.cos(PLAYER.yaw) * (W / 2 - 18);
   g.fillText('北', nx, ny + 8);
 }
-function drawBigMap() {
-  const cv = $('bigmap'), g = cv.getContext('2d'), W = cv.width, S = UI.baseScale;
-  const k = W / (MAPE * 2 * S);
-  g.clearRect(0, 0, W, W);
-  g.save(); g.scale(k, k); g.drawImage(UI.base, 0, 0); g.restore();
-  const X = (x) => (x + MAPE) / (MAPE * 2) * W, Z = (z) => (z + MAPE) / (MAPE * 2) * W;
-  g.textAlign = 'center'; g.font = '500 17px "Noto Sans SC", sans-serif';
-  for (const p of POI) { g.fillStyle = 'rgba(236,230,218,.75)'; g.fillText(p.name, X(p.x), Z(p.z)); }
-  for (const c of CONTAINERS) if (!c.body && c.items.some((i) => !i.taken)) { g.fillStyle = '#c9b27a'; g.fillRect(X(c.pos.x) - 2.5, Z(c.pos.z) - 2.5, 5, 5); }
-  for (const e of STATE.extracts) {
-    g.strokeStyle = '#6fe2a8'; g.lineWidth = 3; g.beginPath(); g.arc(X(e.x), Z(e.z), 12, 0, 7); g.stroke();
-    g.fillStyle = '#6fe2a8'; g.font = '700 18px "Noto Sans SC", sans-serif'; g.fillText('撤离 · ' + e.name, X(e.x), Z(e.z) - 18);
+// tactical map: drawn at the canvas's real on-screen resolution (labels in CSS px, readable on phones),
+// full-map or 'nearby' (110 m around the player) view, nearest extract route line, scale bar, ~8 fps while open
+const BM = { t: -9, zoom: false, ext: '' };
+try { BM.zoom = store.get('mapZoom', false) === true; } catch (e) { /* ignore */ }
+const DIR8 = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+function drawBigMap(force) {
+  const cv = $('bigmap');
+  if (!force && TIME >= BM.t && TIME - BM.t < 0.12) return;
+  BM.t = TIME;
+  const css = cv.clientWidth || 300, u = Math.min(2, window.devicePixelRatio || 1), W = Math.max(64, Math.round(css * u));
+  if (cv.width !== W) cv.width = cv.height = W;
+  const g = cv.getContext('2d'), S = UI.baseScale;
+  const span = BM.zoom ? 110 : MAPE * 2;
+  const cx = BM.zoom ? clamp(PLAYER.pos.x, -MAPE + span / 2, MAPE - span / 2) : 0, cz = BM.zoom ? clamp(PLAYER.pos.z, -MAPE + span / 2, MAPE - span / 2) : 0;
+  const k = W / span, X = (x) => (x - cx + span / 2) * k, Z = (z) => (z - cz + span / 2) * k;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#0d100f'; g.fillRect(0, 0, W, W);
+  g.imageSmoothingEnabled = !BM.zoom;
+  g.drawImage(UI.base, (cx - span / 2 + MAPE) * S, (cz - span / 2 + MAPE) * S, span * S, span * S, 0, 0, W, W);
+  g.imageSmoothingEnabled = true;
+  // faint 50 m grid helps judge distance
+  g.strokeStyle = 'rgba(236,230,218,.07)'; g.lineWidth = 1;
+  g.beginPath();
+  for (let m = Math.ceil((cx - span / 2) / 50) * 50; m < cx + span / 2; m += 50) { const x = Math.round(X(m)) + 0.5; g.moveTo(x, 0); g.lineTo(x, W); }
+  for (let m = Math.ceil((cz - span / 2) / 50) * 50; m < cz + span / 2; m += 50) { const y = Math.round(Z(m)) + 0.5; g.moveTo(0, y); g.lineTo(W, y); }
+  g.stroke();
+  const placed = [], pad = 2 * u;
+  const label = (txt, x, y, col, px, wt = 600, must = false) => {
+    g.font = `${wt} ${px * u}px "Noto Sans SC", sans-serif`;
+    const w = g.measureText(txt).width, h = px * u;
+    x = clamp(x, w / 2 + pad, W - w / 2 - pad); y = clamp(y, h / 2 + pad, W - h / 2 - pad);
+    const r = [x - w / 2 - pad, y - h / 2 - pad, x + w / 2 + pad, y + h / 2 + pad];
+    if (!must && placed.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false;
+    placed.push(r);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = 3 * u; g.strokeStyle = 'rgba(8,10,9,.9)'; g.strokeText(txt, x, y);
+    g.fillStyle = col; g.fillText(txt, x, y);
+    return true;
+  };
+  const px0 = X(PLAYER.pos.x), pz0 = Z(PLAYER.pos.z);
+  placed.push([px0 - 12 * u, pz0 - 12 * u, px0 + 12 * u, pz0 + 12 * u]);
+  // containers with loot left
+  const cs = (BM.zoom ? 5 : 3.5) * u;
+  g.fillStyle = '#c9b27a';
+  for (const c of CONTAINERS) if (!c.body && c.items.some((i) => !i.taken)) g.fillRect(X(c.pos.x) - cs / 2, Z(c.pos.z) - cs / 2, cs, cs);
+  // extracts: distance + bearing, nearest gets a dashed route line
+  const ex = STATE.extracts.map((e) => { const dx = e.x - PLAYER.pos.x, dz = e.z - PLAYER.pos.z; return { e, d: Math.hypot(dx, dz), b: (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360 }; }).sort((a, b) => a.d - b.d);
+  if (ex[0]) {
+    g.save(); g.setLineDash([5 * u, 5 * u]); g.lineWidth = 2 * u; g.strokeStyle = 'rgba(111,226,168,.7)';
+    g.beginPath(); g.moveTo(px0, pz0); g.lineTo(X(ex[0].e.x), Z(ex[0].e.z)); g.stroke(); g.restore();
   }
-  for (const e of ENEMIES) if (!e.dead && TIME - e.lastFireT < 6) { g.fillStyle = '#ff5440'; g.beginPath(); g.arc(X(e.pos.x), Z(e.pos.z), 5, 0, 7); g.fill(); }
-  g.save(); g.translate(X(PLAYER.pos.x), Z(PLAYER.pos.z)); g.rotate(-PLAYER.yaw);
-  g.fillStyle = '#ffb23f'; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.fill(); g.restore();
+  const er = (BM.zoom ? 11 : 7) * u, edge = 12 * u;
+  for (let i = ex.length - 1; i >= 0; i--) {
+    const { e } = ex[i]; let x = X(e.x), y = Z(e.z);
+    const out = x < 0 || y < 0 || x > W || y > W;
+    x = clamp(x, edge, W - edge); y = clamp(y, edge, W - edge);
+    g.fillStyle = 'rgba(111,226,168,.22)'; g.strokeStyle = '#6fe2a8'; g.lineWidth = 2.5 * u;
+    if (out) g.setLineDash([3 * u, 3 * u]);
+    g.beginPath(); g.arc(x, y, out ? 7 * u : er, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
+    const rr = (out ? 7 * u : er) + 2 * u; placed.push([x - rr, y - rr, x + rr, y + rr]);
+  }
+  for (const { e, d } of ex) {
+    let x = clamp(X(e.x), edge, W - edge), y = clamp(Z(e.z), edge, W - edge);
+    const up = y > 34 * u;
+    label(`${e.name} ${Math.round(d)}m`, x, up ? y - er - 9 * u : y + er + 9 * u, '#6fe2a8', 12, 700, true);
+  }
+  // recently exposed enemies, teammates
+  for (const e of ENEMIES) if (!e.dead && TIME - e.lastFireT < 6) { g.fillStyle = '#ff5440'; g.beginPath(); g.arc(X(e.pos.x), Z(e.pos.z), (BM.zoom ? 5 : 4) * u, 0, 7); g.fill(); g.lineWidth = 1.5 * u; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke(); }
+  netMinimap(g, X, Z, 4.5 * u / 1.7);
+  // area names (skipped where they would sit on top of something more important)
+  for (const p of POI) { const x = X(p.x), y = Z(p.z); if (ex.some((o) => Math.hypot(o.e.x - p.x, o.e.z - p.z) < 14)) continue; if (x > -20 && y > -10 && x < W + 20 && y < W + 10) label(p.name, x, y, 'rgba(236,230,218,.88)', 11, 500); }
+  // player: view cone + arrow
+  g.save(); g.translate(px0, pz0); g.rotate(-PLAYER.yaw);
+  const R = 46 * u, cone = g.createRadialGradient(0, 0, 0, 0, 0, R); cone.addColorStop(0, 'rgba(255,178,63,.34)'); cone.addColorStop(1, 'rgba(255,178,63,0)');
+  g.fillStyle = cone; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); g.fill();
+  g.scale(u, u); g.lineJoin = 'round'; g.lineWidth = 2.5; g.strokeStyle = 'rgba(8,10,9,.9)'; g.fillStyle = '#ffb23f';
+  g.beginPath(); g.moveTo(0, -10); g.lineTo(7.5, 8); g.lineTo(0, 4); g.lineTo(-7.5, 8); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+  // scale bar
+  const sm = BM.zoom ? 20 : 50, sw = sm * k, sx = 10 * u, sy = W - 12 * u;
+  g.fillStyle = 'rgba(8,10,9,.6)'; g.fillRect(sx - 5 * u, sy - 16 * u, sw + 44 * u, 22 * u);
+  g.strokeStyle = 'rgba(236,230,218,.85)'; g.lineWidth = 1.5 * u; g.beginPath(); g.moveTo(sx, sy - 4 * u); g.lineTo(sx, sy); g.lineTo(sx + sw, sy); g.lineTo(sx + sw, sy - 4 * u); g.stroke();
+  g.font = `600 ${10.5 * u}px "Share Tech Mono", monospace`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(236,230,218,.9)'; g.fillText(sm + ' m', sx + sw + 6 * u, sy - 3 * u);
+  // side panel: extracts by distance (DOM written only on change)
+  const html = ex.length ? ex.map((o, i) => `<div class="${i === 0 ? 'near' : ''}"><b>${i === 0 ? '▶ ' : ''}${o.e.name}</b><span>${Math.round(o.d)}m</span><i>${DIR8[Math.round(o.b / 45) % 8]}</i></div>`).join('') : '<p>暂无开放撤离点</p>';
+  if (html !== BM.ext) { BM.ext = html; $('mapExt').innerHTML = html; }
+  const sub = `剩余时间 ${fmtTime(STATE.timeLeft)} · 红点为暴露的敌人`;
+  if ($('mapSub').textContent !== sub) $('mapSub').textContent = sub;
 }
+function setMapZoom(z) { BM.zoom = z; $('mapZoom').classList.toggle('on', z); $('mapZoom').textContent = z ? '全图' : '周边'; try { store.set('mapZoom', z); } catch (e) { /* ignore */ } }
 // ----- panels -----
 function itemCard(it, i, mode) {
   const d = ITEMS[it.id];
@@ -6279,7 +6371,8 @@ $('bagGrid').addEventListener('click', (e) => {
   const id = BAG.items[+b.dataset.i]; BAG.items.splice(+b.dataset.i, 1); toast('丢弃 ' + ITEMS[id].n, 'var(--ink-dim)'); renderBag();
 });
 $('bagClose').addEventListener('click', () => closePanels());
-function openMap() { UI.panelOpen = 'map'; $('mapPanel').hidden = false; drawBigMap(); releasePointer(); }
+function openMap() { UI.panelOpen = 'map'; $('mapPanel').hidden = false; $('mapTitle').textContent = '战区地图 · ' + (MAP_ID === 'desert' ? '赤砂前哨' : '灰烬港区'); setMapZoom(BM.zoom); drawBigMap(true); releasePointer(); }
+$('mapZoom').addEventListener('click', () => { setMapZoom(!BM.zoom); sfxUI(); drawBigMap(true); });
 $('mapClose').addEventListener('click', () => closePanels());
 
 let hudAcc = 0;
