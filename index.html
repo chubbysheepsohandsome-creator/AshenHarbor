@@ -3299,16 +3299,16 @@ addEventListener('resize', () => {
 });
 
 // ================= particles / tracers / decals / shells =================
-function makeParticleSystem(cap, additive) {
+function makeParticleSystem(cap, additive, maxPt = 160) {
   const g = new THREE.BufferGeometry();
   const pos = new Float32Array(cap * 3), col = new Float32Array(cap * 4), size = new Float32Array(cap);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
   g.setAttribute('aSize', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.ShaderMaterial({
-    uniforms: { uTex: { value: TEX.soft }, uScale: { value: innerHeight } },
-    vertexShader: `attribute vec4 aCol; attribute float aSize; uniform float uScale; varying vec4 vC;
-      void main(){ vC = aCol; vec4 mv = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = min(aSize*uScale/max(0.1,-mv.z), 160.0); vC.a *= smoothstep(0.25, 0.9, -mv.z); }`,
+    uniforms: { uTex: { value: TEX.soft }, uScale: { value: innerHeight }, uMax: { value: maxPt } },
+    vertexShader: `attribute vec4 aCol; attribute float aSize; uniform float uScale; uniform float uMax; varying vec4 vC;
+      void main(){ vC = aCol; vec4 mv = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = min(aSize*uScale/max(0.1,-mv.z), uMax); vC.a *= smoothstep(0.25, 0.9, -mv.z); }`,
     fragmentShader: `uniform sampler2D uTex; varying vec4 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = (1.0 - smoothstep(0.0, 1.0, d)) * vC.a; if(a<0.004) discard; gl_FragColor = vec4(vC.rgb, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -3433,6 +3433,7 @@ function spawnDecal(x, y, z, nx, ny, nz) {
   d.rotateZ(Math.random() * 6.28);
   const s = rnd(0.7, 1.2); d.scale.set(s, s, s);
   d.visible = true; d.userData.live = true; INST.decalDirty = true;
+  return d;
 }
 
 // shells
@@ -5028,7 +5029,9 @@ function weaponUpdate(dt) {
   // flash
   WEAPON.flashT -= dt;
   vmFlash.visible = WEAPON.flashT > 0;
-  flashLight.intensity *= Math.exp(-dt * 22); if (flashLight.intensity < 0.05) flashLight.intensity = 0;
+  const booming = TIME - BOOM.t < 0.6;
+  flashLight.intensity *= Math.exp(-dt * (booming ? 7 : 22)); if (flashLight.intensity < 0.05) flashLight.intensity = 0;
+  if (!booming && flashLight.distance !== 14) flashLight.distance = 14;
   // scope overlay
   const scoped = def.scope && WEAPON.adsT > 0.9;
   WEAPON.root.visible = P.alive;
@@ -7308,12 +7311,48 @@ function nadeTick(dt) {
     w.hidden = false; w.style.transform = `translate(-50%,-50%) rotate(${-a}rad) translateY(-90px) rotate(${a}rad)`; w.style.opacity = String(clamp(1.4 - nd / 11, 0.4, 1));
   } else w.hidden = true;
 }
+// frag explosion: the old one was 4 spark sprays + a few 12 cm smoke puffs and a 0.1 s light — on a phone a grenade
+// 10 m away was practically invisible. Now: a short fireball, hot fragments, dark dirt thrown up, a ground dust ring,
+// a smoke column that hangs for a few seconds, a 2.5 m scorch mark and a fading orange light. Pooled particles only.
+const BOOM = { t: -10 };
+function fxExplosion(p) {
+  const gy = groundAt(p.x, p.z, p.y + 0.5), y0 = Math.max(gy, p.y - 0.3), desert = MAP_ID === 'desert';
+  // fireball: a bright core and rolling orange balls
+  for (let i = 0; i < 4; i++) emit(FX_ADD, { life: rnd(0.12, 0.2), x: p.x + rnd(-0.2, 0.2), y: y0 + 0.5, z: p.z + rnd(-0.2, 0.2), s0: rnd(1.2, 1.6), s1: rnd(2.6, 3.2), r: 1.9, g: 1.05, b: 0.4, a: 0.55 });
+  for (let i = 0; i < 12; i++) {
+    const a = rnd(0, 6.283), h = rnd(2, 5.5);
+    emit(FX_ADD, { life: rnd(0.25, 0.5), x: p.x, y: y0 + rnd(0.3, 0.8), z: p.z, vx: Math.sin(a) * h, vy: rnd(1.5, 5), vz: Math.cos(a) * h, s0: rnd(0.6, 0.9), s1: rnd(1.4, 2.1), r: 1.5, g: rnd(0.42, 0.62), b: 0.1, a: 0.5, drag: 5 });
+  }
+  // hot fragments
+  for (let i = 0; i < 26; i++) {
+    const a = rnd(0, 6.283), h = rnd(6, 18);
+    emit(FX_ADD, { life: rnd(0.25, 0.65), x: p.x, y: y0 + 0.25, z: p.z, vx: Math.sin(a) * h, vy: rnd(1, 9), vz: Math.cos(a) * h, s0: 0.06, s1: 0.025, r: 6, g: 3, b: 1, grav: 9.8, drag: 1.2 });
+  }
+  // dirt and grit thrown up
+  const dirt = desert ? [0.3, 0.22, 0.14] : [0.13, 0.12, 0.11];
+  for (let i = 0; i < 18; i++) {
+    const a = rnd(0, 6.283), h = rnd(1.5, 6);
+    emit(FX_SMOKE, { life: rnd(0.8, 1.4), x: p.x, y: y0 + 0.2, z: p.z, vx: Math.sin(a) * h, vy: rnd(4, 10), vz: Math.cos(a) * h, s0: rnd(0.07, 0.13), s1: 0.06, r: dirt[0], g: dirt[1], b: dirt[2], a: 1, grav: 14, drag: 0.6 });
+  }
+  // ground dust ring
+  const dc = desert ? [0.66, 0.55, 0.41] : [0.5, 0.48, 0.45];
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * 6.283 + rnd(-0.2, 0.2), h = rnd(5, 8);
+    emit(FX_SMOKE, { life: rnd(1.4, 2.4), x: p.x + Math.sin(a) * 0.4, y: y0 + 0.25, z: p.z + Math.cos(a) * 0.4, vx: Math.sin(a) * h, vy: rnd(0.2, 0.8), vz: Math.cos(a) * h, s0: 0.6, s1: rnd(2.2, 3), r: dc[0], g: dc[1], b: dc[2], a: 0.6, drag: 2.6 });
+  }
+  // smoke column (dark at the base, rising and spreading, hangs ~3-4 s)
+  for (let i = 0; i < 16; i++) {
+    const g = i < 6 ? rnd(0.07, 0.12) : rnd(0.13, 0.22), up = i < 6 ? rnd(0.5, 1.4) : rnd(1.6, 3.4);
+    emit(FX_SMOKE, { life: rnd(2.6, 4.4), x: p.x + rnd(-0.4, 0.4), y: y0 + rnd(0.3, 1.0), z: p.z + rnd(-0.4, 0.4), vx: rnd(-0.7, 0.7), vy: up, vz: rnd(-0.7, 0.7), s0: rnd(0.9, 1.3), s1: rnd(2.8, 4), r: g, g: g * 0.95, b: g * 0.9, a: 0.78, drag: 0.8 });
+  }
+  // scorch mark
+  const d = spawnDecal(p.x, gy + 0.012, p.z, 0, 1, 0), sc = rnd(2.2, 2.8) / 0.14; d.scale.set(sc, sc, sc);
+  // light: bright and wide, fades over ~0.4 s instead of 0.1 s
+  flashLight.position.set(p.x, y0 + 0.9, p.z); flashLight.intensity = IS_TOUCH ? 90 : 160; flashLight.distance = 26; BOOM.t = TIME;
+}
 function explode(p, owner) {
   const R = 7;
-  for (let k = 0; k < 4; k++) fxImpact(p.x, p.y + 0.1, p.z, rnd(-0.5, 0.5), 1, rnd(-0.5, 0.5), 'concrete');
-  for (let k = 0; k < 8; k++) fxMuzzleSmoke(p.x + rnd(-0.8, 0.8), p.y + rnd(0, 1.2), p.z + rnd(-0.8, 0.8));
-  spawnDecal(p.x, groundAt(p.x, p.z, p.y + 0.5) + 0.01, p.z, 0, 1, 0);
-  flashLight.position.set(p.x, p.y + 0.6, p.z); flashLight.intensity = IS_TOUCH ? 70 : 140;
+  fxExplosion(p);
   const dc = camera.position.distanceTo(p);
   if (AU.ctx) {
     const { pan, dist } = panFor(p), t = AU.ctx.currentTime + dist / 343, o = out(pan, dist), vol = clamp(2.2 / (1 + dist / 14), 0.05, 1.4);
@@ -7479,7 +7518,8 @@ async function init() {
   await bakeStatic(); lap('bake');
   setLoad(0.87, '合并几何体、构建光照…'); await yieldUI();
   mergeStatic(); pcullRebuild(); buildHitset(); buildSky(); buildLamps(); buildShafts(); if (MAP_ID !== 'desert') buildPuddles();
-  FX_ADD = makeParticleSystem(500, true); FX_SMOKE = makeParticleSystem(420, false);
+  { let mp = 160; try { const gl = renderer.getContext(); mp = clamp(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 160, 64, 320); } catch (e) { /* keep 160 */ }
+    FX_ADD = makeParticleSystem(500, true, mp); FX_SMOKE = makeParticleSystem(420, false, mp); }
   buildAtmos();
   buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildWeapons(); buildMapBase();
   for (const e of EXTRACTS) { const b = makeBeacon(e.x, e.z, e.y); b.visible = false; STATE.beacons[e.id] = b; }
