@@ -6287,39 +6287,75 @@ function drawCompass() {
   g.fillStyle = '#ffb23f'; g.fillText(hs, W / 2, yBand0 / 2 + 0.5);
   g.fillRect(W / 2 - 0.75, yBand0, 1.5, 5 * u);
 }
+// minimap: drawn at its real on-screen size (CSS px × DPR, capped 2) so marks and the 北 label stay readable on a
+// 100 px phone minimap; extracts outside the 48 m range are pinned to the rim; redraw ~20 fps (battery)
+const MM = { t: -9, css: 0, n: 0 };
 function drawMinimap() {
-  const g = UI.mini, W = g.canvas.width, S = UI.baseScale;
-  const range = 48, scale = W / (range * 2);
-  g.save();
+  const g = UI.mini, cv = g.canvas, S = UI.baseScale;
+  if (TIME >= MM.t && TIME - MM.t < 0.045) return;
+  MM.t = TIME;
+  if (!MM.css || ++MM.n % 60 === 0) MM.css = cv.clientWidth || 100;
+  const u = Math.min(2, window.devicePixelRatio || 1), W = Math.max(48, Math.round(MM.css * u));
+  if (cv.width !== W) cv.width = cv.height = W;
+  const range = 48, scale = W / (range * 2), R = W / 2, px = W / MM.css;   // px: one CSS pixel in canvas units
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, W, W);
-  g.beginPath(); g.arc(W / 2, W / 2, W / 2, 0, 7); g.clip();
+  g.save();
+  g.beginPath(); g.arc(R, R, R, 0, 7); g.clip();
   g.fillStyle = '#1d201d'; g.fillRect(0, 0, W, W);
-  g.translate(W / 2, W / 2);
+  g.translate(R, R);
   g.rotate(PLAYER.yaw);
+  g.save();
   g.scale(scale / S, scale / S);
   g.translate(-(PLAYER.pos.x + MAPE) * S, -(PLAYER.pos.z + MAPE) * S);
   g.globalAlpha = 0.95; g.drawImage(UI.base, 0, 0); g.globalAlpha = 1;
   const X = (x) => (x + MAPE) * S, Z = (z) => (z + MAPE) * S;
-  for (const e of STATE.extracts) { g.fillStyle = 'rgba(111,226,168,.35)'; g.beginPath(); g.arc(X(e.x), Z(e.z), 5 * S, 0, 7); g.fill(); g.strokeStyle = '#6fe2a8'; g.lineWidth = S; g.stroke(); }
-  for (const c of CONTAINERS) { const dx = c.pos.x - PLAYER.pos.x, dz = c.pos.z - PLAYER.pos.z; if (dx * dx + dz * dz < 900 && c.items.some((i) => !i.taken)) { g.fillStyle = c.body ? '#b06a5a' : '#c9b27a'; g.fillRect(X(c.pos.x) - 2.5 * S / 3 * 2, Z(c.pos.z) - 2.5 * S / 3 * 2, 3.3 * S / 3 * 2, 3.3 * S / 3 * 2); } }
+  for (const e of STATE.extracts) { g.fillStyle = 'rgba(111,226,168,.35)'; g.beginPath(); g.arc(X(e.x), Z(e.z), 5 * S, 0, 7); g.fill(); g.strokeStyle = '#6fe2a8'; g.lineWidth = 1.5 * px * S / scale; g.stroke(); }
   netMinimap(g, X, Z, S);
+  g.restore();
+  // marks in screen space (rotated frame, CSS-px sizes) so they stay visible at any minimap size
+  const P = PLAYER.pos, k = scale;
+  g.lineWidth = 1.2 * px; g.strokeStyle = 'rgba(0,0,0,.75)';
+  for (const c of CONTAINERS) {
+    const dx = c.pos.x - P.x, dz = c.pos.z - P.z;
+    if (dx * dx + dz * dz < 900 && c.items.some((i) => !i.taken)) {
+      const s = 3.4 * px; g.fillStyle = c.body ? '#d07a66' : '#e0c47e';
+      g.fillRect(dx * k - s / 2, dz * k - s / 2, s, s); g.strokeRect(dx * k - s / 2, dz * k - s / 2, s, s);
+    }
+  }
   for (const e of ENEMIES) {
     if (e.dead) continue;
     const vis = TIME - e.lastFireT < 2.5 || (e.canSee && TIME - e.spotT < 1);
     if (!vis) continue;
-    g.fillStyle = '#ff5440'; g.beginPath(); g.arc(X(e.pos.x), Z(e.pos.z), 1.4 * S, 0, 7); g.fill();
+    const dx = e.pos.x - P.x, dz = e.pos.z - P.z;
+    g.fillStyle = '#ff5440'; g.beginPath(); g.arc(dx * k, dz * k, Math.max(1.4 * k, 2.8 * px), 0, 7); g.fill(); g.stroke();
+  }
+  // faint 24 m ring for judging distance
+  g.strokeStyle = 'rgba(236,230,218,.1)'; g.lineWidth = px; g.beginPath(); g.arc(0, 0, R / 2, 0, 7); g.stroke();
+  // extracts beyond the range: green diamond on the rim, pointing the way
+  for (const e of STATE.extracts) {
+    const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz);
+    if (d * k < R - 5 * k) continue;
+    const rr = R - 6.5 * px, x = dx / d * rr, y = dz / d * rr, s = 4.6 * px;
+    g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath();
+    g.fillStyle = '#6fe2a8'; g.fill(); g.lineWidth = 1.4 * px; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke();
   }
   g.restore();
   // player arrow + view cone
-  g.save(); g.translate(W / 2, W / 2);
+  g.save(); g.translate(R, R);
   const cone = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.4); cone.addColorStop(0, 'rgba(255,178,63,.28)'); cone.addColorStop(1, 'rgba(255,178,63,0)');
   g.fillStyle = cone; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, W * 0.4, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); g.fill();
-  g.fillStyle = '#ffb23f'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.fill();
+  const a = Math.max(4.5, Math.min(7, MM.css * 0.05)) * px;
+  g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.75, a * 0.8); g.lineTo(0, a * 0.38); g.lineTo(-a * 0.75, a * 0.8); g.closePath();
+  g.lineWidth = 1.5 * px; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke(); g.fillStyle = '#ffb23f'; g.fill();
   g.restore();
-  g.strokeStyle = 'rgba(236,230,218,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 1, 0, 7); g.stroke();
-  g.fillStyle = 'rgba(236,230,218,.7)'; g.font = '700 22px "Noto Sans SC", sans-serif'; g.textAlign = 'center';
-  const nx = W / 2 + Math.sin(PLAYER.yaw) * (W / 2 - 18), ny = W / 2 - Math.cos(PLAYER.yaw) * (W / 2 - 18);
-  g.fillText('北', nx, ny + 8);
+  g.strokeStyle = 'rgba(236,230,218,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.stroke();
+  const fs = Math.max(10, Math.min(13, MM.css * 0.085)) * px, nr = R - fs * 0.85;
+  const nx = R + Math.sin(PLAYER.yaw) * nr, ny = R - Math.cos(PLAYER.yaw) * nr;
+  g.font = `700 ${fs}px "Noto Sans SC", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = 3 * px; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText('北', nx, ny);
+  g.fillStyle = 'rgba(236,230,218,.92)'; g.fillText('北', nx, ny);
+  g.textBaseline = 'alphabetic';
 }
 // tactical map: drawn at the canvas's real on-screen resolution (labels in CSS px, readable on phones),
 // full-map or 'nearby' (110 m around the player) view, nearest extract route line, scale bar, ~8 fps while open
