@@ -96,6 +96,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #killTag.head{color:var(--amber)}
 #armorTag{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.16em;font-size:14px;color:#9fd6ff;text-shadow:0 0 5px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.95);opacity:0;pointer-events:none;white-space:nowrap}
 #armorTag.show{animation:armorTag .8s ease-out forwards}
+#armorTag.pen{color:#e8c48a}
 #bodyTag{position:absolute;left:50%;top:calc(50% + clamp(82px, 20vh + 10px, 96px));transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.14em;font-size:13px;color:#ffb23f;background:rgba(10,10,12,.55);padding:3px 10px;border-radius:4px;text-shadow:0 0 4px rgba(0,0,0,.9);opacity:0;pointer-events:none;white-space:nowrap}
 #bodyTag.show{animation:bodyTag 2.4s ease-out forwards}
 @keyframes bodyTag{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
@@ -2703,15 +2704,15 @@ async function buildHitset() {
 function bulletcast(ox, oy, oz, dx, dy, dz, tmax) {
   const t0 = raycast(ox, oy, oz, dx, dy, dz, tmax, true);
   if (!HITREADY) return t0;
-  let best = t0, bc = HIT.c, nx = HIT.nx, ny = HIT.ny, nz = HIT.nz;
+  let best = t0, bc = HIT.c, bo = HIT.c, nx = HIT.nx, ny = HIT.ny, nz = HIT.nz;
   _rcO.set(ox, oy, oz); _rcD.set(dx, dy, dz); _rc.set(_rcO, _rcD); _rc.far = best === Infinity ? tmax : best;
   const hits = _rc.intersectObjects(HITSET, false);
   let h = null; for (const x of hits) if (!h || x.distance < h.distance) h = x;
   if (h && h.distance < (best === Infinity ? tmax : best)) {
-    best = h.distance; bc = { mat: HITKIND.get(h.object) || 'concrete', mesh: true };
+    best = h.distance; bc = { mat: HITKIND.get(h.object) || 'concrete', mesh: true }; bo = h.object;
     if (h.face) { _rcN.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (_rcN.dot(_rcD) > 0) _rcN.negate(); nx = _rcN.x; ny = _rcN.y; nz = _rcN.z; }
   }
-  HIT.t = best; HIT.c = bc; HIT.nx = nx; HIT.ny = ny; HIT.nz = nz;
+  HIT.t = best; HIT.c = bc; HIT.o = bo; HIT.nx = nx; HIT.ny = ny; HIT.nz = nz;
   return bc ? best : Infinity;
 }
 function raycast(ox, oy, oz, dx, dy, dz, tmax, bullet = false) {
@@ -4852,25 +4853,66 @@ function dumpRevolver(w, def) {
   }
   sfxClick(2400, 0.08, 0.02); sfxClick(2900, 0.06, 0.07);
 }
+// bullet penetration: rifle/pistol rounds punch through thin wood (planks, shutters, tower walls) and,
+// for full-power rifle rounds, thin sheet metal. Thickness is measured with a reverse ray from beyond the
+// entry point that must land on the same mesh; damage drops with the thickness. Solid crates/containers stop it.
+function penPower(def) {
+  if (def.pellets) return null;
+  const s = SHELL_SZ[def.id] || (def.pistol ? 0.6 : 1);
+  return { wood: Math.min(0.6, 0.3 * s * s * s), metal: s < 1 ? 0 : Math.min(0.045, 0.06 * (s - 0.8)) };
+}
+const PEN = { n: 0, hits: 0, last: null, on: true }, _pe = new V3();
+function penetrate(def, o, dir, tw, kind) {
+  if (!PEN.on || !HITREADY) return null;
+  const pw = penPower(def); if (!pw) return null;
+  const max = kind === 'wood' ? pw.wood : kind === 'metal' ? pw.metal : 0;
+  if (max < 0.01) return null;
+  const ent = HIT.o; if (!HIT.c || !HIT.c.mesh || !ent) return null;
+  const L = tw + max, px = o.x + dir.x * L, py = o.y + dir.y * L, pz = o.z + dir.z * L;
+  const r = bulletcast(px, py, pz, -dir.x, -dir.y, -dir.z, max);
+  if (r === Infinity || HIT.o !== ent) return null;
+  const th = max - r; if (th < 0.004) return null;
+  return { t: tw + th, th, keep: (kind === 'wood' ? 0.78 : 0.62) * (1 - 0.6 * th / max) };
+}
 function shotRay(def, spread, o, tracer) {
   const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
   _dir.set(Math.cos(a) * r, Math.sin(a) * r, -1).normalize().applyQuaternion(camera.quaternion);
   const tw = bulletcast(o.x, o.y, o.z, _dir.x, _dir.y, _dir.z, 450);
-  const wc = HIT.c, wnx = HIT.nx, wny = HIT.ny, wnz = HIT.nz;
-  let best = tw, be = null, bpart = null;
+  let wc = HIT.c, wnx = HIT.nx, wny = HIT.ny, wnz = HIT.nz, tSurf = tw;
+  let best = tw, be = null, bpart = null, keep = 1;
   for (const e of ENEMIES) { const h = e.rayHit(o, _dir, best); if (h) { best = h.t; be = e; bpart = h.part; } }
+  if (!be && tw !== Infinity && !wc.water) {
+    const kind = surfKind(wc), pen = penetrate(def, o, _dir, tw, kind);
+    if (pen) {
+      // entry: normal impact (always shown); exit: splinters / spall and an exit hole on the far side
+      _hp.copy(o).addScaledVector(_dir, tw);
+      if (tw < 60) { fxImpact(_hp.x, _hp.y, _hp.z, wnx, wny, wnz, kind); sfxImpact(_hp, kind); }
+      spawnDecal(_hp.x, _hp.y, _hp.z, wnx, wny, wnz);
+      _pe.copy(o).addScaledVector(_dir, pen.t);
+      if (pen.t < 60) fxImpact(_pe.x, _pe.y, _pe.z, _dir.x, _dir.y, _dir.z, kind);
+      spawnDecal(_pe.x, _pe.y, _pe.z, _dir.x, _dir.y, _dir.z);
+      PEN.n++; PEN.last = { th: pen.th, kind, keep: pen.keep, t: pen.t };
+      const s0 = Math.max(0, pen.t - 0.002);
+      const t2 = bulletcast(o.x + _dir.x * s0, o.y + _dir.y * s0, o.z + _dir.z * s0, _dir.x, _dir.y, _dir.z, 450 - s0);
+      wc = HIT.c; wnx = HIT.nx; wny = HIT.ny; wnz = HIT.nz;
+      tSurf = t2 === Infinity ? Infinity : s0 + t2; best = tSurf; keep = pen.keep;
+      for (const e of ENEMIES) { const h = e.rayHit(o, _dir, best); if (h && h.t > tw) { best = h.t; be = e; bpart = h.part; } }
+    }
+  }
   const dist = best === Infinity ? 450 : best;
   _hp.copy(o).addScaledVector(_dir, dist);
   if (be) {
     const fall = dist > def.range[0] ? def.range[1] * (def.pellets ? clamp(1 - (dist - def.range[0]) / 30, 0.15, 1) : 1) : 1;
     const mult = bpart === 'head' ? (def.pellets ? 1.6 : 3.2) : bpart === 'legs' ? 0.72 : 1;
-    const dmg = def.dmg * fall * mult * (PLAYER.apAmmo ? 1.12 : 1);
+    const dmg = def.dmg * fall * mult * (PLAYER.apAmmo ? 1.12 : 1) * keep;
+    UI.penHit = keep < 1; if (keep < 1) PEN.hits++;
     if (be.puppet) { showHitmarker(bpart === 'head', false); sfxHit(bpart === 'head', false); netEvent('h', be.idx, Math.round(dmg * 10) / 10, bpart === 'head' ? 'head' : bpart === 'legs' ? 'legs' : 'body'); }
     else be.damage(dmg, bpart, o, undefined, PLAYER.apAmmo);
+    UI.penHit = false;
     be.flinch = Math.min(1.2, (be.flinch || 0) + (bpart === 'head' ? 1 : 0.6)); be.flinchS = Math.random() < 0.5 ? -1 : 1;
     fxBlood(_hp.x, _hp.y, _hp.z, _dir.x, _dir.y, _dir.z);
     if (bpart === 'head') fxBlood(_hp.x, _hp.y, _hp.z, _dir.x * 0.6, _dir.y + 0.3, _dir.z * 0.6);
-  } else if (tw !== Infinity) {
+  } else if (tSurf !== Infinity && wc) {
     const kind = wc.water ? 'water' : surfKind(wc);
     fxImpact(_hp.x, _hp.y, _hp.z, wnx, wny, wnz, kind);
     if (!wc.water) spawnDecal(_hp.x, _hp.y, _hp.z, wnx, wny, wnz);
@@ -6063,6 +6105,7 @@ function killfeed(text) { const d = document.createElement('div'); d.textContent
 function showHitmarker(head, kill, arm) {
   const h = UI.hm; h.className = kill ? 'kill' : head ? 'head' : arm === 'break' ? 'brk' : arm === 'hit' ? 'armor' : '';
   if (arm === 'break' && !kill) { const a = $('armorTag'); a.textContent = '◇  护甲击碎'; a.className = ''; void a.offsetWidth; a.classList.add('show'); }
+  else if (UI.penHit && !kill) { const a = $('armorTag'); a.textContent = '⟫  穿透命中'; a.className = 'pen'; void a.offsetWidth; a.classList.add('show'); }
   void h.offsetWidth; h.classList.add('pop');
   h.style.transition = 'none'; h.style.opacity = '1'; h.style.transform = kill ? 'scale(1.35)' : 'scale(1)';
   UI.hmT = kill ? 0.4 : head ? 0.22 : 0.16;
@@ -7621,7 +7664,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { PEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
