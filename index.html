@@ -7339,7 +7339,7 @@ $('armGrid').addEventListener('click', (e) => {
   renderArmory(); refreshMenu();
 });
 $('armTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ARM.tab = b.dataset.tab; sfxUI(); renderArmory(); });
-function openArmory(mode) { initAudio(); ARM.mode = typeof mode === 'string' ? mode : 'shop'; $('armGrid').scrollTop = 0; renderArmory(); $('armoryPanel').hidden = false; sfxUI(); }
+function openArmory(mode) { initAudio(); ARM.mode = typeof mode === 'string' ? mode : 'shop'; $('armGrid').scrollTop = 0; renderArmory(); $('armoryPanel').hidden = false; $('armGrid').scrollTop = 0; smithStart(); sfxUI(); }
 $('btnArmory').addEventListener('click', () => openArmory('shop'));
 $('btnLoadout').addEventListener('click', () => openArmory('loadout'));
 $('btnSmith').addEventListener('click', () => openArmory('smith'));
@@ -7348,7 +7348,7 @@ $('resArmory').addEventListener('click', () => { $('resBack').click(); openArmor
 
 
 // ================= gunsmith: attachments, camo, repairs, with a live 3D preview =================
-const SMITH = { gid: null, rt: null, sc: null, cam: null, model: null, raf: 0, buf: null, ang: 0, W: 560, H: 240 };
+const SMITH = { gid: null, rt: null, sc: null, cam: null, model: null, raf: 0, buf: null, img: null, ang: 0, W: 560, H: 240, lastT: 0, frames: 0, fit: 2.15 };
 const repairRate = (price) => Math.max(140, Math.round(price * 0.0035));
 function smithScene() {
   if (SMITH.sc) return;
@@ -7357,8 +7357,24 @@ function smithScene() {
   sc.add(new THREE.HemisphereLight(0xe4ecff, 0x2b2622, 1.3));
   const d1 = new THREE.DirectionalLight(0xfff4e6, 2.6); d1.position.set(2, 3, 3); sc.add(d1);
   const d2 = new THREE.DirectionalLight(0x9fc4ff, 1.4); d2.position.set(-3, 1.5, -2); sc.add(d2);
-  SMITH.rt = new THREE.WebGLRenderTarget(SMITH.W, SMITH.H, { samples: 4 }); SMITH.rt.texture.colorSpace = THREE.SRGBColorSpace;
-  SMITH.buf = new Uint8Array(SMITH.W * SMITH.H * 4);
+  smithSize(SMITH.W, SMITH.H);
+}
+// backing store follows the canvas's real on-screen size (CSS px x DPR, capped 2) so the preview is sharp and never stretched
+function smithSize(W, H) {
+  if (SMITH.rt && W === SMITH.W && H === SMITH.H) return;
+  SMITH.W = W; SMITH.H = H;
+  if (SMITH.rt) SMITH.rt.dispose();
+  SMITH.rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); SMITH.rt.texture.colorSpace = THREE.SRGBColorSpace;
+  SMITH.buf = new Uint8Array(W * H * 4); SMITH.img = null;
+  SMITH.cam.aspect = W / H; smithFrame();
+}
+// keep the whole gun inside the frame (with margin, while it swings +-0.55 rad) on wide, narrow or tall canvases; tall pistols too
+function smithFrame() {
+  const c = SMITH.cam, a = c.aspect, L = SMITH.L || SMITH.fit, Hh = SMITH.Hh || SMITH.fit * 0.35;
+  const halfV = Math.tan(THREE.MathUtils.degToRad(c.fov / 2));
+  const needW = L * 1.15, needH = (Hh + L * Math.sin(0.06) + 0.12) * 1.25;
+  const dist = Math.max(3.0, needW / (2 * halfV * a), needH / (2 * halfV));
+  c.position.set(0, 0.18 * dist / 3, dist); c.lookAt(0, 0, 0); c.updateProjectionMatrix();
 }
 function visibleBox(root) {
   root.updateMatrixWorld(true); const box = new THREE.Box3();
@@ -7375,21 +7391,36 @@ function smithShow(gid) {
   c.traverse((o) => { if (o.isMesh && hide.has(o.material)) o.visible = false; });
   const wrap = new THREE.Group(); wrap.add(c); SMITH.sc.add(wrap);
   const box = visibleBox(wrap), size = box.getSize(new V3()), ctr = box.getCenter(new V3());
-  c.position.sub(ctr); const k = 2.15 / Math.max(size.z, 0.25); wrap.scale.setScalar(k);
-  SMITH.model = wrap;
+  c.position.sub(ctr); const k = SMITH.fit / Math.max(size.z, 0.25); wrap.scale.setScalar(k);
+  SMITH.L = size.z * k; SMITH.Hh = size.y * k; smithFrame();
+  SMITH.model = wrap; SMITH.lastT = 0;
 }
-function smithLoop() {
+function smithStart() { if (!SMITH.raf && !$('armoryPanel').hidden && ARM.mode === 'smith') SMITH.raf = requestAnimationFrame(smithLoop); }
+function smithLoop(now) {
   if ($('armoryPanel').hidden || ARM.mode !== 'smith') { SMITH.raf = 0; return; }
   SMITH.raf = requestAnimationFrame(smithLoop);
   const cv = $('smCv'); if (!cv || !SMITH.model) return;
-  SMITH.ang += 0.01;
+  now = now || performance.now();
+  // ~30 fps is plenty for a slow turntable; the GPU readback is the expensive part on phones
+  if (now - SMITH.lastT < 32) return;
+  const r = cv.getBoundingClientRect();
+  if (r.width < 8 || r.height < 8) return;
+  const box = $('armGrid').getBoundingClientRect();
+  if (r.bottom < box.top || r.top > box.bottom) return; // scrolled out of view: don't render
+  const dt = SMITH.lastT ? Math.min(0.1, (now - SMITH.lastT) / 1000) : 1 / 60; SMITH.lastT = now;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  let W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  const cap = 1280 / Math.max(W, 1); if (cap < 1) { W = Math.round(W * cap); H = Math.round(H * cap); }
+  smithSize(W, H);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  SMITH.ang += 0.6 * dt; SMITH.frames++;
   SMITH.model.rotation.set(Math.sin(SMITH.ang * 0.7) * 0.06, -Math.PI / 2 + Math.sin(SMITH.ang) * 0.55, 0);
   const prev = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
   renderer.setRenderTarget(SMITH.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(SMITH.sc, SMITH.cam);
-  renderer.readRenderTargetPixels(SMITH.rt, 0, 0, SMITH.W, SMITH.H, SMITH.buf);
+  renderer.readRenderTargetPixels(SMITH.rt, 0, 0, W, H, SMITH.buf);
   renderer.setRenderTarget(prev); renderer.setClearColor(cc, ca);
-  const g = cv.getContext('2d'), img = g.createImageData(SMITH.W, SMITH.H), row = SMITH.W * 4;
-  for (let y = 0; y < SMITH.H; y++) img.data.set(SMITH.buf.subarray((SMITH.H - 1 - y) * row, (SMITH.H - y) * row), y * row);
+  const g = cv.getContext('2d'), img = SMITH.img || (SMITH.img = g.createImageData(W, H)), row = W * 4;
+  for (let y = 0; y < H; y++) img.data.set(SMITH.buf.subarray((H - 1 - y) * row, (H - y) * row), y * row);
   g.putImageData(img, 0, 0);
 }
 function camoUrl(id) {
@@ -7415,7 +7446,7 @@ function renderSmith(G, bal) {
   const arm = getEquippedArmor(), adur = G.dur[G.armor] ?? 100, arc = Math.ceil((100 - adur) * Math.max(110, Math.round(arm.price * 0.003)));
   $('armGrid').innerHTML = `<div class="smith">
     <div class="smGuns">${owned.map((x) => `<button data-act="sgun" data-id="${x.id}" class="${x.id === gid ? 'on' : ''}">${x.short}${(G.dur[x.id] ?? 100) < 60 ? ' ⚠' : ''}</button>`).join('')}</div>
-    <div class="smTop"><canvas id="smCv" width="${SMITH.W}" height="${SMITH.H}"></canvas>
+    <div class="smTop"><canvas id="smCv" width="${SMITH.W}" height="${SMITH.H}" aria-label="枪械预览"></canvas>
       <div class="smInfo"><h3>${w.name}</h3>
         <div>耐久 ${dur.toFixed(0)}%${dur < 60 ? ' · <b style="color:#ff8a6b">会卡壳</b>' : ''}</div><div class="durBar"><i style="width:${dur}%"></i></div>
         <button class="btn amberOutline" data-act="repair" ${dur >= 99.9 || bal < rc ? 'disabled' : ''}>${dur >= 99.9 ? '状态完好' : `维修 · ${fmtMoney(rc)}`}</button>
@@ -7431,7 +7462,7 @@ function renderSmith(G, bal) {
     }).join('')}</div></div>
   </div>`;
   smithShow(gid);
-  if (!SMITH.raf) smithLoop();
+  smithStart();
 }
 function smithAct(b) {
   const G = getGear(), s = stash(), act = b.dataset.act, gid = SMITH.gid;
@@ -7738,7 +7769,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
