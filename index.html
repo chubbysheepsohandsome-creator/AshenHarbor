@@ -99,6 +99,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #armorTag.pen{color:#e8c48a}
 #bodyTag{position:absolute;left:50%;top:calc(50% + clamp(82px, 20vh + 10px, 96px));transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.14em;font-size:13px;color:#ffb23f;background:rgba(10,10,12,.55);padding:3px 10px;border-radius:4px;text-shadow:0 0 4px rgba(0,0,0,.9);opacity:0;pointer-events:none;white-space:nowrap}
 #bodyTag.show{animation:bodyTag 2.4s ease-out forwards}
+#bodyTag.pierce{color:#ff8a6b;top:calc(50% - 66px)}
 @keyframes bodyTag{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
 @keyframes armorTag{0%{opacity:0;transform:translateX(-50%) scale(1.3)}14%{opacity:1;transform:translateX(-50%) scale(1)}65%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){#armorTag.show{animation:armorTagR .8s linear forwards}@keyframes armorTagR{0%,70%{opacity:1}100%{opacity:0}}}
@@ -4862,6 +4863,7 @@ function penPower(def) {
   return { wood: Math.min(0.6, 0.3 * s * s * s), metal: s < 1 ? 0 : Math.min(0.045, 0.06 * (s - 0.8)) };
 }
 const PEN = { n: 0, hits: 0, last: null, on: true }, _pe = new V3();
+const EPEN_DEF = { id: '_enemy' }, EPEN = { n: 0, hits: 0, wb: 0 };   // enemy rifles: SHELL_SZ default 1 → ~30 cm wood, ~1.2 cm sheet metal
 function penetrate(def, o, dir, tw, kind) {
   if (!PEN.on || !HITREADY) return null;
   const pw = penPower(def); if (!pw) return null;
@@ -5505,6 +5507,8 @@ class Enemy {
         }
       } else this.seeT = Math.max(0, this.seeT - step * 0.4);
       if (heard && this.state !== 'combat') this.hear(heard.pos, 2.5);
+      // just lost sight of the target behind thin wood/sheet metal? then the spot is worth shooting through
+      this.wbOK = !best && this.state === 'combat' && D !== DIFF.easy && TIME - this.spotT < 3 && this.wbCheck();
       if (NADES.length && !this.nade) this.spotNade(D);
       if (this.state !== 'combat' && !this.nade && !best) this.spotBody();
     }
@@ -5615,6 +5619,10 @@ class Enemy {
         if (distP > 50 && !this.guard && !this.boss) { mvx += -Math.sin(this.yaw) * 0.7; mvz += -Math.cos(this.yaw) * 0.7; spd = 2.6; }
         if (this.boss && this.home.distanceTo(this.pos) > 6) { toward(this.home.x, this.home.z, 2); }
         this.shoot(dt, distP, D);
+      } else if (this.wbOK && !this.nade && !(this.healT > 0)) {
+        // target ducked behind thin cover a moment ago: hold, then put bursts through it where he was
+        this.lostT += dt * 0.5; this.aimT += dt; this.crouchWant = false;
+        if (this.lostT > 0.4) { this.supAim = this.lastKnown; this.supTight = true; this.shoot(dt, distP, D); this.supAim = null; this.supTight = false; }
       } else {
         this.lostT += dt; this.aimT = Math.max(0, this.aimT - dt * 2);
         // push toward where the target was last seen instead of freezing
@@ -5787,6 +5795,20 @@ class Enemy {
     }
     return out;
   }
+  // eye → last-known chest: the first thing in the way is thin enough for a rifle round and nothing else is behind it
+  wbCheck() {
+    if (!HITREADY) return false;
+    const lk = this.lastKnown, ox = this.pos.x, oy = this.eyeY - 0.1, oz = this.pos.z;
+    const dx = lk.x - ox, dy = lk.y + 1.0 - oy, dz = lk.z - oz, L = Math.hypot(dx, dy, dz);
+    if (L < 3 || L > 45) return false;
+    _ed.set(dx / L, dy / L, dz / L); _mz.set(ox, oy, oz);
+    const tw = bulletcast(ox, oy, oz, _ed.x, _ed.y, _ed.z, L);
+    if (tw === Infinity || !HIT.c || HIT.c.water) return false;
+    const pen = penetrate(EPEN_DEF, _mz, _ed, tw, surfKind(HIT.c));
+    if (!pen) return false;
+    const s0 = pen.t + 0.003;
+    return s0 < L && bulletcast(ox + _ed.x * s0, oy + _ed.y * s0, oz + _ed.z * s0, _ed.x, _ed.y, _ed.z, L - s0 + 0.2) === Infinity;
+  }
   hear(pos, jitter) {
     if (this.state === 'combat') return;
     this.lastKnown.set(pos.x + rnd(-jitter, jitter), pos.y, pos.z + rnd(-jitter, jitter));
@@ -5811,26 +5833,42 @@ class Enemy {
     this.root.updateMatrixWorld(true);
     const mz = this.arms.localToWorld(_mz.copy(this.muzzleLocal));
     const head = Math.random() < (this.boss ? 0.14 : 0.07);
-    if (this.supAim) _tgt.set(this.supAim.x + rnd(-1.2, 1.2), this.supAim.y + rnd(0.6, 1.6), this.supAim.z + rnd(-1.2, 1.2));
+    if (this.supAim) { const j = this.supTight ? 0.85 : 1.2; if (this.supTight) EPEN.wb++; _tgt.set(this.supAim.x + rnd(-j, j), this.supAim.y + (this.supTight ? rnd(0.4, 1.5) : rnd(0.6, 1.6)), this.supAim.z + rnd(-j, j)); }
     else _tgt.set(T.pos.x, head ? T.eye.y - 0.02 : T.pos.y + T.h * 0.62, T.pos.z);
     _ed.subVectors(_tgt, mz).normalize();
     const sig = (0.03 + dist * 0.00055) * (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * (1 + (this.suppress || 0) * 0.9);
     const g3 = () => (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.4;
     _ed.x += g3(); _ed.y += g3(); _ed.z += g3(); _ed.normalize();
-    const tw = bulletcast(mz.x, mz.y, mz.z, _ed.x, _ed.y, _ed.z, 300);
-    const wc = HIT.c, wn = [HIT.nx, HIT.ny, HIT.nz];
-    let tp = Infinity;
+    let tw = bulletcast(mz.x, mz.y, mz.z, _ed.x, _ed.y, _ed.z, 300);
+    let wc = HIT.c, wn = [HIT.nx, HIT.ny, HIT.nz];
+    let tp = Infinity, keep = 1;
     {
       const fx = mz.x - T.pos.x, fz = mz.z - T.pos.z, a = _ed.x * _ed.x + _ed.z * _ed.z, b = 2 * (fx * _ed.x + fz * _ed.z), c = fx * fx + fz * fz - 0.3 * 0.3, disc = b * b - 4 * a * c;
       if (disc > 0 && a > 1e-8) { const t = (-b - Math.sqrt(disc)) / (2 * a); const y = mz.y + _ed.y * t; if (t > 0 && y > T.pos.y && y < T.pos.y + T.h + 0.05) tp = t; }
+    }
+    // contractor rifles (5.56-class) punch through thin wood / sheet metal too — same rules as the player's rounds
+    if (tw < tp && tw !== Infinity && wc && !wc.water && D !== DIFF.easy) {
+      const kind = surfKind(wc), pen = penetrate(EPEN_DEF, mz, _ed, tw, kind);
+      if (pen) {
+        const show = STATE.mode === 'playing' && mz.distanceTo(camera.position) < 60;
+        if (show) {
+          _hp.copy(mz).addScaledVector(_ed, tw); fxImpact(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2], kind); spawnDecal(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2]); sfxImpact(_hp, kind);
+          _pe.copy(mz).addScaledVector(_ed, pen.t); fxImpact(_pe.x, _pe.y, _pe.z, _ed.x, _ed.y, _ed.z, kind); spawnDecal(_pe.x, _pe.y, _pe.z, _ed.x, _ed.y, _ed.z);
+        }
+        const s0 = Math.max(0, pen.t - 0.002);
+        const t2 = bulletcast(mz.x + _ed.x * s0, mz.y + _ed.y * s0, mz.z + _ed.z * s0, _ed.x, _ed.y, _ed.z, 300 - s0);
+        wc = HIT.c; wn = [HIT.nx, HIT.ny, HIT.nz]; tw = t2 === Infinity ? Infinity : s0 + t2; keep = pen.keep;
+        EPEN.n++; if (tp < tw && tp > pen.t) EPEN.hits++;
+        if (!(tp > pen.t)) tp = Infinity;
+      }
     }
     const end = Math.min(tw, tp, 300);
     _hp.copy(mz).addScaledVector(_ed, end);
     if (tp < tw && T.alive) {
       const hy = mz.y + _ed.y * tp;
       const isHead = hy > T.pos.y + T.h - 0.24;
-      const amt = rnd(12, 18) * D.dmg * (this.boss ? 1.25 : 1);
-      if (T === LOCALT) damagePlayer(amt, this.pos, 'bullet', isHead);
+      const amt = rnd(12, 18) * D.dmg * (this.boss ? 1.25 : 1) * keep;
+      if (T === LOCALT) { damagePlayer(amt, this.pos, 'bullet', isHead); if (keep < 1) coverPierceHUD(); }
       else netEvent('d', T.peer, Math.round(amt * 10) / 10, isHead ? 1 : 0, r2(this.pos.x), r2(this.pos.z));
     } else {
       if (STATE.mode !== 'playing') { /* background sim: no local fx */ }
@@ -5878,7 +5916,16 @@ function bodyFoundHUD() {
   if (STATE.mode !== 'playing' || TIME - BODYHUD.t < 3) return;
   BODYHUD.t = TIME;
   const a = $('bodyTag'); if (!a) return;
+  a.textContent = '!  尸体被发现';
   a.className = ''; void a.offsetWidth; a.classList.add('show');
+}
+// you were hit through the thin cover you're hiding behind: say so once (phones can't tell otherwise)
+function coverPierceHUD() {
+  if (STATE.mode !== 'playing' || TIME - BODYHUD.t < 3) return;
+  BODYHUD.t = TIME;
+  const a = $('bodyTag'); if (!a) return;
+  a.textContent = '⟪  掩体被打穿 · 换到实心掩体';
+  a.className = 'pierce'; void a.offsetWidth; a.classList.add('show');
 }
 function noiseEvent(pos, radius) {
   for (const e of ENEMIES) {
@@ -7664,7 +7711,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { PEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
