@@ -5258,7 +5258,10 @@ function buildSoldier(k) {
 function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw) {
   const vs = Math.hypot(vx, vz);
   s.moveAmt = damp(s.moveAmt || 0, clamp(vs / 2.2, 0, 1), 6, dt);
-  s.walkPh = (s.walkPh || 0) + dt * vs * 3.4;
+  const ph0 = s.walkPh || 0;
+  s.walkPh = ph0 + dt * vs * 3.4;
+  // a foot plants every half stride: other soldiers' steps are heard (distance, direction, cover, surface)
+  if (s.moveAmt > 0.3 && crouch < 0.98 && Math.floor(s.walkPh / Math.PI) !== Math.floor(ph0 / Math.PI)) sfxSoldierStep(s.root.position, vs, crouch);
   const fwdV = (-Math.sin(yaw) * vx - Math.cos(yaw) * vz) >= -0.2 ? 1 : -1;
   const sw = Math.sin(s.walkPh) * 0.6 * s.moveAmt * fwdV, cr = crouch;
   s.thL.rotation.x = lerp(sw, 1.25, cr); s.thR.rotation.x = lerp(-sw, 0.2, cr);
@@ -5330,6 +5333,30 @@ function animateCrumple(e, dt) {
   s.arms.rotation.x = lerp(s.arms.rotation.x, F.dir > 0 ? F.armL : 0.4 + F.armL * 0.5, Math.min(1, dt * (4 + f * 8)));
   s.arms.rotation.y = lerp(s.arms.rotation.y, F.roll * 0.8, Math.min(1, dt * 4));
   if (!F.thud && t >= F.t1) { F.thud = true; sfxBodyFall(e.pos, F.slump); }
+}
+// enemy / teammate footsteps. Loudness from speed (sprint carries ~25 m, walk ~10 m, crouch-walk ~4 m), muffled through walls
+const STEPS = { on: true, n: 0, muff: 0, last: 0 };
+function sfxSoldierStep(pos, vs, crouch) {
+  if (!STEPS.on || !AU.ctx || STATE.mode !== 'playing' || !PLAYER.alive) return;
+  const loud = clamp((vs - 0.3) / 3.6, 0.12, 1) * (1 - crouch * 0.7);
+  const R = 4 + 22 * loud;
+  const dx = pos.x - camera.position.x, dz = pos.z - camera.position.z, dy = pos.y - camera.position.y;
+  const d2 = dx * dx + dy * dy + dz * dz; if (d2 > R * R) return;
+  const ctx = AU.ctx, t = ctx.currentTime;
+  if (t - STEPS.last < 0.035) return; // many soldiers at once: never stack more than ~28 steps a second
+  STEPS.last = t;
+  const { pan, dist } = panFor(pos);
+  const k = 1 - dist / R, o = out(pan, dist);
+  let g = 0.2 * k * k * (0.45 + 0.55 * loud);
+  // through walls: duller and quieter (one cheap box ray, only for steps that are audible)
+  const clear = dist < 2 || losClear(camera.position.x, camera.position.y, camera.position.z, pos.x, pos.y + 0.35, pos.z);
+  let dest = o.input;
+  if (!clear) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(o.input); dest = lp; g *= 0.6; STEPS.muff++; }
+  o.input.gain.value = Math.min(0.2, g); STEPS.n++;
+  const surf = surfaceUnder(pos);
+  noiseBurst(t, dest, { f: surf === 'metal' ? 1350 : surf === 'wood' ? 480 : 650, q: surf === 'metal' ? 3.5 : 0.8, a: 0.003, d: 0.065 + loud * 0.03, g: 1, rate: rnd(0.8, 1.15) });
+  noiseBurst(t + 0.012, dest, { f: 260, type: 'lowpass', a: 0.002, d: 0.06, g: 0.5 * (0.4 + loud) }); // heel weight
+  if (loud > 0.55 && Math.random() < 0.45) noiseBurst(t + rnd(0.03, 0.07), dest, { f: rnd(2600, 3400), q: 3, a: 0.001, d: 0.04, g: 0.22 }); // gear rattle on the run
 }
 function sfxBodyFall(pos, soft) {
   if (!AU.ctx) return;
@@ -7711,7 +7738,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
