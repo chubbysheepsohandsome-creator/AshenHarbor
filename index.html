@@ -3389,6 +3389,18 @@ function fxImpact(x, y, z, nx, ny, nz, kind = 'concrete') {
 function fxBlood(x, y, z, dx, dy, dz) {
   for (let i = 0; i < 8; i++) emit(FX_SMOKE, { life: rnd(0.25, 0.6), x, y, z, vx: dx * rnd(1, 3) + rnd(-0.8, 0.8), vy: dy * rnd(1, 3) + rnd(-0.3, 1), vz: dz * rnd(1, 3) + rnd(-0.8, 0.8), s0: 0.06, s1: rnd(0.25, 0.45), r: 0.32, g: 0.02, b: 0.02, a: 0.8, grav: 6, drag: 3 });
 }
+// wounded soldiers leave a trail: a dark drop falls from the hip every so often (more often when moving); particles only, no draw calls
+const WDRIP = { n: 0 };
+function woundDrip(e, dt) {
+  if (!e.root.visible || e.pos.distanceTo(camera.position) > 45) return;
+  e.dripT = (e.dripT ?? rnd(0, 0.5)) - dt * e.wound * (1 + Math.min(1.5, Math.hypot(e.vel.x, e.vel.z) * 0.6));
+  if (e.dripT > 0) return;
+  e.dripT = rnd(0.35, 0.75); WDRIP.n++;
+  const sx = Math.cos(e.yaw) * 0.14, sz = -Math.sin(e.yaw) * 0.14, y = e.pos.y + lerp(0.85, 0.5, e.crouch || 0);
+  const h = y - e.pos.y, tf = (-0.4 + Math.sqrt(0.16 + 19.6 * h)) / 9.8; // reaches the floor as it fades
+  emit(FX_SMOKE, { life: tf, x: e.pos.x + sx, y, z: e.pos.z + sz, vx: e.vel.x * 0.5, vy: -0.4, vz: e.vel.z * 0.5, s0: 0.05, s1: 0.035, r: 0.3, g: 0.015, b: 0.015, a: 0.95, grav: 9.8, drag: 0.3 });
+  if (Math.random() < 0.6) emit(FX_SMOKE, { life: rnd(3.5, 4.5), x: e.pos.x + sx, y: e.pos.y + 0.03, z: e.pos.z + sz, s0: 0.17, s1: 0.21, r: 0.22, g: 0.012, b: 0.012, a: 0.85 });
+}
 function fxMuzzleSmoke(x, y, z) {
   if (Math.random() < 0.4) emit(FX_SMOKE, { life: rnd(0.4, 0.8), x, y, z, vx: rnd(-0.2, 0.2), vy: rnd(0.2, 0.6), vz: rnd(-0.2, 0.2), s0: 0.02, s1: 0.12, r: 0.7, g: 0.7, b: 0.7, a: 0.12, drag: 2 });
 }
@@ -5288,21 +5300,24 @@ function buildSoldier(k) {
   const far = new THREE.Mesh(farGeo(k), ENEMY_MAT); far.visible = false; root.add(far);
   return { root, thL, shL, thR, shR, upper, arms, gunHi, gunLo, far, lod: 0 };
 }
-function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw) {
+function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw, limp = 0) {
   const vs = Math.hypot(vx, vz);
   s.moveAmt = damp(s.moveAmt || 0, clamp(vs / 2.2, 0, 1), 6, dt);
   const ph0 = s.walkPh || 0;
-  s.walkPh = ph0 + dt * vs * 3.4;
+  // wounded (limp 0..1, right leg hurt): uneven gait — the weight comes off the bad leg quickly, the good leg takes the long step
+  const lp = limp * clamp(vs / 0.7, 0, 1) * (1 - crouch), stR = Math.cos(ph0) > 0;
+  s.walkPh = ph0 + dt * vs * 3.4 * (1 + lp * (stR ? 0.7 : -0.25));
   // a foot plants every half stride: other soldiers' steps are heard (distance, direction, cover, surface)
   if (s.moveAmt > 0.3 && crouch < 0.98 && Math.floor(s.walkPh / Math.PI) !== Math.floor(ph0 / Math.PI)) sfxSoldierStep(s.root.position, vs, crouch);
   const fwdV = (-Math.sin(yaw) * vx - Math.cos(yaw) * vz) >= -0.2 ? 1 : -1;
   const sw = Math.sin(s.walkPh) * 0.6 * s.moveAmt * fwdV, cr = crouch;
-  s.thL.rotation.x = lerp(sw, 1.25, cr); s.thR.rotation.x = lerp(-sw, 0.2, cr);
+  s.thL.rotation.x = lerp(sw, 1.25, cr); s.thR.rotation.x = lerp(-sw * (1 - 0.45 * lp), 0.2, cr);
   s.shL.rotation.x = lerp(-Math.max(0, Math.sin(s.walkPh + 1.3)) * 0.9 * s.moveAmt, -1.35, cr);
-  s.shR.rotation.x = lerp(-Math.max(0, Math.sin(s.walkPh + 1.3 + Math.PI)) * 0.9 * s.moveAmt, -1.7, cr);
+  s.shR.rotation.x = lerp(-Math.max(0, Math.sin(s.walkPh + 1.3 + Math.PI)) * 0.9 * s.moveAmt * (1 - 0.65 * lp), -1.7, cr);
   s.thL.position.y = s.thR.position.y = lerp(0.9, 0.52, cr);
-  s.upper.position.y = lerp(0, -0.4, cr) + Math.abs(Math.sin(s.walkPh)) * 0.03 * s.moveAmt;
-  s.upper.rotation.x = lerp(0, 0.18, cr); s.upper.rotation.z = 0;
+  const dip = Math.max(0, Math.cos(s.walkPh)) * lp; // weight on the bad leg: hip drops, shoulders swing over the good side
+  s.upper.position.y = lerp(0, -0.4, cr) + Math.abs(Math.sin(s.walkPh)) * 0.03 * s.moveAmt * (1 - lp) - dip * 0.075;
+  s.upper.rotation.x = lerp(0, 0.18, cr) + limp * (1 - cr) * 0.13; s.upper.rotation.z = -dip * 0.16 + limp * (1 - cr) * 0.03 * Math.sin(TIME * 1.3);
   s.arms.rotation.x = aimPitch - s.upper.rotation.x;
   s.arms.rotation.y = armsYaw;
 }
@@ -5395,8 +5410,8 @@ function sfxSoldierStep(pos, vs, crouch) {
 // synthesized voice + a small subtitle over the shouter (or at the screen side, with an arrow, when he is out of view)
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
-    flank: ['我去包抄！', '我绕过去！'], heal: ['我中弹了！', '掩护我，包扎！'], lost: ['人跑哪去了？', '丢失目标！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a' } };
+    flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -5595,7 +5610,8 @@ class Enemy {
     const killed = this.hp <= 0;
     if (shooter === LOCALT) { showHitmarker(part === 'head', killed, arm); sfxHit(part === 'head', killed, arm); }
     if (killed) this.die(part === 'head', shooter, from);
-    else if (Math.random() < 0.5) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = rnd(0.5, 1); }
+    else if (this.hp < this.maxHp * 0.4 && this.hp + d >= this.maxHp * 0.4) { this.woundT = TIME; enemyShout(this, 'hurt', 0.3); }
+    if (!killed && Math.random() < 0.5) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = rnd(0.5, 1); }
   }
   die(head, shooter = LOCALT, from = null) {
     this.dead = true; this.deathT = 0; this.state = 'dead';
@@ -5807,7 +5823,10 @@ class Enemy {
     const ml = Math.hypot(mvx, mvz);
     if (ml > 0.001) { mvx /= ml; mvz /= ml; }
     this.crouch = damp(this.crouch, this.crouchWant && (this.state === 'combat' || this.nade) ? 1 : 0, 6, dt);
-    const sp = spd * (1 - this.crouch * 0.45);
+    // wounded (below 40% health, until patched up): slower, limping, dripping blood
+    this.wound = damp(this.wound || 0, this.hp < this.maxHp * 0.4 ? 1 : 0, 3, dt);
+    if (this.wound > 0.05) woundDrip(this, dt);
+    const sp = spd * (1 - this.crouch * 0.45) * (1 - this.wound * (evading ? 0.2 : 0.4));
     this.vel.x = damp(this.vel.x, mvx * sp, 8, dt); this.vel.z = damp(this.vel.z, mvz * sp, 8, dt);
     this.h = lerp(1.75, 1.2, this.crouch);
     integrateBody(this, dt, 0.42);
@@ -5828,7 +5847,7 @@ class Enemy {
       aimP = -Math.atan2(ty, Math.hypot(tx, tz));
     } else if (this.state === 'investigate') aimP = 0.25;
     this.aimPitch = damp(this.aimPitch, aimP, 8, dt);
-    animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, this.state === 'combat' ? 0 : 0.35);
+    animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, this.state === 'combat' ? 0 : 0.35, this.wound);
     this.applyFlinch(dt);
   }
   applyFlinch(dt) {
@@ -5857,11 +5876,13 @@ class Enemy {
     this.vel.x = dt > 0 ? (this.pos.x - px) / dt : 0; this.vel.z = dt > 0 ? (this.pos.z - pz) / dt : 0;
     this.yaw += angDiff(this.yaw, this.nyaw) * Math.min(1, dt * 10);
     this.crouch = damp(this.crouch, (this.ncode & 4) ? 1 : 0, 6, dt);
+    this.wound = damp(this.wound || 0, (this.ncode & 8) ? 1 : 0, 3, dt);
+    if (this.wound > 0.05) woundDrip(this, dt);
     this.state = ['patrol', 'investigate', 'combat'][st] || 'patrol';
     this.aimPitch = damp(this.aimPitch, this.naim, 8, dt);
     this.root.visible = this.pos.distanceTo(camera.position) < 190;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
-    animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, st === 2 ? 0 : 0.35);
+    animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, st === 2 ? 0 : 0.35, this.wound);
     this.applyFlinch(dt);
   }
   // sample spots around us whose crouched head is hidden from the target (and ideally can peek standing)
@@ -6000,7 +6021,7 @@ class Enemy {
     else if (T === LOCALT && Math.abs(PLAYER.lean) > 0.3) _tgt.set(T.eye.x, T.eye.y - (head ? 0.02 : 0.3), T.eye.z);   // leaning out: shoot at what sticks out
     else _tgt.set(T.pos.x, head ? T.eye.y - 0.02 : T.pos.y + T.h * 0.62, T.pos.z);
     _ed.subVectors(_tgt, mz).normalize();
-    const sig = (0.03 + dist * 0.00055) * (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * (1 + (this.suppress || 0) * 0.9);
+    const sig = (0.03 + dist * 0.00055) * (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * (1 + (this.suppress || 0) * 0.9) * (1 + (this.wound || 0) * 0.3);
     const g3 = () => (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.4;
     _ed.x += g3(); _ed.y += g3(); _ed.z += g3(); _ed.normalize();
     let tw = bulletcast(mz.x, mz.y, mz.z, _ed.x, _ed.y, _ed.z, 300);
@@ -7986,7 +8007,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
@@ -8623,7 +8644,7 @@ function netSendPresence() {
   };
   if (NET.hosting) {
     Object.assign(pr, { ph: NET.phase, run: NET.run, seed: NET.seed, ex: NET.ex, diff: NET.diff, t0: NET.t0, np: NET.np });
-    if (NET.phase === 'raid') pr.en = ENEMIES.map((e) => [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), (e.dead ? 3 : e.state === 'combat' ? 2 : e.state === 'investigate' ? 1 : 0) | (e.crouch > 0.5 ? 4 : 0), r2(e.aimPitch)]);
+    if (NET.phase === 'raid') pr.en = ENEMIES.map((e) => [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), (e.dead ? 3 : e.state === 'combat' ? 2 : e.state === 'investigate' ? 1 : 0) | (e.crouch > 0.5 ? 4 : 0) | (e.wound > 0.5 ? 8 : 0), r2(e.aimPitch)]);
   }
   // stay well inside the 4 KiB presence limit: shed the oldest events first
   let json = JSON.stringify(pr);
