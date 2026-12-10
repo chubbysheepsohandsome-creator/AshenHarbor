@@ -100,6 +100,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #bodyTag{position:absolute;left:50%;top:calc(50% + clamp(82px, 20vh + 10px, 96px));transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.14em;font-size:13px;color:#ffb23f;background:rgba(10,10,12,.55);padding:3px 10px;border-radius:4px;text-shadow:0 0 4px rgba(0,0,0,.9);opacity:0;pointer-events:none;white-space:nowrap}
 #bodyTag.show{animation:bodyTag 2.4s ease-out forwards}
 #bodyTag.pierce{color:#ff8a6b;top:calc(50% - 66px)}
+#voxMk{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#voxMk b{position:absolute;left:0;top:0;display:flex;align-items:baseline;gap:5px;opacity:0;will-change:transform,opacity;white-space:nowrap;padding:3px 8px 4px;border-radius:5px;background:rgba(10,10,12,.62);border-left:3px solid var(--c,#f4efe6);box-shadow:0 1px 6px rgba(0,0,0,.35)}
+#voxMk b span{font:700 13px/1.1 var(--f-body);color:var(--c,#f4efe6);letter-spacing:.04em;text-shadow:0 0 3px rgba(0,0,0,.9)}
+#voxMk b em{font:500 10px/1 var(--f-mono);font-style:normal;color:#cfc8bb;opacity:.85}
 @keyframes bodyTag{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
 @keyframes armorTag{0%{opacity:0;transform:translateX(-50%) scale(1.3)}14%{opacity:1;transform:translateX(-50%) scale(1)}65%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){#armorTag.show{animation:armorTagR .8s linear forwards}@keyframes armorTagR{0%,70%{opacity:1}100%{opacity:0}}}
@@ -495,7 +499,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <svg id="reloadRing" viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="24"/><circle class="fg" cx="28" cy="28" r="24"/></svg>
     <div id="hitmarker"></div>
-    <div id="killTag"></div><div id="armorTag"></div><div id="bodyTag">!  尸体被发现</div>
+    <div id="killTag"></div><div id="armorTag"></div><div id="voxMk" aria-hidden="true"><b><span></span><em></em></b><b><span></span><em></em></b><b><span></span><em></em></b></div><div id="bodyTag">!  尸体被发现</div>
     <div id="dmgInd"></div>
     <div id="detInd" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="banner"><div class="big"></div><div class="small"></div></div>
@@ -5387,6 +5391,107 @@ function sfxSoldierStep(pos, vs, crouch) {
   noiseBurst(t + 0.012, dest, { f: 260, type: 'lowpass', a: 0.002, d: 0.06, g: 0.5 * (0.4 + loud) }); // heel weight
   if (loud > 0.55 && Math.random() < 0.45) noiseBurst(t + rnd(0.03, 0.07), dest, { f: rnd(2600, 3400), q: 3, a: 0.001, d: 0.04, g: 0.22 }); // gear rattle on the run
 }
+// enemy voice callouts: contractors shout short, readable lines (reloading, grenade out, man down, flanking…) — a muffled
+// synthesized voice + a small subtitle over the shouter (or at the screen side, with an arrow, when he is out of view)
+const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
+  L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
+    flank: ['我去包抄！', '我绕过去！'], heal: ['我中弹了！', '掩护我，包扎！'], lost: ['人跑哪去了？', '丢失目标！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a' } };
+const VOX_R = 34;
+function enemyShout(e, kind, delay = 0) {
+  if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
+  if (TIME - (e.voxT ?? -99) < 3.2) return false;
+  const d = e.pos.distanceTo(PLAYER.pos); if (d > VOX_R) return false;
+  e.voxT = TIME;
+  if (delay > 0) { VOX.q.push({ e, kind, at: TIME + delay }); return true; }
+  return voxSay(e, kind);
+}
+function voxSay(e, kind) {
+  if (e.dead || STATE.mode !== 'playing') return false;
+  if (TIME - VOX.lastT < 0.55 && kind !== 'nade') return false;
+  const lines = VOX.L[kind]; if (!lines) return false;
+  // one line per shouter at a time; at most three on screen (oldest goes)
+  for (let i = VOX.live.length - 1; i >= 0; i--) if (VOX.live[i].e === e) VOX.live.splice(i, 1);
+  if (VOX.live.length >= 3) VOX.live.shift();
+  const text = (e.boss ? '铁砧：' : '') + lines[(Math.random() * lines.length) | 0];
+  VOX.live.push({ e, kind, text, t0: TIME, k: '' }); VOX.lastT = TIME; VOX.n++;
+  VOX.log.push(kind); if (VOX.log.length > 40) VOX.log.shift();
+  sfxShout(e, text.replace(/[^一-鿿]/g, '').length, kind);
+  return true;
+}
+function sfxShout(e, syl, kind) {
+  if (!AU.ctx) return;
+  const head = VOX.h.set(e.pos.x, e.pos.y + 1.6, e.pos.z);
+  const { pan, dist } = panFor(head); if (dist > VOX_R + 2) return;
+  const ctx = AU.ctx, o = out(pan, dist), k = 1 - dist / (VOX_R + 4);
+  let g = 0.13 * (0.25 + 0.75 * k * k);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = 0.5; lp.connect(o.input);
+  if (!losClear(camera.position.x, camera.position.y, camera.position.z, head.x, head.y, head.z)) { lp.frequency.value = 650; g *= 0.65; }
+  o.input.gain.value = Math.min(0.12, g);
+  const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 620; f1.Q.value = 2.2; f1.connect(lp);
+  const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1120; f2.Q.value = 3.5;
+  const f2g = ctx.createGain(); f2g.gain.value = 0.55; f2.connect(f2g); f2g.connect(lp);
+  const base = (e.boss ? 98 : 125 + (e.idx % 5) * 9) * (kind === 'nade' || kind === 'heal' ? 1.12 : 1);
+  let t = ctx.currentTime + 0.02;
+  const n = clamp(syl, 2, 5);
+  for (let i = 0; i < n; i++) {
+    const dur = (i === n - 1 ? 0.2 : 0.12) + Math.random() * 0.04, up = i === 0 ? 1.08 : i === n - 1 ? 0.88 : 1 + rnd(-0.05, 0.05);
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(base * up, t); osc.frequency.linearRampToValueAtTime(base * up * (i === n - 1 ? 0.82 : 0.97), t + dur);
+    const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(1, t + 0.025); gn.gain.setValueAtTime(0.9, t + dur - 0.04); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gn); gn.connect(f1); gn.connect(f2); osc.start(t); osc.stop(t + dur + 0.02);
+    // vowel shift between syllables
+    f1.frequency.setValueAtTime(rnd(520, 760), t); f2.frequency.setValueAtTime(rnd(950, 1500), t);
+    t += dur + 0.025;
+  }
+  noiseBurst(ctx.currentTime + 0.02, lp, { f: 2200, q: 0.7, a: 0.01, d: 0.08, g: 0.12 }); // breath
+}
+function voxUpdate() {
+  for (let i = VOX.q.length - 1; i >= 0; i--) { const q = VOX.q[i]; if (TIME >= q.at) { VOX.q.splice(i, 1); voxSay(q.e, q.kind); } }
+  if (!VOX.els) { const c = $('voxMk'); if (!c) return; VOX.els = [...c.children].map((b) => ({ b, s: b.children[0], d: b.children[1], k: '' })); }
+  const show = PLAYER.alive && STATE.mode === 'playing' && !UI.panelOpen;
+  const W = innerWidth, H = innerHeight;
+  for (let i = VOX.live.length - 1; i >= 0; i--) { const L = VOX.live[i]; if (TIME - L.t0 > 2.3 || L.e.dead && TIME - L.t0 > 0.8) VOX.live.splice(i, 1); }
+  let side = [0, 0]; const boxes = [];
+  const now = performance.now();
+  if (!VOX.band || now - VOX.bandT > 1000) {
+    // the free strip between the vitals panel (left) and the weapon panel (right)
+    VOX.bandT = now; const a = $('vitals').getBoundingClientRect(), b = $('weaponInfo').getBoundingClientRect();
+    VOX.band = [a.width > 2 ? a.right + 8 : 12, b.width > 2 ? b.left - 8 : W - 12];
+  }
+  for (let i = 0; i < VOX.els.length; i++) {
+    const E = VOX.els[i], L = show ? VOX.live[i] : null;
+    if (!L) { if (E.k !== '') { E.k = ''; E.b.style.opacity = '0'; } continue; }
+    const e = L.e, age = TIME - L.t0;
+    const v = VOX.v.set(e.pos.x, e.pos.y + lerp(2.05, 1.5, e.crouch || 0), e.pos.z).project(camera);
+    const dist = Math.hypot(e.pos.x - PLAYER.pos.x, e.pos.z - PLAYER.pos.z);
+    let x, y, ax = '-50%', arrow = '', on = v.z < 1 && Math.abs(v.x) < 0.9 && v.y < 0.82 && v.y > -0.7;
+    if (on) { x = (v.x * 0.5 + 0.5) * W; y = (-v.y * 0.5 + 0.5) * H - 14; }
+    else {
+      // out of view: park it at the side the voice comes from, stacked, clear of the HUD panels and buttons
+      const rel = VOX.v.set(e.pos.x - camera.position.x, 0, e.pos.z - camera.position.z).applyQuaternion(VOX.qt.copy(camera.quaternion).invert());
+      const s = rel.x < 0 ? 0 : 1; arrow = s ? '▶' : '◀';
+      x = s ? VOX.band[1] : VOX.band[0]; ax = s ? '-100%' : '0%'; y = H * 0.35 + side[s] * 26; side[s]++;
+    }
+    const op = clamp(age < 0.12 ? age / 0.12 : age > 1.8 ? (2.3 - age) / 0.5 : 1, 0, 1) * (on ? 1 : 0.9);
+    const txt = arrow === '◀' ? '◀ ' + L.text : arrow ? L.text + ' ▶' : L.text, dtx = Math.round(dist) + 'm';
+    if (on) {
+      // two shouters close together on screen: stack the second one above instead of overlapping
+      const hw = (txt.length * 14 + 52) / 2;
+      for (let g = 0; g < 4 && boxes.some((q) => x - hw < q[1] && q[0] < x + hw && y - 24 < q[3] && q[2] < y); g++) y -= 25;
+      y = Math.max(y, 28); boxes.push([x - hw, x + hw, y - 24, y]);
+    }
+    const k = ax + Math.round(x) + '|' + Math.round(y) + '|' + txt + dtx + Math.round(op * 20);
+    if (k === E.k) continue;
+    E.k = k;
+    if (E.s.textContent !== txt) E.s.textContent = txt;
+    E.d.textContent = dtx;
+    E.b.style.setProperty('--c', VOX.C[L.kind] || '#f4efe6');
+    E.b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(${ax},-100%)`;
+    E.b.style.opacity = op.toFixed(2);
+  }
+}
+function voxReset() { VOX.live.length = 0; VOX.q.length = 0; VOX.lastT = -9; if (VOX.els) for (const E of VOX.els) { E.k = ''; E.b.style.opacity = '0'; } }
 function sfxBodyFall(pos, soft) {
   if (!AU.ctx) return;
   const { pan, dist } = panFor(pos); if (dist > 30) return;
@@ -5506,6 +5611,7 @@ class Enemy {
     // and they go and check the body instead of the shooter's exact spot
     const quiet = shooter === LOCALT ? !!(WEAPON.cur && WEAPON.cur.def.snd === 'sup') : !!shooter.sup;
     if (quiet) quietKillAlert(this); else { alertNear(this.pos, 26, shooter.pos); markBodySeen(this, 26); }
+    if (!quiet) { let nb = null, nd = 22; for (const e of ENEMIES) { if (e === this || e.dead || e.puppet) continue; const dd = e.pos.distanceTo(this.pos); if (dd < nd) { nd = dd; nb = e; } } if (nb) enemyShout(nb, 'down', 0.55); }
   }
   // patrols that come across a fallen squadmate (in view, line of sight) raise the alarm and search around the body
   spotBody() {
@@ -5558,7 +5664,7 @@ class Enemy {
         this.notice = notice;
         this.seeT += step;
         if (this.seeT > notice) {
-          if (this.state !== 'combat') { this.state = 'combat'; this.aimT = 0; alertNear(this.pos, 30, best.pos); if (best === LOCALT) this.spotMeT = TIME; }
+          if (this.state !== 'combat') { this.state = 'combat'; this.aimT = 0; alertNear(this.pos, 30, best.pos); if (best === LOCALT) { this.spotMeT = TIME; enemyShout(this, 'spot', 0.15); } }
           this.lastKnown.copy(best.pos); this.alert = 1; this.lostT = 0; this.spotT = TIME;
         }
       } else this.seeT = Math.max(0, this.seeT - step * 0.4);
@@ -5624,11 +5730,11 @@ class Enemy {
         const tf = clamp(lkD / 13, 0.7, 1.6), from = new V3(this.pos.x, this.pos.y + 1.55, this.pos.z);
         const tx = this.lastKnown.x + rnd(-1.5, 1.5), tz = this.lastKnown.z + rnd(-1.5, 1.5), ty = this.lastKnown.y + 0.2;
         throwNade(from, new V3((tx - from.x) / tf, (ty - from.y) / tf + 0.5 * 9.8 * tf * 0.92, (tz - from.z) / tf), this);
-        this.nades--; STATE.nadeT = TIME; this.peeking = false; this.peekT = 0.6;
+        this.nades--; STATE.nadeT = TIME; this.peeking = false; this.peekT = 0.6; this.voxT = -99; enemyShout(this, 'nade');
       }
       // patch up when badly hurt and hidden
       if (this.healT > 0) { this.healT -= dt; this.crouchWant = true; if (this.healT <= 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.45); }
-      else if (!this.healed && this.hp < this.maxHp * 0.35 && !this.canSee && lostFor > 1.2) { this.healed = true; this.healT = 3.8; this.peeking = false; }
+      else if (!this.healed && this.hp < this.maxHp * 0.35 && !this.canSee && lostFor > 1.2) { this.healed = true; this.healT = 3.8; this.peeking = false; enemyShout(this, 'heal'); }
       if (this.reloadT > 0) this.reloadT -= dt;
       const sees = this.canSee || TIME - this.spotT < 0.35;
       // pick (or re-pick) cover: on entering combat, after being hit or pinned, or when the spot became exposed
@@ -5656,7 +5762,7 @@ class Enemy {
         if (this.peeking && sees) { this.lostT = 0; this.aimT += dt; this.shoot(dt, distP, D); }
         else if (this.peeking && TIME - this.spotT < 5 && this.lostT < 2.5 && !this.boss) { this.supAim = this.lastKnown; this.aimT += dt; this.shoot(dt, distP, D); this.supAim = null; this.lostT += dt * 0.5; }
         else if (!this.peeking) { this.lostT = 0; this.aimT = Math.max(0, this.aimT - dt * 0.6); if (!cv.peek && this.reloadT <= 0 && this.peekT < 0.2) { this.cover = null; this.coverT = rnd(2, 3.5); } }
-        else { this.lostT += dt; if (this.lostT > 3) { this.cover = null; this.state = 'investigate'; this.lookT = 0; this.crouchWant = false; } }
+        else { this.lostT += dt; if (this.lostT > 3) { this.cover = null; this.state = 'investigate'; this.lookT = 0; this.crouchWant = false; this.flankCalled = false; if (Math.random() < 0.6) enemyShout(this, 'lost'); } }
       } else if (sees) {
         // no cover nearby: strafing duel; flankers swing around the target
         this.lostT = 0; this.aimT += dt;
@@ -5667,6 +5773,7 @@ class Enemy {
         if (this.role === 'flank' && !this.guard && !this.boss && distP > 9 && distP < 45) {
           const a0 = Math.atan2(this.pos.x - T.pos.x, this.pos.z - T.pos.z) + this.flankSide * 0.6, R0 = Math.max(9, distP * 0.85);
           toward(T.pos.x + Math.sin(a0) * R0, T.pos.z + Math.cos(a0) * R0, 3.2); this.crouchWant = false;
+          if (!this.flankCalled) { this.flankCalled = true; enemyShout(this, 'flank'); }
           this.yawT = Math.atan2(-(T.pos.x - this.pos.x), -(T.pos.z - this.pos.z));
         } else if (this.strafe && !this.guard) {
           const sx = Math.cos(this.yaw), sz = -Math.sin(this.yaw);
@@ -5683,7 +5790,7 @@ class Enemy {
         this.lostT += dt; this.aimT = Math.max(0, this.aimT - dt * 2);
         // push toward where the target was last seen instead of freezing
         if (!this.guard && !this.boss && this.lostT > 0.8) toward(this.lastKnown.x, this.lastKnown.z, 2.4);
-        if (this.lostT > 3.2) { this.state = 'investigate'; this.lookT = 0; this.crouchWant = false; this.cover = null; }
+        if (this.lostT > 3.2) { this.state = 'investigate'; this.lookT = 0; this.crouchWant = false; this.cover = null; this.flankCalled = false; if (Math.random() < 0.6) enemyShout(this, 'lost'); }
       }
     }
     // ---- locomotion ----
@@ -5878,7 +5985,7 @@ class Enemy {
     if (Math.abs(angDiff(this.yaw, this.yawT)) > 0.3) return;
     this.shotCD -= dt;
     if (this.burst > 0) {
-      if (this.shotCD <= 0) { this.fire(dist, D); this.burst--; this.shotCD = 0.1 + rnd(0, 0.05); if (--this.ammo <= 0) { this.ammo = this.magSize; this.reloadT = rnd(2.0, 2.8); this.burst = 0; this.peekT = 0; } }
+      if (this.shotCD <= 0) { this.fire(dist, D); this.burst--; this.shotCD = 0.1 + rnd(0, 0.05); if (--this.ammo <= 0) { this.ammo = this.magSize; this.reloadT = rnd(2.0, 2.8); this.burst = 0; this.peekT = 0; enemyShout(this, 'reload'); } }
     } else {
       this.burstPause -= dt;
       if (this.burstPause <= 0) { this.burst = (this.boss ? 4 : 2) + Math.floor(Math.random() * (this.boss ? 5 : 4)); this.burstPause = rnd(0.45, 1.3) * (dist > 40 ? 1.4 : 1); }
@@ -6743,6 +6850,7 @@ function updateHUD(dt) {
   }
   detectionHUD();
   lootMarkers(dt);
+  voxUpdate();
   drawTeamHUD();
   hudAcc += dt;
   drawCompass();
@@ -6845,7 +6953,7 @@ function startRaid(opts = {}) {
   showScreen(null);
   $('hud').hidden = false; $('touch').hidden = !touchMode;
   $('objective').textContent = '开放撤离点：' + ex.map((e) => e.name).join(' / ');
-  $('killfeed').innerHTML = ''; $('toasts').innerHTML = '';
+  $('killfeed').innerHTML = ''; $('toasts').innerHTML = ''; voxReset();
   for (const s of SHELLS) s.m.visible = false;
   for (const d of DECALS) { d.visible = false; d.userData.live = false; }
   INST.decalDirty = true;
@@ -7878,7 +7986,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
