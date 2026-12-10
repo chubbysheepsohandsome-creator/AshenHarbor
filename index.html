@@ -168,6 +168,8 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 .tbtn.s svg{width:52%;height:52%}
 .tbtn svg .f{fill:currentColor;stroke:none}
 #tInteract{display:none}
+.tbtn.lean svg{width:64%;height:64%;stroke-width:2.2}.tbtn.lean svg .w{stroke-width:3;opacity:.55}
+.tbtn.lean.on{background:rgba(255,178,63,.2)}
 #tInteract.show{display:flex;border-color:var(--signal);color:var(--signal)}
 
 /* ---------- panels ---------- */
@@ -449,6 +451,9 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #stick{width:110px;height:110px;margin:-55px}
   #stick i{width:46px;height:46px;margin:-23px}
   #tFire2{top:58%!important}
+  .tbtn.lean{width:44px;height:44px;top:calc(187px + env(safe-area-inset-top,0px))!important}
+  #tLeanR{left:calc(144px + env(safe-area-inset-left,0px))!important}
+  #stick{top:78%}
 }
 /* HUD legibility on bright daylight scenes (autopilot 2026-12-02) */
 #vitals .bar{background:rgba(8,10,12,.42);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
@@ -523,6 +528,8 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <button aria-label="开火" class="tbtn fire" id="tFire" style="right:calc(36px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
     <button aria-label="开火" class="tbtn m" id="tFire2" style="left:calc(26px + env(safe-area-inset-left,0px));top:calc(38% - 30px)"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
     <button aria-label="瞄准" class="tbtn m" id="tAds" style="right:calc(166px + env(safe-area-inset-right,0px));bottom:calc(158px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle class="f" cx="12" cy="12" r="1.6"/></svg></button>
+    <button aria-label="左探头" class="tbtn s lean" id="tLeanL" style="left:calc(94px + env(safe-area-inset-left,0px));top:calc(38% - 23px)"><svg viewBox="3 2.5 18 19"><path d="M19 3v18" class="w"/><circle cx="8.6" cy="6.6" r="2.5"/><path d="M14.5 21l-1.6-5.5-2.4-6"/><path d="M11 11.5l-5.5 1.6"/></svg></button>
+    <button aria-label="右探头" class="tbtn s lean" id="tLeanR" style="left:calc(146px + env(safe-area-inset-left,0px));top:calc(38% - 23px)"><svg viewBox="3 2.5 18 19"><path d="M5 3v18" class="w"/><circle cx="15.4" cy="6.6" r="2.5"/><path d="M9.5 21l1.6-5.5 2.4-6"/><path d="M13 11.5l5.5 1.6"/></svg></button>
     <button aria-label="跳" class="tbtn m" id="tJump" style="right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7"/><path d="M5 19l7-7 7 7"/></svg></button>
     <button aria-label="蹲" class="tbtn m" id="tCrouch" style="right:calc(92px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 5l7 7 7-7"/><path d="M5 12l7 7 7-7"/></svg></button>
     <button aria-label="换弹" class="tbtn m" id="tReload" style="right:calc(146px + env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg></button>
@@ -711,7 +718,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -3682,7 +3689,7 @@ function sfxEmpty() { sfxClick(3200, 0.1); }
 // ================= input =================
 const INPUT = {
   keys: new Set(), mdx: 0, mdy: 0, mouseFire: false, mouseAds: false,
-  tMoveX: 0, tMoveY: 0, tSprint: false, tLookX: 0, tLookY: 0, tFire: 0, tAds: false, tCrouch: false,
+  tMoveX: 0, tMoveY: 0, tSprint: false, tLookX: 0, tLookY: 0, tFire: 0, tAds: false, tCrouch: false, tLean: 0,
   locked: false, freeMouse: false,
 };
 const key = (c) => INPUT.keys.has(c);
@@ -3843,7 +3850,8 @@ function playerUpdate(dt) {
 
   // ---- lean (Q/E) with wall check ----
   let leanWant = 0;
-  if (!uiBlock && !P.sprinting) { if (key('KeyQ')) leanWant -= 1; if (key('KeyE')) leanWant += 1; }
+  if (!uiBlock && !P.sprinting) { if (key('KeyQ')) leanWant -= 1; if (key('KeyE')) leanWant += 1; if (!leanWant) leanWant = INPUT.tLean; }
+  if (INPUT.tLean && (P.sprinting || !P.alive)) setTLean(0);   // sprinting straightens you up (like releasing Q/E)
   P.lean = damp(P.lean, leanWant, 10, dt);
 
   // ---- heal ----
@@ -5882,6 +5890,7 @@ class Enemy {
     const mz = this.arms.localToWorld(_mz.copy(this.muzzleLocal));
     const head = Math.random() < (this.boss ? 0.14 : 0.07);
     if (this.supAim) { const j = this.supTight ? 0.85 : 1.2; if (this.supTight) EPEN.wb++; _tgt.set(this.supAim.x + rnd(-j, j), this.supAim.y + (this.supTight ? rnd(0.4, 1.5) : rnd(0.6, 1.6)), this.supAim.z + rnd(-j, j)); }
+    else if (T === LOCALT && Math.abs(PLAYER.lean) > 0.3) _tgt.set(T.eye.x, T.eye.y - (head ? 0.02 : 0.3), T.eye.z);   // leaning out: shoot at what sticks out
     else _tgt.set(T.pos.x, head ? T.eye.y - 0.02 : T.pos.y + T.h * 0.62, T.pos.z);
     _ed.subVectors(_tgt, mz).normalize();
     const sig = (0.03 + dist * 0.00055) * (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * (1 + (this.suppress || 0) * 0.9);
@@ -5893,6 +5902,11 @@ class Enemy {
     {
       const fx = mz.x - T.pos.x, fz = mz.z - T.pos.z, a = _ed.x * _ed.x + _ed.z * _ed.z, b = 2 * (fx * _ed.x + fz * _ed.z), c = fx * fx + fz * fz - 0.3 * 0.3, disc = b * b - 4 * a * c;
       if (disc > 0 && a > 1e-8) { const t = (-b - Math.sqrt(disc)) / (2 * a); const y = mz.y + _ed.y * t; if (t > 0 && y > T.pos.y && y < T.pos.y + T.h + 0.05) tp = t; }
+    }
+    let leanHead = false;
+    if (T === LOCALT && Math.abs(PLAYER.lean) > 0.05) {   // leaning: head + shoulder stick out past the body cylinder
+      const fx = mz.x - T.eye.x, fz = mz.z - T.eye.z, a = _ed.x * _ed.x + _ed.z * _ed.z, b = 2 * (fx * _ed.x + fz * _ed.z), c = fx * fx + fz * fz - 0.2 * 0.2, disc = b * b - 4 * a * c;
+      if (disc > 0 && a > 1e-8) { const t = (-b - Math.sqrt(disc)) / (2 * a); const y = mz.y + _ed.y * t; if (t > 0 && t < tp && y > T.eye.y - 0.55 && y < T.eye.y + 0.14) { tp = t; leanHead = y > T.eye.y - 0.16; } }
     }
     // contractor rifles (5.56-class) punch through thin wood / sheet metal too — same rules as the player's rounds
     if (tw < tp && tw !== Infinity && wc && !wc.water && D !== DIFF.easy) {
@@ -5914,7 +5928,7 @@ class Enemy {
     _hp.copy(mz).addScaledVector(_ed, end);
     if (tp < tw && T.alive) {
       const hy = mz.y + _ed.y * tp;
-      const isHead = hy > T.pos.y + T.h - 0.24;
+      const isHead = leanHead || hy > T.pos.y + T.h - 0.24;
       const amt = rnd(12, 18) * D.dmg * (this.boss ? 1.25 : 1) * keep;
       if (T === LOCALT) { damagePlayer(amt, this.pos, 'bullet', isHead, this); if (keep < 1) coverPierceHUD(); }
       else netEvent('d', T.peer, Math.round(amt * 10) / 10, isHead ? 1 : 0, r2(this.pos.x), r2(this.pos.z));
@@ -6793,7 +6807,7 @@ function showScreen(id) { for (const s of ['menu', 'pause', 'result']) $(s).hidd
 
 // opts (co-op): { seed, ex: [extract ids], players, slot, puppet, diff }
 function startRaid(opts = {}) {
-  initAudio(); sfxUI();
+  initAudio(); sfxUI(); setTLean(0);
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const seed = opts.seed ?? ((Math.random() * 2 ** 31) | 0);
   RAID_DIFF = DIFF[opts.diff] ? opts.diff : SETTINGS.difficulty;
@@ -6848,7 +6862,7 @@ function pause() {
     if (STATE.coopPause) return;
     STATE.coopPause = true;
     closePanels(false); releasePointer();
-    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; autoFireReset(); autoFireUI();
+    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI();
     $('pauseSub').textContent = '联机中：战局不会暂停，敌人仍可能攻击你。';
     showScreen('pause'); $('touch').hidden = true;
     return;
@@ -6856,7 +6870,7 @@ function pause() {
   STATE.mode = 'paused';
   closePanels(false);
   releasePointer();
-  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; autoFireReset(); autoFireUI();
+  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI();
   $('pauseSub').textContent = `剩余时间 ${fmtTime(STATE.timeLeft)} · 背包价值 ${fmtMoney(bagValue())} · 击杀 ${PLAYER.kills}`;
   showScreen('pause');
   $('touch').hidden = true;
@@ -7212,6 +7226,10 @@ tapBtn('tHeal', () => useMed());
 tapBtn('tPlate', () => usePlate());
 tapBtn('tBand', () => useBandage());
 tapBtn('tFrag', () => playerThrowNade());
+// touch lean (autopilot 2026-12-11): tap to lean, tap again to stand straight; the other side switches directly
+function setTLean(v) { INPUT.tLean = v; $('tLeanL').classList.toggle('on', v < 0); $('tLeanR').classList.toggle('on', v > 0); }
+tapBtn('tLeanL', () => setTLean(INPUT.tLean < 0 ? 0 : -1));
+tapBtn('tLeanR', () => setTLean(INPUT.tLean > 0 ? 0 : 1));
 tapBtn('tInteract', () => doInteract());
 tapBtn('tBag', () => { if (UI.panelOpen === 'bag') closePanels(); else if (!UI.panelOpen) openBag(); });
 tapBtn('tMap', () => { if (UI.panelOpen === 'map') closePanels(); else if (!UI.panelOpen) openMap(); });
@@ -7860,7 +7878,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
