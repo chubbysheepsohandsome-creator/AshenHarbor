@@ -367,6 +367,23 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .ctItem b{font-family:var(--f-mono);color:var(--amber);font-weight:400;white-space:nowrap}
 .resBreakdown{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px}
 .resBreakdown:empty{display:none}
+.resRecap{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid rgba(255,107,107,.35);border-left:3px solid #ff6b6b;background:rgba(255,107,107,.06);font-size:13px}
+.resRecap[hidden]{display:none}
+.rcHead{display:flex;align-items:center;gap:12px}
+.rcHead small{display:block;color:var(--ink-dim);font-size:12px;letter-spacing:1px}
+.rcHead strong{display:block;font-size:17px;color:#ffd0c8;margin-top:2px}
+.rcDir{position:relative;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.25)}
+.rcDir b{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;background:#e8e2d6;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)}
+.rcDir i{position:absolute;inset:0}
+.rcDir i::before{content:'';position:absolute;left:50%;top:2px;width:12px;height:12px;margin-left:-6px;background:#ff6b6b;border-radius:50%;box-shadow:0 0 6px rgba(255,107,107,.7)}
+.rcRows{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.rcRows div{display:flex;justify-content:space-between;gap:8px;min-width:0}
+.rcRows span:first-child{color:var(--ink-dim);white-space:nowrap}
+.rcRows span:last-child{text-align:right;font-family:var(--f-mono)}
+.rcTips p{margin:0;padding-left:14px;position:relative;line-height:1.45;color:#f0e6d8}
+.rcTips p+p{margin-top:4px}
+.rcTips p::before{content:'›';position:absolute;left:2px;color:var(--amber)}
+@media (max-width:560px){.rcRows{grid-template-columns:1fr}}
 .resBreakdown div{display:flex;justify-content:space-between;gap:10px}
 .resBreakdown div.tot{border-top:1px solid var(--line);padding-top:6px;margin-top:2px;font-weight:700;color:var(--amber);font-family:var(--f-mono)}
 @media (max-height:860px){#menu .col{gap:12px}.brand h1{font-size:clamp(38px,6vw,64px)}}
@@ -711,6 +728,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
         <div><small>爆头</small><b id="resHead">0</b></div>
         <div><small>存活时间</small><b id="resTime">0:00</b></div>
       </div>
+      <div class="resRecap" id="resRecap" hidden></div>
       <div class="resBreakdown" id="resBreakdown"></div>
       <div class="grid" id="resItems"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
@@ -3793,7 +3811,7 @@ function playerUpdate(dt) {
   if (P.exhaust && AU.ctx) { P.breathT = (P.breathT || 0) - dt; if (P.breathT <= 0) { P.breathT = 0.85; noiseBurst(AU.ctx.currentTime, AU.master, { f: 900, q: 0.8, a: 0.12, d: 0.35, g: 0.12 }); } }
   if (P.bandT > 0) { P.bandT -= dt; speed *= 0.6; if (P.bandT <= 0) { P.bleed = 0; toast('止血完成', '#6fe2a8'); } }
   if (P.bleed > 0 && P.alive && STATE.mode === 'playing') {
-    P.hp -= dt * 0.85 * P.bleed; P.lastHurt = TIME;
+    { const bd = Math.min(P.hp, dt * 0.85 * P.bleed); DLOG.bleed += bd; P.hp -= dt * 0.85 * P.bleed; P.lastHurt = TIME; }
     P.dripT = (P.dripT || 0) - dt; if (P.dripT <= 0) { P.dripT = 0.7; fxBlood(P.pos.x, P.pos.y + 0.9, P.pos.z, 0, -1, 0); }
     if (P.hp <= 0) { P.hp = 0; P.alive = false; P.deathT = 0; onPlayerDeath('bleed'); }
   }
@@ -3866,10 +3884,12 @@ function surfaceUnder(p) {
   if (p.x > SEA_X) return 'wood';
   return 'concrete';
 }
-function damagePlayer(dmg, fromPos, kind = 'bullet', head = false) {
+const DLOG = { hits: [], bleed: 0, recap: null };
+function damagePlayer(dmg, fromPos, kind = 'bullet', head = false, src = null) {
   const P = PLAYER;
   if (!P.alive || STATE.mode !== 'playing') return;
   let d = dmg;
+  const ab0 = P.armorAbs || 0, hp0 = P.hp;
   if (kind === 'bullet') {
     if (head) d *= 2.1 * (P.armor > 0 ? 1 - P.headMit : 1);
     else if (P.armor > 0) { const ab = Math.min(P.armor, d * P.armorMit); P.armor = Math.max(0, P.armor - ab * 0.9); P.armorAbs = (P.armorAbs || 0) + ab; d -= ab; }
@@ -3877,6 +3897,7 @@ function damagePlayer(dmg, fromPos, kind = 'bullet', head = false) {
   }
   if (kind === 'blast') { if (P.armor > 0) { const ab = Math.min(P.armor, d * 0.3); P.armor -= ab; d -= ab; P.armorAbs = (P.armorAbs || 0) + ab; } if (d > 15) P.bleed = Math.min(3, (P.bleed || 0) + 1); }
   P.hp -= d;
+  dlogHit(kind, head, fromPos, src, Math.min(Math.max(0, d), hp0), (P.armorAbs || 0) - ab0);
   P.lastHurt = TIME;
   sfxHurt();
   $('dmgFlash').style.transition = 'none'; $('dmgFlash').style.opacity = String(clamp(d / 40, 0.15, IS_TOUCH ? 0.4 : 0.55));
@@ -5895,7 +5916,7 @@ class Enemy {
       const hy = mz.y + _ed.y * tp;
       const isHead = hy > T.pos.y + T.h - 0.24;
       const amt = rnd(12, 18) * D.dmg * (this.boss ? 1.25 : 1) * keep;
-      if (T === LOCALT) { damagePlayer(amt, this.pos, 'bullet', isHead); if (keep < 1) coverPierceHUD(); }
+      if (T === LOCALT) { damagePlayer(amt, this.pos, 'bullet', isHead, this); if (keep < 1) coverPierceHUD(); }
       else netEvent('d', T.peer, Math.round(amt * 10) / 10, isHead ? 1 : 0, r2(this.pos.x), r2(this.pos.z));
     } else {
       if (STATE.mode !== 'playing') { /* background sim: no local fx */ }
@@ -6785,7 +6806,7 @@ function startRaid(opts = {}) {
   P.pos.set(sp[0] + (slot % 2 ? 1.6 : 0) * (slot > 1 ? -1 : 1), 0, sp[1] + (slot ? 1.6 : 0)); P.vel.set(0, 0, 0); P.pitch = 0;
   P.yaw = Math.atan2(-(-10 - sp[0]), -(0 - sp[1]));
   STATE.coopPause = false;
-  applyGearToPlayer(P); P.alive = true; P.healT = 0; P.crouch = 0; P.crouchWant = false; P.lean = 0; P.recoilP = P.recoilY = 0; P.kills = 0; P.heads = 0; P.camY = 1.62; P.deathT = 0;
+  applyGearToPlayer(P); P.alive = true; P.healT = 0; P.crouch = 0; P.crouchWant = false; P.lean = 0; P.recoilP = P.recoilY = 0; P.kills = 0; P.heads = 0; P.camY = 1.62; P.deathT = 0; dlogReset();
   P.lastSafe.copy(P.pos);
   camera.rotation.set(0, P.yaw, 0, 'YXZ');
   BAG.items.length = 0;
@@ -6852,7 +6873,76 @@ function onPlayerDeath(kind) {
   STATE.deathTimer = 2.4;
   closePanels(false);
   WEAPON.root.visible = false;
-  banner('你已阵亡', kind === 'fall' ? '高处坠落' : kind === 'bleed' ? '失血过多' : kind === 'blast' ? '被手雷炸死' : '被灰隼承包商击倒', 2.4);
+  const R = DLOG.recap = buildRecap(kind);
+  banner('你已阵亡', R.line, 2.4);
+}
+// ================= death recap: who/where/how you died (phones: the 0.3 s before death is a blur) =================
+function dlogReset() { DLOG.hits.length = 0; DLOG.bleed = 0; DLOG.recap = null; }
+function dlogHit(kind, head, from, src, hp, ab) {
+  const P = PLAYER;
+  let dist = 0, dir = null;
+  if (from) {
+    const dx = from.x - P.pos.x, dz = from.z - P.pos.z; dist = Math.hypot(dx, dz);
+    let a = Math.atan2(dx, -dz) + P.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); dir = a;
+  }
+  const self = src && src === LOCALT;
+  DLOG.hits.push({ t: TIME, kind, head: !!head, hp, ab: Math.max(0, ab), dist, dir, src: self ? null : src, self, crouch: P.crouch > 0.5 });
+  if (DLOG.hits.length > 120) DLOG.hits.shift();
+}
+const RDIR8 = ['前方', '右前方', '右侧', '右后方', '后方', '左后方', '左侧', '左前方'];
+function rcDirName(a) { if (a == null) return ''; let i = Math.round(a / (Math.PI / 4)); i = ((i % 8) + 8) % 8; return RDIR8[i]; }
+function srcName(src) { return src && src.boss ? '指挥官「铁砧」' : '灰隼承包商'; }
+function buildRecap(kind) {
+  const H = DLOG.hits, last = H[H.length - 1] || null;
+  const recent = H.filter((h) => TIME - h.t < 12);
+  const srcs = new Set(); let anon = 0;
+  for (const h of recent) if (h.kind === 'bullet' || (h.kind === 'blast' && !h.self)) { if (h.src) srcs.add(h.src); else anon = 1; }
+  const R = {
+    kind, last, hitN: 0, headN: 0, hp: 0, ab: 0, bleed: Math.round(DLOG.bleed), blastN: 0,
+    attackers: Math.max(srcs.size + (srcs.size ? 0 : anon), 0), tips: [], line: '',
+  };
+  for (const h of H) { if (h.kind === 'bullet') { R.hitN++; if (h.head) R.headN++; } if (h.kind === 'blast') R.blastN++; R.hp += h.hp; R.ab += h.ab; }
+  R.hp = Math.round(R.hp); R.ab = Math.round(R.ab);
+  const k = last && last.src;
+  R.killer = kind === 'fall' ? '高处坠落' : kind === 'bleed' ? '失血过多' : last && last.self ? '自己的手雷' : last && last.kind === 'blast' ? srcName(k) + '的手雷' : srcName(k);
+  R.how = kind === 'fall' || kind === 'bleed' ? '' : last && last.kind === 'blast' ? '爆炸' : last && last.head ? '爆头' : '身体中弹';
+  R.dist = last && last.kind !== 'fall' && kind !== 'fall' && kind !== 'bleed' ? Math.round(last.dist) : null;
+  R.dir = R.dist != null ? rcDirName(last.dir) : '';
+  R.dirA = R.dist != null ? last.dir : null;
+  R.foe = k && k.maxHp && last.kind === 'bullet' && kind !== 'bleed' && kind !== 'fall' ? (k.dead ? -1 : Math.max(1, Math.round(k.hp / k.maxHp * 100))) : null;
+  R.line = kind === 'fall' ? '高处坠落' : kind === 'bleed' ? `失血过多${R.bleed ? ' · 流失 ' + R.bleed + ' 生命' : ''}` :
+    `${R.killer}${R.how && R.how !== '身体中弹' ? ' · ' + R.how : ''}${R.dist != null ? ' · ' + R.dist + ' m' : ''}${R.dir ? ' · ' + R.dir : ''}`;
+  // one or two concrete tips from what actually happened
+  const T = R.tips;
+  if (kind === 'bleed' || R.bleed >= 25) T.push(`${R.bleed >= 5 ? `流血共损失 ${R.bleed} 生命` : '死于流血'}：中弹后看到流血提示，先躲进掩体再${IS_TOUCH ? '点绷带按钮' : '按 [V] 包扎'}。`);
+  if (last && last.kind === 'blast' && !last.self) T.push('死于手雷：听到落地的金属声或看到投掷物，立刻横向跑开 6 m 以上或翻过掩体。');
+  if (last && last.self) T.push('被自己的手雷炸到：投掷前确认前方没有近处的墙或掩体会把手雷弹回来。');
+  if (R.attackers >= 2) T.push(`${R.attackers} 名敌人同时向你开火：退出交叉火力，借掩体一次只和一个人对枪。`);
+  if (R.dirA != null && Math.abs(R.dirA) > Math.PI * 0.62) T.push('致命一击来自背后：多看小地图和指南针，留意身后的脚步声。');
+  if (R.headN >= 2 && R.headN >= R.hitN * 0.3) T.push(`被爆头 ${R.headN} 次：从掩体侧面探头、蹲下射击，减少头部暴露时间。`);
+  if (R.dist != null && R.dist > 55 && last.kind === 'bullet') T.push('远距离被击倒：开阔地带不要停留，沿建筑和集装箱的阴影移动。');
+  if (R.foe != null && R.foe > 0 && R.foe <= 35) T.push(`对方只剩 ${R.foe}% 生命——差一点就赢了。先换好弹匣再探头。`);
+  if (kind === 'fall') T.push('高处跳下超过约 4 m 会受伤，找梯子或楼梯下去。');
+  if (!T.length) T.push('先观察再移动：利用掩体逐段推进，交火前确保弹匣是满的。');
+  R.tips = T.slice(0, 2);
+  return R;
+}
+function renderRecap(R) {
+  const box = $('resRecap'); if (!box) return;
+  if (!R) { box.hidden = true; box.innerHTML = ''; return; }
+  const esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const rows = [];
+  if (R.how) rows.push(['方式', R.how]);
+  if (R.dist != null) rows.push(['距离 / 方向', `${R.dist} m · 你的${R.dir}`]);
+  if (R.foe != null) rows.push(['对方状态', R.foe < 0 ? '已被击毙（同归于尽）' : `剩余生命 ${R.foe}%`]);
+  { const p = []; if (R.hitN) p.push(`${R.hitN} 次中弹`); if (R.headN) p.push(`爆头 ${R.headN}`); if (R.blastN) p.push(`爆炸 ${R.blastN}`); if (p.length) rows.push(['本局承受', p.join(' · ')]); }
+  rows.push(['伤害构成', `生命 -${R.hp}${R.ab ? ` · 护甲吸收 ${R.ab}` : ''}${R.bleed ? ` · 失血 ${R.bleed}` : ''}`]);
+  if (R.attackers >= 1 && R.kind !== 'fall') rows.push(['最后 12 秒', `${R.attackers} 名敌人攻击你`]);
+  const arrow = R.dirA != null ? `<div class="rcDir" aria-hidden="true"><i style="transform:rotate(${R.dirA.toFixed(3)}rad)"></i><b></b></div>` : '';
+  box.innerHTML = `<div class="rcHead">${arrow}<div><small>阵亡回顾 · 致命一击</small><strong>${esc(R.killer)}</strong></div></div>` +
+    `<div class="rcRows">${rows.map(([a, b]) => `<div><span>${a}</span><span>${esc(b)}</span></div>`).join('')}</div>` +
+    `<div class="rcTips">${R.tips.map((t) => `<p>${esc(t)}</p>`).join('')}</div>`;
+  box.hidden = false;
 }
 function saveWear() {
   const G = getGear(), P = PLAYER;
@@ -6941,6 +7031,7 @@ function endRaid(kind) {
   for (const l of ups) rows.push([`★ 升到 ${l} 级${l % 5 === 0 ? ' · 附赠军需补给箱' : ''}`, fmtMoney(4000 * l)]);
   rows.push([`作战经验 · Lv.${prog.lvl}${prog.lvl < MAX_LVL ? ` (${Math.floor(prog.xp / xpNeed(prog.lvl) * 100)}%)` : ' MAX'}`, `+${xp} XP`]);
   rows.push(['本局总入账', '+' + fmtMoney(total)]);
+  renderRecap(kind === 'dead' ? DLOG.recap : null);
   $('resBreakdown').innerHTML = rows.map(([k, v], i) => `<div class="${i === rows.length - 1 ? 'tot' : ''}"><span>${k}</span><span>${v}</span></div>`).join('');
   $('resItems').innerHTML = BAG.items.slice().sort((a, b) => ITEMS[b].v - ITEMS[a].v).map((id, i) => itemCard({ id, revealed: true, taken: !ok && !safeItems.includes(id) }, i)).join('');
   if (ups.length) { toast(`升级！现在是 ${prog.lvl} 级`, 'var(--amber)'); sfxPickup(2); }
@@ -7597,7 +7688,7 @@ function explode(p, owner) {
   const P = PLAYER;
   if (P.alive && STATE.mode === 'playing') {
     const d = P.pos.distanceTo(p);
-    if (d < R && losClear(p.x, p.y + 0.3, p.z, camera.position.x, camera.position.y - 0.4, camera.position.z)) damagePlayer(130 * Math.pow(1 - d / R, 1.4) + 8, p, 'blast');
+    if (d < R && losClear(p.x, p.y + 0.3, p.z, camera.position.x, camera.position.y - 0.4, camera.position.z)) damagePlayer(130 * Math.pow(1 - d / R, 1.4) + 8, p, 'blast', false, owner || null);
   }
   // contractors (host-simulated only)
   for (const e of ENEMIES) {
@@ -7769,7 +7860,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i) };
+window.__ashfall = { SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
