@@ -3646,12 +3646,24 @@ function sfxGun(kind, pos = null) {
   const send = ctx.createGain(); send.gain.value = (pos ? 0.55 : 0.32) * vol; o.input.connect(send); send.connect(AU.verb);
 }
 function sfxClick(f = 2600, g = 0.12, delay = 0) { if (!AU.ctx) return; const t = AU.ctx.currentTime + delay; noiseBurst(t, AU.master, { f, q: 6, a: 0.0005, d: 0.025, g }); tone(t, AU.master, { f0: f * 0.6, type: 'triangle', a: 0.0005, d: 0.03, g: g * 0.5 }); }
-function sfxReload(def) {
+function sfxReload(def, T = def.reload, kind = 'old', empty = false) {
   if (!AU.ctx) return;
-  const T = def.reload;
-  sfxClick(1800, 0.14, T * 0.18); sfxClick(900, 0.1, T * 0.22);
-  sfxClick(2200, 0.16, T * 0.62); sfxClick(1400, 0.12, T * 0.66);
-  sfxClick(3000, 0.18, T * 0.86); sfxClick(1600, 0.14, T * 0.9);
+  if (kind === 'old') {
+    sfxClick(1800, 0.14, T * 0.18); sfxClick(900, 0.1, T * 0.22);
+    sfxClick(2200, 0.16, T * 0.62); sfxClick(1400, 0.12, T * 0.66);
+    sfxClick(3000, 0.18, T * 0.86); sfxClick(1600, 0.14, T * 0.9);
+    return;
+  }
+  // timed to the hand animation (see reloadPose): release, (dropped mag lands), pouch, insert + seat, bolt / slide
+  const t0 = AU.ctx.currentTime, pis = kind === 'pistol';
+  sfxClick(1800, 0.13, T * (empty || pis ? 0.09 : 0.13)); sfxClick(900, 0.09, T * (empty || pis ? 0.11 : 0.16));
+  if (empty || pis) noiseBurst(t0 + T * 0.3, AU.master, { f: pis ? 700 : 520, q: 1.1, type: 'lowpass', a: 0.002, d: 0.09, g: 0.1 });   // the old mag lands, soft
+  noiseBurst(t0 + T * 0.36, AU.master, { f: 1400, q: 0.7, a: 0.01, d: 0.12, g: 0.05 });                                                  // pouch rustle
+  const ins = empty || pis ? 0.58 : 0.62;
+  sfxClick(2200, 0.15, T * ins); sfxClick(1400, 0.13, T * (ins + 0.03));
+  if (empty && pis) { sfxClick(2600, 0.12, T * 0.77); sfxClick(3000, 0.17, T * 0.82); sfxClick(1600, 0.13, T * 0.835); }
+  else if (empty) { sfxClick(3000, 0.17, T * 0.77); sfxClick(1600, 0.14, T * 0.785); }
+  else sfxClick(900, 0.07, T * 0.86);
 }
 function sfxStep(sprint, surface = 'concrete') {
   if (!AU.ctx) return;
@@ -4298,22 +4310,25 @@ function buildArms2(g, gr, fo, pistol = false) {
   P(right, RB(0.012, 0.032, 0.012, 0.004), GM.glove, 0.0, 0.02, -0.035, 0.6);                             // trigger finger
   mergeHand(right);
   limb(g, [gr[0] + 0.012, gr[1] - 0.035, gr[2] + 0.04], [gr[0] + 0.15, gr[1] - 0.32, gr[2] + 0.34], 0.03, 0.042);
+  // the support arm lives in its own group (no transform at rest) so the reload can move the hand to the magazine
+  const la = new THREE.Group(); la.name = 'leftArm'; g.add(la); g.userData.leftArm = la;
   if (pistol) {
-    const L = new THREE.Group(); L.position.set(gr[0] - 0.024, gr[1] - 0.03, gr[2] - 0.008); L.rotation.set(gr[3] ?? -0.3, 0.4, 0); g.add(L);
+    const L = new THREE.Group(); L.position.set(gr[0] - 0.024, gr[1] - 0.03, gr[2] - 0.008); L.rotation.set(gr[3] ?? -0.3, 0.4, 0); la.add(L);
     P(L, RB(0.04, 0.06, 0.05, 0.013, 3), GM.glove, -0.012, -0.012, 0.0);
     for (let i = 0; i < 4; i++) P(L, RB(0.034, 0.015, 0.016, 0.006), GM.glove, 0.006, -0.02 - i * 0.015, -0.03);
     mergeHand(L);
-    limb(g, [gr[0] - 0.035, gr[1] - 0.06, gr[2] + 0.03], [gr[0] - 0.2, gr[1] - 0.32, gr[2] + 0.32], 0.03, 0.042);
+    limb(la, [gr[0] - 0.035, gr[1] - 0.06, gr[2] + 0.03], [gr[0] - 0.2, gr[1] - 0.32, gr[2] + 0.32], 0.03, 0.042);
+    la.userData.rest = L.position.clone();
     return;
   }
-  const left = new THREE.Group(); left.position.set(fo[0], fo[1], fo[2]); g.add(left);
+  const left = new THREE.Group(); left.position.set(fo[0], fo[1], fo[2]); la.add(left); la.userData.rest = left.position.clone();
   P(left, RB(0.05, 0.026, 0.07, 0.01, 3), GM.glove, -0.006, -0.012, 0.0);
   for (let i = 0; i < 4; i++) { P(left, RB(0.013, 0.036, 0.016, 0.005), GM.glove, 0.03, 0.005, -0.03 + i * 0.019, 0, 0, -0.2); P(left, RB(0.01, 0.014, 0.014, 0.004), GM.knuckle, 0.034, -0.012, -0.03 + i * 0.019); }
   P(left, RB(0.014, 0.034, 0.016, 0.005), GM.glove, -0.031, 0.008, -0.012, 0, 0, 0.25);
   mergeHand(left);
-  limb(g, [fo[0] - 0.012, fo[1] - 0.03, fo[2] + 0.035], [fo[0] - 0.19, fo[1] - 0.27, fo[2] + 0.36], 0.029, 0.041);
-  P(g, RB(0.03, 0.012, 0.034, 0.004), GM.watch, fo[0] - 0.035, fo[1] - 0.03, fo[2] + 0.075, 0.6, 0.5);
-  P(g, new THREE.CircleGeometry(0.009, 16), MAT.d_screen, fo[0] - 0.035, fo[1] - 0.022, fo[2] + 0.079, -0.95, 0.5, 0);
+  limb(la, [fo[0] - 0.012, fo[1] - 0.03, fo[2] + 0.035], [fo[0] - 0.19, fo[1] - 0.27, fo[2] + 0.36], 0.029, 0.041);
+  P(la, RB(0.03, 0.012, 0.034, 0.004), GM.watch, fo[0] - 0.035, fo[1] - 0.03, fo[2] + 0.075, 0.6, 0.5);
+  P(la, new THREE.CircleGeometry(0.009, 16), MAT.d_screen, fo[0] - 0.035, fo[1] - 0.022, fo[2] + 0.079, -0.95, 0.5, 0);
 }
 // a finished weapon model: shared bookkeeping for muzzle, ejector, magazines and attachments
 function gunKit(g, k) {
@@ -4525,7 +4540,7 @@ function gunSG12() {
   const m = gunKit(g, { ej: new V3(0.03, 0.0, -0.06), magAt: new V3(0, -0.04, -0.06), magRot: 0, mags: { std: () => { const gg = new THREE.Group(); P(gg, CY(0.008, 0.008, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0x8a1a14, roughness: 0.5 }), 0, -0.01, 0); return gg; } }, optics: ['iron', 'rdot', 'holo'], iron: [0.044, 0.02], railTop: 0.03, opticZ: -0.06, muzzles: [], muzzleZ: -0.74, boreY: 0.012, gripAt: null });
   m.pump = pump; m.mag.visible = false;
   buildArms2(g, [0.004, -0.08, 0.07], [0, -0.05, -0.33]);
-  g.children.filter((c) => c.type === 'Group' && c.position.z < -0.3 && c !== pump).forEach((c) => { /* left hand follows the pump */ pump.attach(c); });
+  [...g.children, ...g.userData.leftArm.children].filter((c) => c.type === 'Group' && c.position.z < -0.3 && c !== pump).forEach((c) => { /* left hand follows the pump */ pump.attach(c); });
   return m;
 }
 function gunMG4() {
@@ -4868,14 +4883,106 @@ function equip(i, instant = false) {
   if (instant) { go(); WEAPON.switchT = 0; }
   else { WEAPON.switchT = 0.5; WEAPON.pendingSwap = go; sfxClick(1200, 0.1); }
 }
+// ---- reload hand animation: the support hand really fetches the magazine ----
+// rifles/SMGs: hand leaves the handguard, strips the mag (tactical) or lets it drop (empty), goes to the pouch,
+// brings a fresh one, seats it with a push and, when the gun ran dry, slaps the bolt release.
+// pistols: support hand comes off, the mag drops from the grip, a fresh one is pushed in from below, and an
+// empty pistol gets its slide racked (slide stays locked back until then). Revolvers / pump / C96 keep the old motion.
+function reloadKind(w) {
+  const def = w.def, m = w.model;
+  if (!m || !m.mag || m.pump || REVOLVERS.has(def.id) || def.id === 'c96' || def.pellets) return 'old';
+  if (!m.g.userData.leftArm || !m.g.userData.leftArm.userData.rest) return 'old';
+  if (!m._rl) m.mag.position.copy(m.magRest);
+  if (!partBox(m.g, m.mag, '_rlBox')) return 'old';   // imported guns whose magazine is not a separate part
+  return def.pistol ? 'pistol' : 'rifle';
+}
+const RLP = { freeze: -1, dy: 0, drx: 0, drz: 0, dz: 0, slide: -1, hand: new V3(), magOff: new V3(), magVis: true, phase: '' };
+const _rlInv = new THREE.Matrix4(), _rlM = new THREE.Matrix4(), _rlB = new THREE.Box3(), _rlV = new V3();
+// bounding box of a part in the gun's own frame (rest pose), cached on the part
+function partBox(g, part, key) {
+  const ud = part.userData; if (ud[key]) return ud[key];
+  g.updateMatrixWorld(true); _rlInv.copy(g.matrixWorld).invert();
+  const lo = new V3(Infinity, Infinity, Infinity), hi = new V3(-Infinity, -Infinity, -Infinity);
+  part.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const bb = o.geometry.boundingBox; _rlM.multiplyMatrices(_rlInv, o.matrixWorld);
+    for (let i = 0; i < 8; i++) { _rlV.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(_rlM); lo.min(_rlV); hi.max(_rlV); }
+  });
+  if (!isFinite(lo.x)) return null;
+  return (ud[key] = { lo, hi, c: lo.clone().add(hi).multiplyScalar(0.5) });
+}
+const _rlA = new V3(), _rlB2 = new V3();
+function rlLerp(out, a, b, t) { t = t * t * (3 - 2 * t); return out.copy(a).lerp(b, t); }
+// move a magazine so its centre goes by (dx,dy,dz) and it tilts by rx about its own centre (GLB mags pivot at the gun origin)
+const _rlE = new THREE.Euler(), _rlC = new V3();
+function magPlace(mg, mb, R0, r0, dx, dy, dz, rx) {
+  if (!mb.cl) { _rlE.set(r0, mg.rotation.y, mg.rotation.z); mb.cl = mb.c.clone().sub(R0).applyEuler(_rlE.set(-r0, 0, 0)); }
+  mg.rotation.x = r0 + rx;
+  _rlC.copy(mb.cl).applyEuler(_rlE.set(mg.rotation.x, mg.rotation.y, mg.rotation.z));
+  mg.position.set(mb.c.x + dx - _rlC.x, mb.c.y + dy - _rlC.y, mb.c.z + dz - _rlC.z);
+}
+function reloadPose(w, m, k, kind, o) {
+  const la = m.g.userData.leftArm, F = la && la.userData.rest; if (!F) return false;
+  if (!m._rl) { m._rl = true; m.mag.position.copy(m.magRest); m.magRot0 = m.mag.rotation.x; }
+  const mb = partBox(m.g, m.mag, '_rlBox'); if (!mb) return false;
+  const pis = kind === 'pistol', empty = !!w.rlEmpty;
+  const sg = (a, b) => clamp((k - a) / (b - a), 0, 1);
+  // key points in the gun's frame
+  const G = pis ? _rlA.set(mb.c.x, mb.lo.y - 0.012, mb.c.z) : _rlA.set(mb.c.x - 0.004, mb.lo.y + Math.min(0.03, (mb.hi.y - mb.lo.y) * 0.15), mb.c.z);
+  const D = _rlB2.set(G.x - 0.05, G.y - 0.3, G.z + 0.1);
+  const H = o.hand; let magOff = null, vis = true, fall = -1;
+  o.dy = o.drx = o.drz = o.dz = 0; o.slide = -1; o.phase = '';
+  const seat = (a, b) => { const s = Math.sin(sg(a, b) * Math.PI); o.dy += s * 0.006; o.drx += s * 0.05; return s; };
+  if (!pis) {
+    const tA = empty ? 0.1 : 0.14, tB = empty ? 0.3 : 0.34, tC = empty ? 0.42 : 0.46, tD = empty ? 0.58 : 0.62, tE = tD + 0.06;
+    if (k < tA) { rlLerp(H, F, G, sg(0, tA)); o.phase = 'reach'; }
+    else if (k < tB) { rlLerp(H, G, D, sg(tA, tB)); o.phase = 'out'; if (!empty) magOff = true; }
+    else if (k < tC) { H.copy(D); vis = false; o.phase = 'pouch'; }
+    else if (k < tD) { rlLerp(H, D, G, sg(tC, tD)); magOff = true; o.phase = 'in'; }
+    else if (k < tE) { const s = seat(tD, tE); H.copy(G); H.y += s * 0.008; o.phase = 'seat'; }
+    else if (empty) {
+      const R = new V3(mb.lo.x - 0.012, mb.hi.y + 0.02, mb.c.z + 0.025);
+      if (k < 0.76) { rlLerp(H, G, R, sg(tE, 0.76)); o.phase = 'release'; }
+      else if (k < 0.8) { const s = Math.sin(sg(0.76, 0.8) * Math.PI); H.copy(R); H.z += s * 0.015; o.drz -= s * 0.06; o.dy -= s * 0.004; o.phase = 'slap'; }
+      else { rlLerp(H, R, F, sg(0.8, 0.94)); o.phase = 'back'; }
+    } else { rlLerp(H, G, F, sg(tE, 0.88)); o.phase = 'back'; }
+    if (empty && k >= tA && k < tB) fall = sg(tA, tB);
+  } else {
+    const O = new V3(F.x - 0.07, F.y - 0.05, F.z + 0.06);
+    if (k < 0.12) { rlLerp(H, F, O, sg(0, 0.12)); o.phase = 'off'; }
+    else if (k < 0.3) { rlLerp(H, O, D, sg(0.12, 0.3)); o.phase = 'out'; }
+    else if (k < 0.42) { H.copy(D); vis = false; o.phase = 'pouch'; }
+    else if (k < 0.6) { rlLerp(H, D, G, sg(0.42, 0.6)); magOff = true; o.phase = 'in'; }
+    else if (k < 0.66) { const s = seat(0.6, 0.66); H.copy(G); H.y += s * 0.01; o.phase = 'seat'; }
+    else if (empty) {
+      const sb = m.slide ? partBox(m.g, m.slide, '_rlBox') : null;
+      const S0 = sb ? new V3(sb.c.x, sb.hi.y + 0.012, sb.c.z + (sb.hi.z - sb.lo.z) * 0.25) : new V3(F.x, F.y + 0.06, F.z - 0.02);
+      if (k < 0.76) { rlLerp(H, G, S0, sg(0.66, 0.76)); o.phase = 'slide'; o.slide = 0.03; }
+      else if (k < 0.82) { const s = sg(0.76, 0.82); H.copy(S0); H.z += s * 0.035; o.slide = 0.03 + s * 0.008; o.dz += s * 0.006; o.phase = 'rack'; }
+      else { const S1 = S0.clone(); S1.z += 0.035; rlLerp(H, S1, F, sg(0.82, 0.96)); o.slide = 0; o.phase = 'back'; }
+    } else { rlLerp(H, G, F, sg(0.66, 0.84)); o.phase = 'back'; }
+    if (k >= 0.1 && k < 0.3) fall = sg(0.1, 0.3);
+    if (k < 0.1) o.slide = empty ? 0.03 : -1;
+  }
+  // magazine: follows the hand (tactical strip / insertion), drops free (empty / pistol), hidden in between
+  const R0 = m.magRest, mg = m.mag, r0 = m.magRot0 || 0;
+  if (fall >= 0) { mg.visible = true; magPlace(mg, mb, R0, r0, fall * 0.01, -0.34 * fall * fall, 0.035 * fall, fall * fall * 0.7); o.phase += '+drop'; if (fall > 0.97) mg.visible = false; }
+  else if (magOff) { mg.visible = true; const dy = Math.min(0, H.y - G.y); magPlace(mg, mb, R0, r0, H.x - G.x, dy, H.z - G.z, -dy * 0.8); }
+  else { mg.rotation.x = r0; mg.position.copy(R0); mg.visible = !(k >= (pis ? 0.1 : empty ? 0.1 : 0.14) && k < (pis ? 0.42 : empty ? 0.42 : 0.46)); }
+  la.position.set(H.x - F.x, H.y - F.y, H.z - F.z);
+  RLP.magOff.copy(mg.position).sub(R0); RLP.magVis = mg.visible;
+  return true;
+}
 function startReload() {
   const w = WEAPON.cur;
   if (w && w.jam && w.reloadT <= 0 && WEAPON.switchT <= 0) { w.jam = false; w.clearing = true; w.reloadT = w.reloadDur = 0.9; sfxClick(1500, 0.18, 0.15); sfxClick(2400, 0.16, 0.55); return; }
   if (!w || w.reloadT > 0 || w.mag >= w.def.mag || w.reserve <= 0 || WEAPON.switchT > 0) return;
   w.reloadT = w.reloadDur = w.def.reload * (w.mag === 0 ? 1.15 : 1);
   w.dumpPending = REVOLVERS.has(w.def.id) && (w.spent || 0) > 0;
+  w.rlKind = reloadKind(w); w.rlEmpty = w.mag === 0 && w.def.cycle !== 'bolt';
   updateWeaponHUD();
-  sfxReload(w.def);
+  sfxReload(w.def, w.reloadDur, w.rlKind, w.rlEmpty);
 }
 const _dir = new V3(), _hp = new V3(), _mz = new V3(), _ej = new V3();
 // pump / bolt: one case thrown out to the right on the rear stroke (slower, lazier arc than a gas gun)
@@ -5131,14 +5238,21 @@ function weaponUpdate(dt) {
   x += Math.cos(P.bob * 1.0) * 0.02 * sp; y += Math.sin(P.bob * 2) * 0.012 * sp;
   // reload pose & mag animation
   const m = w.model;
+  let slideK = -1;
   if (w.reloadT > 0) {
-    const k = 1 - w.reloadT / (w.reloadDur || def.reload);
+    const k = RLP.freeze >= 0 ? RLP.freeze : 1 - w.reloadT / (w.reloadDur || def.reload);   // freeze: tests / screenshots only
     const env = Math.sin(clamp(k, 0, 1) * Math.PI);
-    rz += env * 0.45; rx += env * 0.15; y += -env * 0.02; x += -env * 0.012;
-    const md = k < 0.25 ? k / 0.25 : k < 0.55 ? 1 : k < 0.7 ? 1 - (k - 0.55) / 0.15 : 0;
-    m.mag.position.set(m.magRest.x, m.magRest.y - md * 0.22, m.magRest.z + md * 0.05);
-    m.mag.visible = !(k > 0.3 && k < 0.5);
-  } else { m.mag.position.copy(m.magRest); m.mag.visible = true; }
+    const kind = w.clearing ? 'old' : (w.rlKind || 'old');
+    if (kind === 'old') { rz += env * 0.45; rx += env * 0.15; y += -env * 0.02; x += -env * 0.012; }
+    else { const e2 = Math.min(1, env * 1.6); rz -= e2 * 0.5; rx += e2 * 0.2; x -= e2 * 0.03; y += e2 * 0.02; ry += e2 * 0.3; }   // cant the magwell toward the eye
+    if (kind !== 'old' && reloadPose(w, m, k, kind, RLP)) { y += RLP.dy; rx += RLP.drx; rz += RLP.drz; z += RLP.dz; slideK = RLP.slide; }
+    else {
+      const md = k < 0.25 ? k / 0.25 : k < 0.55 ? 1 : k < 0.7 ? 1 - (k - 0.55) / 0.15 : 0;
+      m.mag.position.set(m.magRest.x, m.magRest.y - md * 0.22, m.magRest.z + md * 0.05);
+      m.mag.visible = !(k > 0.3 && k < 0.5);
+    }
+  } else if (m._rl) { m._rl = false; m.mag.position.copy(m.magRest); m.mag.rotation.x = m.magRot0 ?? m.mag.rotation.x; m.mag.visible = true; const la = m.g.userData.leftArm; if (la) la.position.set(0, 0, 0); }
+  else { m.mag.position.copy(m.magRest); m.mag.visible = true; }
   // actions
   if (w.cycleT > 0) {
     w.cycleT -= dt;
@@ -5147,7 +5261,7 @@ function weaponUpdate(dt) {
   const ck = w.cycleT > 0 ? Math.sin(clamp(1 - w.cycleT / (def.cycle === 'slide' ? 0.09 : 60 / def.rpm * 0.85), 0, 1) * Math.PI) : 0;
   if (m.pump) m.pump.position.z = ck * 0.07;
   if (m.bolt) { m.bolt.rotation.z = ck * 1.1; m.bolt.position.z = Math.max(0, ck - 0.4) * 0.12; if (ck > 0) { rz += ck * 0.08; } }
-  if (m.slide) m.slide.position.z = ck * 0.03 + (w.mag === 0 ? 0.03 : 0);
+  if (m.slide) m.slide.position.z = slideK >= 0 ? slideK : ck * 0.03 + (w.mag === 0 ? 0.03 : 0);
   // switch
   if (WEAPON.switchT > 0) { const e = Math.sin((WEAPON.switchT / 0.5) * Math.PI); y -= e * 0.16; rx -= e * 0.6; }
   // heal pose
@@ -8007,7 +8121,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
