@@ -5644,6 +5644,79 @@ function sfxBodyFall(pos, soft) {
   noiseBurst(t + 0.09, o.input, { f: 900, q: 0.8, a: 0.003, d: 0.07, g: 0.12 }); // gear rattle
 }
 
+// ---- dead contractors drop their rifle ----
+// Before: the rifle stayed glued to the dead man's limp arms and folded into the floor with him, so on a phone
+// a body 20 m away looked like a crouching man still holding a gun. Now the rifle slips out of his hands at the
+// moment he is hit, tumbles to the ground beside him (gravity, one small bounce, never through a wall) and lies
+// flat on its side, with a soft metallic clatter. Same mesh moved out of the arms: no new geometry or draw calls.
+const GUNDROP = { list: [], visT: 0, freeze: false };
+const _gdQ = new THREE.Quaternion(), _gdQ2 = new THREE.Quaternion(), _gdV = new V3(), _gdS = new V3();
+let GUN_C = null, GUN_HX = 0.035;   // centre and half thickness of the contractor rifle in its own frame
+function dropEnemyGun(e) {
+  const s = e.s; if (!s || !s.gunHi || s.gunDropped || !e.root.parent) return null;
+  if (!GUN_C) { const b = new THREE.Box3().setFromBufferAttribute(ENEMY_GEO.gun.attributes.position); GUN_C = b.getCenter(new V3()); GUN_HX = Math.max(0.02, b.getSize(new V3()).x / 2); }
+  const gun = s.gunHi; s.gunDropped = true;
+  e.root.updateMatrixWorld(true);
+  gun.matrixWorld.decompose(_gdV, _gdQ, _gdS);
+  const piv = new THREE.Group(); piv.quaternion.copy(_gdQ);
+  piv.position.copy(GUN_C).applyMatrix4(gun.matrixWorld);
+  gun.removeFromParent(); gun.position.copy(GUN_C).multiplyScalar(-1); gun.quaternion.identity(); gun.scale.set(1, 1, 1);
+  gun.visible = true; gun.castShadow = true; piv.add(gun); scene.add(piv);
+  s.gunLo.visible = false;
+  // throw: away from the shooter / along the fall, a little sideways, small hop
+  const F = e.fall, r = (e.idx * 0.7548776) % 1;
+  const fa = F ? F.yaw0 + F.twist : e.yaw;
+  let hx = -Math.sin(fa) * (F && F.dir > 0 ? -1 : 1), hz = -Math.cos(fa) * (F && F.dir > 0 ? -1 : 1);   // backwards fall pushes the rifle back
+  // mostly out to one side, so it ends up next to the body instead of hidden under it
+  const side = r < 0.5 ? -1 : 1, sl = F && F.slump ? 0.35 : 1, ka = (0.7 + r * 0.3) * sl, ks = (1.35 + r * 0.4) * sl;
+  const v = new V3(hx * ka + Math.cos(fa) * side * ks, 1.0 + r * 0.6, hz * ka - Math.sin(fa) * side * ks);
+  // landing guess ~1.1 m out: if a wall/crate is in the way, just let it fall straight down
+  const p0 = piv.position;
+  // the hands can already be at a wall: pull the rifle back out of it (horizontal ray from the body's centre line)
+  { const bx = p0.x - e.pos.x, bz = p0.z - e.pos.z, bl = Math.hypot(bx, bz);
+    if (bl > 0.01) { const th = raycast(e.pos.x, p0.y, e.pos.z, bx / bl, 0, bz / bl, bl + 0.2); if (th !== Infinity) { const k = Math.max(0, th - 0.2) / bl; p0.x = e.pos.x + bx * k; p0.z = e.pos.z + bz * k; } } }
+  if (!losClear(p0.x, p0.y, p0.z, p0.x + v.x * 0.8, p0.y - 0.3, p0.z + v.z * 0.8)) { v.x *= 0.12; v.z *= 0.12; }
+  const gy = groundAt(p0.x, p0.z, p0.y + 0.2);
+  // rest pose: lying on its side (gun's local x up), roughly parallel to the body so it never pokes through it
+  const yawR = fa + (r - 0.5) * 0.9 + (r < 0.25 ? Math.PI : 0);
+  const qRest = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yawR, side * Math.PI / 2, 'YXZ'));
+  const tFall = (v.y + Math.sqrt(v.y * v.y + 2 * 9.8 * Math.max(0.05, p0.y - gy))) / 9.8;
+  const D = { e, piv, gun, v, q0: piv.quaternion.clone(), qRest, gy, t: 0, tFall, bounce: 0, done: false, spin: (r - 0.5) * 7 };
+  GUNDROP.list.push(D);
+  return D;
+}
+function updateDroppedGuns(dt) {
+  const L = GUNDROP.list; if (!L.length) return;
+  if (!GUNDROP.freeze) for (const D of L) {
+    if (D.done) continue;
+    D.t += dt; const p = D.piv.position;
+    D.v.y -= 9.8 * dt; p.addScaledVector(D.v, dt);
+    const rest = D.gy + GUN_HX;
+    // tumble toward the resting pose while airborne (plus a little spin about the vertical), snap flat after the bounce
+    const k = Math.min(1, D.t / Math.max(0.2, D.tFall));
+    _gdQ2.setFromAxisAngle(_gdV.set(0, 1, 0), D.spin * k * (1 - k)); _gdQ.copy(D.q0).slerp(D.qRest, k * k * (3 - 2 * k));
+    D.piv.quaternion.copy(_gdQ2).multiply(_gdQ);
+    if (p.y <= rest && D.v.y < 0) {
+      p.y = rest;
+      if (D.bounce === 0 && D.v.y < -1.6) { D.bounce = 1; D.v.y *= -0.22; D.v.x *= 0.35; D.v.z *= 0.35; sfxGunDrop(p, 1); D.q0.copy(D.qRest); D.t = D.tFall; }
+      else { D.done = true; D.piv.quaternion.copy(D.qRest); if (D.bounce === 0) sfxGunDrop(p, 1); sfxGunDrop(p, 0); }
+    }
+  }
+  // far dropped rifles are not drawn (the bodies' guns were LOD-hidden the same way)
+  GUNDROP.visT -= dt;
+  if (GUNDROP.visT <= 0) { GUNDROP.visT = 0.5; const far = IS_TOUCH ? 30 : 60; for (const D of L) D.piv.visible = D.piv.position.distanceTo(camera.position) < far; }
+}
+function clearDroppedGuns() { for (const D of GUNDROP.list) D.piv.removeFromParent(); GUNDROP.list.length = 0; }
+function sfxGunDrop(pos, hard) {
+  if (!AU.ctx) return;
+  const { pan, dist } = panFor(pos); if (dist > 22) return;
+  const o = out(pan, dist); o.input.gain.value = clamp(1 / (1 + dist / 4), 0, 0.3) * (hard ? 1 : 0.55);
+  const t = AU.ctx.currentTime;
+  noiseBurst(t, o.input, { f: rnd(1700, 2300), q: 3, a: 0.001, d: 0.06, g: 0.16 });            // steel on concrete
+  tone(t, o.input, { f0: rnd(1250, 1450), type: 'triangle', a: 0.001, d: 0.09, g: 0.03 });      // faint ring, low-passed by out()
+  noiseBurst(t + 0.012, o.input, { f: 320, type: 'lowpass', a: 0.002, d: 0.07, g: hard ? 0.3 : 0.15 }); // polymer stock thud
+}
+
 // Targets the AI can hunt: the local player plus (on the host) remote teammates.
 let RAID_DIFF = SETTINGS.difficulty; // fixed at raid start; in co-op it is the host's
 const hostSimActive = () => !!(NET.rm && NET.hosting && NET.inRaid && NET.phase === 'raid' && STATE.mode !== 'playing');
@@ -5743,6 +5816,7 @@ class Enemy {
   die(head, shooter = LOCALT, from = null) {
     this.dead = true; this.deathT = 0; this.state = 'dead';
     this.fall = planEnemyFall(this, from || shooter.pos, head);
+    dropEnemyGun(this);
     const local = shooter === LOCALT;
     if (local) { PLAYER.kills++; if (head) PLAYER.heads++; if (this.boss) PLAYER.bossKills = (PLAYER.bossKills || 0) + 1; }
     STATE.kills++;
@@ -5995,6 +6069,7 @@ class Enemy {
     if (st === 3) { // died on the host
       this.pos.copy(this.npos); this.root.position.copy(this.pos);
       this.dead = true; this.deathT = 0; this.state = 'dead'; this.fall = planEnemyFall(this, this.killFrom, !!this.killHead);
+      dropEnemyGun(this);
       createBodyLoot(this);
       return;
     }
@@ -6255,7 +6330,7 @@ function noiseEvent(pos, radius) {
 // rng: seeded so every co-op client spawns the identical roster; players scales the squad
 function spawnEnemies(rng = Math.random, players = 1, puppet = false) {
   for (const e of ENEMIES) scene.remove(e.root);
-  ENEMIES.length = 0;
+  ENEMIES.length = 0; clearDroppedGuns();
   const D = RAID_DIFF;
   for (const g of PATROLS) {
     let n = g.n;
@@ -8168,7 +8243,7 @@ function frame(now) {
   netUpdate(dt);
   if (!paused) {
     updateParticles(FX_ADD, dt); updateParticles(FX_SMOKE, dt);
-    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt);
+    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateDroppedGuns(dt);
   }
   syncDecals();
   // shader clocks
@@ -8245,7 +8320,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
