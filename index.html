@@ -175,6 +175,10 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 .tbtn.lean svg{width:64%;height:64%;stroke-width:2.2}.tbtn.lean svg .w{stroke-width:3;opacity:.55}
 .tbtn.lean.on{background:rgba(255,178,63,.2)}
 #tInteract.show{display:flex;border-color:var(--signal);color:var(--signal)}
+#tTakedown{display:none;width:64px!important;height:64px!important}
+#tTakedown.show{display:flex;border-color:#ff8a5c;color:#ffc2a8;background:rgba(58,16,8,.55);box-shadow:0 0 0 3px rgba(255,138,92,.22)}
+#tTakedown svg{width:58%;height:58%;stroke-width:1.8}
+#prompt .td{color:#ff9f7a;font-weight:600}
 
 /* ---------- panels ---------- */
 .sheet{position:absolute;pointer-events:auto;background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -445,6 +449,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #toasts{bottom:calc(92px + env(safe-area-inset-bottom,0px));font-size:12px}
   #toasts div{white-space:normal;max-width:60vw;text-align:center}
   #prompt{font-size:12.5px;top:calc(50% + 44px);padding:5px 10px}
+  #tInteract,#tTakedown{width:52px!important;height:52px!important;left:calc(50% + 66px)!important;top:calc(50% + 62px)!important}
   #progress{top:calc(50% + 78px);width:200px}
   #banner{top:16%}
   #banner .big{font-size:26px}
@@ -542,6 +547,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <button aria-label="绷带" class="tbtn s" id="tBand" style="right:calc(326px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 15l10-10 4 4-10 10z"/><path d="M9 11l1 1M11 9l1 1M13 13l-1-1"/></svg></button>
     <button aria-label="手雷" class="tbtn s" id="tFrag" style="right:calc(214px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M10 6h4v3h-4zM14 6l3-2"/></svg></button>
     <button aria-label="插板" class="tbtn s" id="tPlate" style="right:calc(382px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.6-3.4 8.4-8 9.8-4.6-1.4-8-5.2-8-9.8V5.5z"/><path d="M8.5 12h7"/></svg></button>
+    <button aria-label="背后处决" class="tbtn m" id="tTakedown" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><path d="M4.5 19.5l2.2-2.2"/><path d="M5.6 15.6l2.8 2.8"/><path d="M7.6 16.4L18.8 5.2l.9-2.4-2.4.9L6.1 14.9"/><path class="f" d="M3.2 20.8l1.1-2.6 1.5 1.5z"/></svg></button>
     <button aria-label="搜索" class="tbtn m" id="tInteract" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/></svg></button>
     <button aria-label="背包" class="tbtn s sq" id="tBag" style="right:calc(132px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="14" rx="3"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/><path d="M8.5 13.5h7v4h-7z"/></svg></button>
     <button aria-label="地图" class="tbtn s sq" id="tMap" style="right:calc(184px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg></button>
@@ -705,6 +711,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
           <kbd>空格</kbd><span>跳跃</span>
           <kbd>C / Ctrl</kbd><span>蹲伏</span>
           <kbd>Q / E</kbd><span>左右探头</span>
+          <kbd>F</kbd><span>搜索 · 背后处决</span>
           <kbd>左键</kbd><span>射击</span>
           <kbd>右键</kbd><span>瞄准</span>
           <kbd>R</kbd><span>换弹</span>
@@ -722,7 +729,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -3821,12 +3828,13 @@ function playerUpdate(dt) {
     fx += INPUT.tMoveX; fz += INPUT.tMoveY;
   }
   let len = Math.hypot(fx, fz); if (len > 1) { fx /= len; fz /= len; len = 1; }
-  const wantCrouch = (!uiBlock && key('ControlLeft')) || P.crouchWant || INPUT.tCrouch;
+  const wantCrouch = !TD.on && ((!uiBlock && key('ControlLeft')) || P.crouchWant || INPUT.tCrouch);   // rise for the takedown, sink back after
   // stand-up clearance
   if (!wantCrouch && P.crouch > 0.01 && P.ceilY - P.pos.y < 1.78) { /* stay crouched */ }
   else P.crouch = damp(P.crouch, wantCrouch ? 1 : 0, 12, dt);
   P.h = lerp(1.75, 1.15, P.crouch);
-  const sprintKey = (key('ShiftLeft') || INPUT.tSprint) && fz < -0.3 && P.crouch < 0.3 && WEAPON.adsT < 0.2 && P.healT <= 0 && !P.exhaust && !(P.bandT > 0);
+  if (TD.on) { fx = fz = 0; len = 0; }
+  const sprintKey = !TD.on && (key('ShiftLeft') || INPUT.tSprint) && fz < -0.3 && P.crouch < 0.3 && WEAPON.adsT < 0.2 && P.healT <= 0 && !P.exhaust && !(P.bandT > 0);
   P.sprinting = sprintKey && len > 0.3 && P.onGround;
   let speed = 4.1;
   if (P.sprinting) speed = 6.5 * (P.perks.has('perk_sprint') ? 1.12 : 1);
@@ -3856,7 +3864,8 @@ function playerUpdate(dt) {
   const lx = len > 0 ? wx / len : 0, lz = len > 0 ? wz / len : 0;
   P.vel.x = damp(P.vel.x, len > 0 ? lx * len : 0, acc, dt);
   P.vel.z = damp(P.vel.z, len > 0 ? lz * len : 0, acc, dt);
-  if (!uiBlock && (key('Space') || INPUT.tJump) && P.onGround && P.crouch < 0.5 && P.stam > 0.08) { P.vel.y = 6.0; P.onGround = false; INPUT.tJump = false; P.stam -= 0.1; }
+  if (TD.on) takedownMove(P, dt);
+  if (!uiBlock && !TD.on && (key('Space') || INPUT.tJump) && P.onGround && P.crouch < 0.5 && P.stam > 0.08) { P.vel.y = 6.0; P.onGround = false; INPUT.tJump = false; P.stam -= 0.1; }
   INPUT.tJump = false;
   integrateBody(P, dt);
   if (P.landV > 4) { WEAPON.kickY -= Math.min(0.06, P.landV * 0.006); sfxStep(true); if (P.landV > 13) damagePlayer((P.landV - 13) * 9, null, 'fall'); }
@@ -3865,8 +3874,9 @@ function playerUpdate(dt) {
   if (P.pos.y < -20) { P.pos.copy(P.lastSafe); P.vel.set(0, 0, 0); }
 
   P.speed = Math.hypot(P.vel.x, P.vel.z);
-  P.noise = P.speed < 0.5 ? 0 : P.sprinting ? 24 : P.crouch > 0.5 ? 3 : 10;
+  P.noise = P.speed < 0.5 ? 0 : P.sprinting ? 24 : P.crouch > 0.5 ? 1.1 : 10;
   if (P.perks.has('perk_sprint')) P.noise *= 0.6;
+  if (TD.on) P.noise = Math.min(P.noise, 1.5);
 
   // ---- footsteps / bob ----
   if (P.onGround && P.speed > 0.6) {
@@ -4812,6 +4822,7 @@ function buildWeapons() {
   const p3 = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.07), fm); p3.rotation.y = Math.PI / 2; p3.position.z = -0.12;
   [p1, p2, p3].forEach((p) => { p.layers.set(1); p.renderOrder = 12; vmFlash.add(p); });
   vmFlash.visible = false;
+  buildKnife();
   applyLoadout();
   equip(0, true);
 }
@@ -5190,7 +5201,7 @@ function weaponUpdate(dt) {
     if (w.reloadT <= 0) { if (w.clearing) { w.clearing = false; w.reloadT = 0; } else { const need = def.mag - w.mag, take = Math.min(need, w.reserve); w.mag += take; w.reserve -= take; w.reloadT = 0; } updateWeaponHUD(); }
   }
   reloadRingUpdate(w);
-  const canAct = P.alive && !ui && WEAPON.switchT <= 0 && STATE.mode === 'playing';
+  const canAct = P.alive && !ui && WEAPON.switchT <= 0 && STATE.mode === 'playing' && !TD.on;
   const kb = SETTINGS.ctrl === 'keys';
   const adsWant = canAct && (INPUT.mouseAds || INPUT.tAds || (kb && key('KeyK'))) && !P.sprinting && w.reloadT <= 0 && P.healT <= 0;
   WEAPON.adsT = damp(WEAPON.adsT, adsWant ? 1 : 0, (def.scope ? 11 : 14) * (def.adsSpeed || 1) / (def.adsSlow || 1), dt);
@@ -5266,6 +5277,8 @@ function weaponUpdate(dt) {
   if (WEAPON.switchT > 0) { const e = Math.sin((WEAPON.switchT / 0.5) * Math.PI); y -= e * 0.16; rx -= e * 0.6; }
   // heal pose
   if (P.healT > 0) { y -= 0.12; rx -= 0.5; }
+  // takedown: gun goes down and to the left while the knife hand comes in
+  { const tdk = takedownView(dt); if (tdk > 0) { y -= tdk * 0.2; rx -= tdk * 0.8; x -= tdk * 0.06; rz += tdk * 0.3; } }
   // block
   z += WEAPON.block * 0.1; rx += WEAPON.block * 0.55; y -= WEAPON.block * 0.02;
   // recoil kick
@@ -5733,13 +5746,13 @@ class Enemy {
     const local = shooter === LOCALT;
     if (local) { PLAYER.kills++; if (head) PLAYER.heads++; if (this.boss) PLAYER.bossKills = (PLAYER.bossKills || 0) + 1; }
     STATE.kills++;
-    const who = local ? WEAPON.cur.def.short : (shooter.nm || '队友');
-    killfeed(`${who} ▸ ${this.boss ? '指挥官「铁砧」' : '灰隼承包商'}${head ? ' · 爆头' : ''}`);
+    const who = this.tdKill ? '战术刀' : local ? WEAPON.cur.def.short : (shooter.nm || '队友');
+    killfeed(`${who} ▸ ${this.boss ? '指挥官「铁砧」' : '灰隼承包商'}${head ? ' · 爆头' : ''}${this.tdKill ? ' · 背后处决' : ''}`);
     createBodyLoot(this);
     if (NET.hosting) netEvent('k', this.idx, local ? (NET.me || '') : shooter.peer, head ? 1 : 0);
     // a suppressed kill no longer tells the whole area where the shooter is: only those who heard the body drop or saw it fall react,
     // and they go and check the body instead of the shooter's exact spot
-    const quiet = shooter === LOCALT ? !!(WEAPON.cur && WEAPON.cur.def.snd === 'sup') : !!shooter.sup;
+    const quiet = this.tdKill || (shooter === LOCALT ? !!(WEAPON.cur && WEAPON.cur.def.snd === 'sup') : !!shooter.sup);
     if (quiet) quietKillAlert(this); else { alertNear(this.pos, 26, shooter.pos); markBodySeen(this, 26); }
     if (!quiet) { let nb = null, nd = 22; for (const e of ENEMIES) { if (e === this || e.dead || e.puppet) continue; const dd = e.pos.distanceTo(this.pos); if (dd < nd) { nd = dd; nb = e; } } if (nb) enemyShout(nb, 'down', 0.55); }
   }
@@ -5765,6 +5778,7 @@ class Enemy {
   update(dt) {
     if (this.puppet) { this.puppetUpdate(dt); return; }
     if (this.dead) { this.deathAnim(dt); return; }
+    if (this.tdHold) { this.vel.set(0, 0, 0); this.root.rotation.x = damp(this.root.rotation.x, -0.12, 10, dt); return; }   // grabbed from behind (takedown)
     const D = DIFF[RAID_DIFF] || DIFF.normal;
     { const _d = this.pos.distanceTo(camera.position); this.root.visible = _d < 190; if (this.s && this.s.gunHi) soldierLOD(this.s, _d); }
     const targets = enemyTargets();
@@ -5774,7 +5788,7 @@ class Enemy {
     if (this.perceT <= 0) {
       const step = 0.12 + Math.random() * 0.03; this.perceT = step;
       this.canSee = false;
-      let best = null, bestD = 1e9, heard = null;
+      let best = null, bestD = 1e9, heard = null, bestK = 1;
       const view = this.alert ? 95 : 72;
       _eye.set(this.pos.x, this.eyeY, this.pos.z);
       for (const T of targets) {
@@ -5784,13 +5798,13 @@ class Enemy {
         const ang = Math.abs(angDiff(this.yaw, Math.atan2(-(T.pos.x - this.pos.x), -(T.pos.z - this.pos.z))));
         const fov = this.state === 'combat' ? Math.PI : this.alert ? 1.4 : 1.05;
         if (ang >= fov && d >= 3.5) continue;
-        if (losClear(_eye.x, _eye.y, _eye.z, T.eye.x, T.eye.y - 0.05, T.eye.z) || losClear(_eye.x, _eye.y, _eye.z, T.pos.x, T.pos.y + T.h * 0.6, T.pos.z)) { best = T; bestD = d; }
+        if (losClear(_eye.x, _eye.y, _eye.z, T.eye.x, T.eye.y - 0.05, T.eye.z) || losClear(_eye.x, _eye.y, _eye.z, T.pos.x, T.pos.y + T.h * 0.6, T.pos.z)) { best = T; bestD = d; bestK = ang < fov ? 1 : (T.crouch || 0) > 0.5 && (T.speed || 0) < 2.4 ? 4 : 2.2; }   // someone outside his view at arm's length is only sensed, slowly (creeping: very slowly)
       }
       if (best) {
         this.canSee = true; this.tgt = best;
         const light = sampleSkyMap(best.pos.x, best.pos.z);
         const vis = (best.crouch > 0.5 ? 0.6 : 1) * (best.speed < 0.5 ? 0.75 : 1) * lerp(0.65, 1, light);
-        const notice = (0.2 + bestD / 32) / vis * (this.alert ? 0.35 : 1) * D.react;
+        const notice = (0.2 + bestD / 32) / vis * (this.alert ? 0.35 : 1) * D.react * bestK;
         this.notice = notice;
         this.seeT += step;
         if (this.seeT > notice) {
@@ -7105,7 +7119,7 @@ function pause() {
     if (STATE.coopPause) return;
     STATE.coopPause = true;
     closePanels(false); releasePointer();
-    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI();
+    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null;
     $('pauseSub').textContent = '联机中：战局不会暂停，敌人仍可能攻击你。';
     showScreen('pause'); $('touch').hidden = true;
     return;
@@ -7113,7 +7127,7 @@ function pause() {
   STATE.mode = 'paused';
   closePanels(false);
   releasePointer();
-  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI();
+  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null;
   $('pauseSub').textContent = `剩余时间 ${fmtTime(STATE.timeLeft)} · 背包价值 ${fmtMoney(bagValue())} · 击杀 ${PLAYER.kills}`;
   showScreen('pause');
   $('touch').hidden = true;
@@ -7439,7 +7453,111 @@ function findInteract() {
   }
   return best;
 }
-function doInteract() { const c = STATE.interact; if (c && PLAYER.alive) openLoot(c); }
+function doInteract() { if (TD.cand && !TD.on && startTakedown()) return; const c = STATE.interact; if (c && PLAYER.alive) openLoot(c); }
+
+// ---- silent takedown (autopilot 2026-12-12): creep up behind an unaware contractor and finish him with the knife ----
+// one context button (same place as the search button), no new permanent HUD; the kill is quiet like a suppressed one
+const TD = { on: false, t: 0, dur: 0.9, hitAt: 0.42, tgt: null, cand: null, chkT: 0, hit: false, freeze: -1, kn: null, n: 0 };
+const TD_R = 1.8;
+function takedownOK(e, P) {
+  if (e.dead || e.puppet || e.boss || e.state === 'combat' || e.nade) return false;
+  const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+  if (d > TD_R || d < 0.15 || Math.abs(e.pos.y - P.pos.y) > 0.9) return false;
+  const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw);
+  if ((-dx * fx - dz * fz) / d > -0.26) return false;                    // the player must be behind him (> ~105° off his facing)
+  const cf = _tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion), ch = Math.hypot(cf.x, cf.z) || 1;
+  if ((cf.x * dx + cf.z * dz) / (ch * d) < 0.45) return false;          // and looking at him
+  return losClear(camera.position.x, camera.position.y - 0.15, camera.position.z, e.pos.x, e.pos.y + 1.15, e.pos.z);
+}
+function findTakedown() {
+  const P = PLAYER, w = WEAPON.cur;
+  if (!P.alive || TD.on || UI.panelOpen || STATE.coopPause || STATE.mode !== 'playing' || WEAPON.switchT > 0 || P.healT > 0 || P.bandT > 0 || (w && w.reloadT > 0)) return null;
+  let best = null, bd = 9;
+  for (const e of ENEMIES) { if (!takedownOK(e, P)) continue; const d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function startTakedown(e = TD.cand) {
+  const P = PLAYER;
+  if (!e || TD.on || !P.alive || !takedownOK(e, P)) return false;
+  TD.on = true; TD.t = 0; TD.tgt = e; TD.hit = false; TD.cand = null;
+  e.tdHold = true;
+  setTLean(0); INPUT.tAds = false; $('tAds').classList.remove('on'); autoFireReset();
+  sfxTakedown(false);
+  return true;
+}
+function takedownEnd() {
+  if (TD.tgt) TD.tgt.tdHold = false;
+  TD.on = false; TD.tgt = null; TD.t = 0; TD.hit = false;
+  if (TD.kn) TD.kn.visible = false;
+}
+function takedownTick(dt) {
+  if (!TD.on) return;
+  const P = PLAYER, e = TD.tgt;
+  if (!P.alive || STATE.mode !== 'playing') { takedownEnd(); return; }
+  if (TD.freeze < 0) TD.t += dt;
+  if (!TD.hit && TD.t >= TD.hitAt) {
+    TD.hit = true; e.tdHold = false;
+    if (!e.dead) {
+      e.tdKill = true; e.hp = 0; e.die(false, LOCALT, P.pos.clone()); e.tdKill = false;
+      showHitmarker(false, true, ''); TD.n++;
+      fxBlood(e.pos.x, e.pos.y + 1.3, e.pos.z, -Math.sin(e.yaw) * 0.6, -0.4, -Math.cos(e.yaw) * 0.6);
+    }
+    sfxTakedown(true); FEEL.shake = Math.min(1.2, FEEL.shake + 0.3);
+  }
+  if (TD.t >= TD.dur && TD.freeze < 0) takedownEnd();
+}
+// lunge + face the target (called from playerUpdate after the normal movement)
+function takedownMove(P, dt) {
+  const e = TD.tgt; if (!e) return;
+  const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+  P.yaw += angDiff(P.yaw, Math.atan2(-dx, -dz)) * (1 - Math.exp(-16 * dt));
+  const pt = Math.atan2((e.pos.y + 1.25) - P.camY, Math.max(0.3, d)); P.pitch += (pt - P.pitch) * (1 - Math.exp(-12 * dt));
+  if (TD.t < TD.hitAt && d > 0.78) { const v = Math.min(4.5, (d - 0.78) * 9); P.vel.x = dx / d * v; P.vel.z = dz / d * v; }
+  else { P.vel.x = damp(P.vel.x, 0, 20, dt); P.vel.z = damp(P.vel.z, 0, 20, dt); }
+}
+function sfxTakedown(hit) {
+  if (!AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  if (!hit) { noiseBurst(t, AU.master, { f: 1300, q: 0.7, a: 0.01, d: 0.14, g: 0.09 }); noiseBurst(t + 0.12, AU.master, { f: 700, q: 0.8, type: 'lowpass', a: 0.004, d: 0.1, g: 0.08 }); return; }   // cloth grab
+  noiseBurst(t, AU.master, { f: 4200, q: 3, a: 0.001, d: 0.035, g: 0.05 });                       // blade
+  tone(t + 0.005, AU.master, { f0: 130, f1: 55, a: 0.002, d: 0.14, g: 0.26 });                     // muffled thud
+  noiseBurst(t + 0.006, AU.master, { f: 850, q: 0.8, type: 'lowpass', a: 0.002, d: 0.09, g: 0.17 });
+  noiseBurst(t + 0.2, AU.master, { f: 420, q: 0.9, type: 'lowpass', a: 0.03, d: 0.3, g: 0.07 });   // he slumps
+}
+// knife viewmodel: a gloved fist with a clip-point knife and a sleeve, hidden except during a takedown (no draw calls otherwise)
+function buildKnife() {
+  const g = new THREE.Group(); g.name = 'knife'; g.visible = false; g.scale.setScalar(VM_S); camera.add(g);
+  const h = new THREE.Group(); g.add(h);   // the hand, knife points along -z with the edge down
+  P(h, RB(0.05, 0.064, 0.074, 0.016, 3), GM.glove, 0, 0, 0.004);
+  for (let i = 0; i < 4; i++) { P(h, RB(0.056, 0.017, 0.02, 0.006), GM.glove, 0.0, 0.024 - i * 0.017, -0.034); P(h, RB(0.014, 0.014, 0.014, 0.004), GM.knuckle, 0.024, 0.024 - i * 0.017, -0.038); }
+  P(h, RB(0.016, 0.044, 0.018, 0.006), GM.glove, -0.026, 0.006, -0.03, 0.3, 0, 0.35);   // thumb
+  mergeHand(h);
+  P(h, CY(0.012, 0.0135, 0.12, 12), GM.rubber, 0, 0, -0.012);                          // grip
+  P(h, CY(0.015, 0.012, 0.016, 12), GM.steel, 0, 0, 0.054);                            // pommel
+  P(h, RB(0.012, 0.05, 0.016, 0.004), GM.steel, 0, -0.002, -0.078);                    // guard
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -0.012); sh.lineTo(0.118, -0.012); sh.quadraticCurveTo(0.152, -0.008, 0.172, 0.006); sh.lineTo(0.13, 0.013); sh.lineTo(0, 0.013); sh.lineTo(0, -0.012);
+  const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0016, bevelSize: 0.0012, bevelSegments: 1, curveSegments: 6 });
+  bg.translate(0, 0, -0.002); bg.rotateY(Math.PI / 2);   // length along -z
+  P(h, bg, GM.bright, 0, -0.002, -0.084);
+  limb(g, [0.004, -0.028, 0.05], [0.1, -0.3, 0.33], 0.03, 0.043);
+  TD.kn = g; TD.hand = h;
+}
+// pose: 0..0.18 gun drops / knife comes up, ..hitAt thrust, hold, then back
+function takedownView(dt) {
+  const g = TD.kn; if (!g) return 0;
+  const k = TD.on ? (TD.freeze >= 0 ? TD.freeze : TD.t / TD.dur) : 1;
+  const show = TD.on && k < 0.98;
+  g.visible = show;
+  if (!show) return 0;
+  const hk = TD.hitAt / TD.dur;
+  const up = smooth(0, 0.2, k) * (1 - smooth(0.74, 0.98, k));          // in / out of view
+  const th = smooth(0.2, hk, k) * (1 - smooth(hk + 0.18, 0.86, k) * 0.7); // thrust
+  const x = lerp(0.24, 0.085, up) - th * 0.05, y = lerp(-0.4, -0.055, up) + th * 0.025, z = lerp(-0.16, -0.23, up) - th * 0.09;
+  g.position.set(x, y, z);
+  g.rotation.set(lerp(-0.5, 0.3, up) - th * 0.55, lerp(0.6, 0.32, up) + th * 0.12, lerp(-0.4, -0.3, up) + th * 0.25, 'YXZ');
+  return smooth(0, 0.16, k) * (1 - smooth(0.7, 0.96, k));               // how far the gun is lowered
+}
 
 // ================= touch controls =================
 const TP = new Map();
@@ -7474,6 +7592,7 @@ function setTLean(v) { INPUT.tLean = v; $('tLeanL').classList.toggle('on', v < 0
 tapBtn('tLeanL', () => setTLean(INPUT.tLean < 0 ? 0 : -1));
 tapBtn('tLeanR', () => setTLean(INPUT.tLean > 0 ? 0 : 1));
 tapBtn('tInteract', () => doInteract());
+tapBtn('tTakedown', () => startTakedown());
 tapBtn('tBag', () => { if (UI.panelOpen === 'bag') closePanels(); else if (!UI.panelOpen) openBag(); });
 tapBtn('tMap', () => { if (UI.panelOpen === 'map') closePanels(); else if (!UI.panelOpen) openMap(); });
 tapBtn('tPause', () => pause());
@@ -7970,6 +8089,7 @@ function gameUpdate(dt) {
   const P = PLAYER;
   STATE.timeLeft -= dt;
   if (STATE.timeLeft <= 0 && P.alive) { endRaid('mia'); return; }
+  takedownTick(dt);
   playerUpdate(dt);
   weaponUpdate(dt);
   for (const e of ENEMIES) e.update(dt);
@@ -7978,13 +8098,17 @@ function gameUpdate(dt) {
   if (!P.alive) { STATE.deathTimer -= dt; if (STATE.deathTimer <= 0) endRaid('dead'); }
   // interaction prompt
   STATE.interact = !UI.panelOpen && P.alive ? findInteract() : null;
+  TD.chkT -= dt; if (TD.chkT <= 0) { TD.chkT = 0.08; TD.cand = findTakedown(); }
+  const tdc = !!TD.cand && !TD.on && !UI.panelOpen && P.alive;
   const pr = $('prompt');
-  if (STATE.interact) {
+  if (tdc) { pr.hidden = false; pr.innerHTML = `${touchMode ? '' : '<kbd>F</kbd>'}<span class="td">背后处决</span> · 无声`; }
+  else if (STATE.interact) {
     const c = STATE.interact, left = c.items.filter((i) => !i.taken).length;
     pr.hidden = false;
     pr.innerHTML = `${touchMode ? '' : '<kbd>F</kbd>'}${c.items.some((i) => !i.revealed) ? '搜索' : '查看'} ${c.name}${left ? '' : ' · 已搜空'}`;
   } else pr.hidden = true;
-  $('tInteract').classList.toggle('show', !!STATE.interact && touchMode);
+  $('tInteract').classList.toggle('show', !tdc && !!STATE.interact && touchMode);
+  $('tTakedown').classList.toggle('show', tdc && touchMode);
   // extraction
   let inZone = null;
   for (const e of STATE.extracts) { if (Math.hypot(P.pos.x - e.x, P.pos.z - e.z) < 4.5 && Math.abs(P.pos.y - e.y) < 2) inZone = e; }
@@ -8121,7 +8245,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
