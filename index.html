@@ -1302,6 +1302,15 @@ async function buildTextures() {
     g.fillStyle = 'rgba(255,230,180,.85)';
     for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(-4, 0); g.lineTo(0, -w / 2); g.lineTo(4, 0); g.fill(); }
   });
+  // scope glint: hot white core, cold blue halo, a thin 4-point star (horizontal ray longest, like a lens catching the sun)
+  TEX.glint = canvasTex(128, 128, (g, w, h) => {
+    g.translate(w / 2, h / 2);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(235,245,255,.95)'); gr.addColorStop(0.3, 'rgba(170,205,255,.35)'); gr.addColorStop(1, 'rgba(120,170,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, w / 2, 0, 7); g.fill();
+    g.fillStyle = 'rgba(230,242,255,.9)';
+    for (const [a, L] of [[0, 0.5], [Math.PI, 0.5], [Math.PI / 2, 0.3], [-Math.PI / 2, 0.3]]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, -3); g.lineTo(w * L, 0); g.lineTo(0, 3); g.fill(); g.restore(); }
+  });
   TEX.chain = canvasTex(64, 64, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(200,200,200,1)'; g.lineWidth = 3;
     g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
@@ -3542,7 +3551,48 @@ function buildEnemyFlashes() {
   for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(m); s.visible = false; s.scale.set(0.5, 0.5, 0.5); scene.add(s); NOAO.push(s); EFLASH.push({ s, t: 0 }); }
 }
 let eflashIdx = 0;
-function enemyFlash(p) { const F = EFLASH[eflashIdx]; eflashIdx = (eflashIdx + 1) % EFLASH.length; F.s.position.copy(p); F.t = 0.05; F.s.visible = true; F.s.material.rotation = Math.random() * 6; const k = rnd(0.35, 0.6); F.s.scale.set(k, k, k); }
+function enemyFlash(p, sz = 1) { const F = EFLASH[eflashIdx]; eflashIdx = (eflashIdx + 1) % EFLASH.length; F.s.position.copy(p); F.t = 0.05; F.s.visible = true; F.s.material.rotation = Math.random() * 6; const k = rnd(0.35, 0.6) * sz; F.s.scale.set(k, k, k); }
+// 精确射手 scope glint: a soft cold sparkle on the lens while a marksman with sight of you is lining up — a phone-readable warning
+// (only toward you, only past 16 m, never strobing: a gentle size breathe; up to 3 at once, 3 extra sprites at most)
+const GLINT = { list: [], on: true, shown: 0, freeze: false };
+const _glP = new V3(), _glC = [];
+function buildGlints() {
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.SpriteMaterial({ map: TEX.glint, color: new THREE.Color(2.2, 2.4, 2.8), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
+    const sp = new THREE.Sprite(m); sp.visible = false; sp.renderOrder = 5; scene.add(sp); NOAO.push(sp); GLINT.list.push(sp);
+  }
+}
+function glintWanted(e, d) {
+  if (e.dead || e.puppet || !e.kit || e.kit.id !== 'dmr' || e.state !== 'combat' || e.tgt !== LOCALT || !e.canSee || e.reloadT > 0 || !e.root.visible || e.dying) return false;
+  if (d < 16 || d > 160 || e.aimT < 0.15 || Math.abs(angDiff(e.yaw, e.yawT)) > 0.35) return false;
+  const fx = -Math.sin(e.yaw), fz = -Math.cos(e.yaw), dx = camera.position.x - e.pos.x, dz = camera.position.z - e.pos.z, L = Math.hypot(dx, dz) || 1;
+  return (fx * dx + fz * dz) / L > 0.82;
+}
+GLINT.wanted = (e, d) => glintWanted(e, d);
+function updateGlints(dt) {
+  if (!GLINT.list.length) return;
+  _glC.length = 0;
+  if (GLINT.on && STATE.mode === 'playing' && PLAYER.alive) for (const e of ENEMIES) {
+    const d = e.pos.distanceTo(camera.position);
+    const want = glintWanted(e, d);
+    e.glintK = clamp((e.glintK || 0) + (want ? dt * 4 : -dt * 5), 0, 1);
+    if (e.glintK > 0.01) _glC.push([d, e]);
+  }
+  _glC.sort((a, b) => a[0] - b[0]);
+  GLINT.shown = 0;
+  for (let i = 0; i < GLINT.list.length; i++) {
+    const sp = GLINT.list[i], c = _glC[i];
+    if (!c) { sp.visible = false; continue; }
+    const [d, e] = c;
+    e.arms.updateWorldMatrix(true, false);
+    e.arms.localToWorld(_glP.set(0.08, 0.075, -0.47));
+    _glP.lerp(camera.position, 0.1 / Math.max(d, 1));   // a hair toward the camera so the scope never hides it
+    sp.position.copy(_glP);
+    const k = clamp(d * 0.055, 0.8, 5) * (0.88 + 0.12 * Math.sin(TIME * 3.2 + e.idx));
+    sp.scale.set(k, k, k); sp.material.opacity = 0.9 * e.glintK; sp.material.rotation = 0;
+    sp.visible = true; GLINT.shown++;
+  }
+}
 function updateEnemyFlashes(dt) { for (const F of EFLASH) if (F.s.visible) { F.t -= dt; if (F.t <= 0) F.s.visible = false; } }
 
 // extraction beacons
@@ -3646,9 +3696,10 @@ function sfxGun(kind, pos = null) {
   const big = kind === 'dmr' || kind === 'akm' || kind === 'sup' || kind === 'sg' || kind === 'mg';
   if (kind === 'sg') { noiseBurst(t, o.input, { f: 500, q: 0.4, type: 'lowpass', a: 0.002, d: 0.45, g: 1.0 }); tone(t, o.input, { f0: 70, f1: 30, a: 0.001, d: 0.3, g: 1 }); }
   if (kind === 'pistol') o.input.gain.value = vol * 0.75;
-  noiseBurst(t, o.input, { f: big ? 1400 : 1900, q: 0.6, a: 0.0008, d: big ? 0.11 : 0.075, g: 0.9 });
-  noiseBurst(t, o.input, { f: big ? 700 : 900, q: 0.5, type: 'lowpass', a: 0.002, d: big ? 0.3 : 0.18, g: 0.7 });
-  tone(t, o.input, { f0: big ? 110 : 140, f1: 38, a: 0.001, d: big ? 0.2 : 0.12, g: big ? 0.9 : 0.6 });
+  const sm = kind === 'esmg';   // enemy SMG: snappier, lighter crack than a rifle
+  noiseBurst(t, o.input, { f: big ? 1400 : sm ? 2400 : 1900, q: 0.6, a: 0.0008, d: big ? 0.11 : sm ? 0.055 : 0.075, g: sm ? 0.75 : 0.9 });
+  noiseBurst(t, o.input, { f: big ? 700 : 900, q: 0.5, type: 'lowpass', a: 0.002, d: big ? 0.3 : sm ? 0.12 : 0.18, g: sm ? 0.55 : 0.7 });
+  tone(t, o.input, { f0: big ? 110 : sm ? 175 : 140, f1: 38, a: 0.001, d: big ? 0.2 : sm ? 0.08 : 0.12, g: big ? 0.9 : sm ? 0.45 : 0.6 });
   if (!pos) { noiseBurst(t + 0.005, o.input, { f: 5200, q: 2, a: 0.0005, d: 0.02, g: 0.25 }); tone(t, o.input, { f0: big ? 70 : 85, f1: 32, a: 0.0008, d: big ? 0.16 : 0.09, g: kind === 'sup' ? 0.5 : big ? 0.85 : 0.55 }); } // mechanism + chest thump
   const send = ctx.createGain(); send.gain.value = (pos ? 0.55 : 0.32) * vol; o.input.connect(send); send.connect(AU.verb);
 }
@@ -5405,6 +5456,27 @@ function buildEnemyAssets() {
     [RB(0.045, 0.085, 0.16, 0.015, 2), C(0x2b2c2e), 0.08, -0.04, -0.02],
     [RB(0.04, 0.045, 0.07, 0.008, 2), C(0x111111), 0.08, 0.05, -0.3], [CY(0.014, 0.014, 0.004, 12), C(0x5a1810), 0.08, 0.05, -0.336],
   ]);
+  // 冲锋手: short SMG — stubby shroud, long straight mag, folded wire stock (muzzle ~0.66 m)
+  ENEMY_GEO.gunSmg = partsGeo([
+    [RB(0.048, 0.072, 0.27, 0.01, 2), C(0x232427), 0.08, -0.02, -0.3],
+    [RB(0.052, 0.056, 0.15, 0.012, 2), C(0x1a1b1d), 0.08, -0.018, -0.5],
+    [CY(0.011, 0.011, 0.07, 10), C(0x161718), 0.08, -0.015, -0.6], [CY(0.015, 0.015, 0.04, 10), C(0x161718), 0.08, -0.015, -0.645],
+    [RB(0.03, 0.17, 0.045, 0.008, 2), C(0x1d1e20), 0.08, -0.13, -0.38, 0.06],
+    [RB(0.034, 0.09, 0.045, 0.012, 2), C(0x1d1e20), 0.08, -0.08, -0.18, -0.3],
+    [BX(0.05, 0.014, 0.2), C(0x2b2c2e), 0.08, 0.012, -0.1], [BX(0.05, 0.05, 0.014), C(0x2b2c2e), 0.08, -0.01, 0.0],
+    [RB(0.03, 0.035, 0.05, 0.006, 2), C(0x111111), 0.08, 0.035, -0.32],
+  ]);
+  // 精确射手: DMR — long free-float handguard, muzzle brake, short 20-rd mag, scope with a lens (muzzle ~1.08 m)
+  ENEMY_GEO.gunDmr = partsGeo([
+    [RB(0.05, 0.07, 0.3, 0.01, 2), C(0x2a2723), 0.08, -0.02, -0.28],
+    [RB(0.054, 0.058, 0.36, 0.012, 2), C(0x22211e), 0.08, -0.018, -0.6],
+    [CY(0.011, 0.011, 0.26, 10), C(0x161718), 0.08, -0.015, -0.9], [CY(0.018, 0.018, 0.07, 8), C(0x161718), 0.08, -0.015, -1.05],
+    [RB(0.034, 0.085, 0.06, 0.01, 2), C(0x2b2c2e), 0.08, -0.09, -0.3, 0.1],
+    [RB(0.034, 0.09, 0.045, 0.012, 2), C(0x1d1e20), 0.08, -0.08, -0.13, -0.3],
+    [RB(0.045, 0.095, 0.2, 0.015, 2), C(0x2a2723), 0.08, -0.045, -0.01], [RB(0.04, 0.03, 0.08, 0.008, 2), C(0x1d1e20), 0.08, 0.035, -0.03],
+    [CY(0.021, 0.021, 0.2, 12), C(0x121314), 0.08, 0.075, -0.3], [CY(0.028, 0.024, 0.05, 12), C(0x121314), 0.08, 0.075, -0.43], [CY(0.024, 0.028, 0.045, 12), C(0x121314), 0.08, 0.075, -0.18],
+    [BX(0.016, 0.03, 0.05), C(0x161718), 0.08, 0.045, -0.3], [CY(0.024, 0.024, 0.004, 12), C(0x2c4a66), 0.08, 0.075, -0.457],
+  ]);
 }
 // Rig shared by enemies and teammate avatars
 let ENEMY_GUN_LO = null; const ENEMY_FAR = {};
@@ -5413,7 +5485,8 @@ function farGeo(k) { if (ENEMY_FAR[k]) return ENEMY_FAR[k]; const camo = k === '
   return (ENEMY_FAR[k] = partsGeo([[B(0.15, 0.9, 0.17), cl, -0.1, 0.45, 0], [B(0.15, 0.9, 0.17), cl, 0.1, 0.45, 0], [B(0.42, 0.62, 0.26), vs, 0, 1.22, 0], [B(0.2, 0.22, 0.22), sk, 0, 1.66, 0], [B(0.25, 0.1, 0.27), dk, 0, 1.79, 0], [B(0.12, 0.5, 0.14), cl, -0.25, 1.2, -0.12, -0.9], [B(0.12, 0.5, 0.14), cl, 0.25, 1.2, -0.12, -0.9], [B(0.07, 0.13, 0.8), dk, 0.05, 1.32, -0.35]])); }
 // mobile LOD: far soldiers use a box gun and skip the shadow pass
 function soldierLOD(s, d) { const lv = d > (IS_TOUCH ? 28 : 60) ? (d > (IS_TOUCH ? 60 : 110) ? 2 : 1) : 0; if (lv === s.lod) return; s.lod = lv; s.gunHi.visible = lv === 0; s.gunLo.visible = lv === 1; s.far.visible = lv === 2; s.thL.visible = s.thR.visible = s.upper.visible = lv < 2; s.root.traverse((o) => { if (o.isMesh) o.castShadow = lv < 2; }); }
-function buildSoldier(k) {
+const ENEMY_GUN_LOS = {};
+function buildSoldier(k, gk = 'gun') {
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
   const mkLeg = (sx) => { const th = new THREE.Mesh(ENEMY_GEO[k + 'thigh'], ENEMY_MAT); th.position.set(sx, 0.9, 0); const sh = new THREE.Mesh(ENEMY_GEO[k + 'shin'], ENEMY_MAT); sh.position.set(0, -0.46, 0); th.add(sh); root.add(th); return [th, sh]; };
   const [thL, shL] = mkLeg(-0.1), [thR, shR] = mkLeg(0.1);
@@ -5421,8 +5494,9 @@ function buildSoldier(k) {
   upper.add(new THREE.Mesh(ENEMY_GEO[k + 'body'], ENEMY_MAT));
   const arms = new THREE.Group(); arms.position.set(0, 1.38, 0); upper.add(arms);
   arms.add(new THREE.Mesh(ENEMY_GEO[k + 'arms'], ENEMY_MAT));
-  const gunHi = new THREE.Mesh(ENEMY_GEO.gun, ENEMY_HARD); arms.add(gunHi);
-  const gunLo = new THREE.Mesh(ENEMY_GUN_LO || (ENEMY_GUN_LO = (() => { const g = new THREE.BoxGeometry(0.07, 0.12, 0.8); const b = new THREE.Box3().setFromBufferAttribute(ENEMY_GEO.gun.attributes.position); const c = b.getCenter(new V3()), sz = b.getSize(new V3()); g.scale(sz.x / 0.07 * 0.8, sz.y / 0.12 * 0.7, sz.z / 0.8); g.translate(c.x, c.y, c.z); return g; })()), ENEMY_HARD); gunLo.visible = false; arms.add(gunLo);
+  if (!ENEMY_GEO[gk]) gk = 'gun';
+  const gunHi = new THREE.Mesh(ENEMY_GEO[gk], ENEMY_HARD); arms.add(gunHi);
+  const gunLo = new THREE.Mesh(ENEMY_GUN_LOS[gk] || (ENEMY_GUN_LOS[gk] = (() => { const g = new THREE.BoxGeometry(0.07, 0.12, 0.8); const b = new THREE.Box3().setFromBufferAttribute(ENEMY_GEO[gk].attributes.position); const c = b.getCenter(new V3()), sz = b.getSize(new V3()); g.scale(sz.x / 0.07 * 0.8, sz.y / 0.12 * 0.7, sz.z / 0.8); g.translate(c.x, c.y, c.z); return g; })()), ENEMY_HARD); gunLo.visible = false; arms.add(gunLo);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const far = new THREE.Mesh(farGeo(k), ENEMY_MAT); far.visible = false; root.add(far);
   return { root, thL, shL, thR, shR, upper, arms, gunHi, gunLo, far, lod: 0 };
@@ -5654,7 +5728,7 @@ const _gdQ = new THREE.Quaternion(), _gdQ2 = new THREE.Quaternion(), _gdV = new 
 let GUN_C = null, GUN_HX = 0.035;   // centre and half thickness of the contractor rifle in its own frame
 function dropEnemyGun(e) {
   const s = e.s; if (!s || !s.gunHi || s.gunDropped || !e.root.parent) return null;
-  if (!GUN_C) { const b = new THREE.Box3().setFromBufferAttribute(ENEMY_GEO.gun.attributes.position); GUN_C = b.getCenter(new V3()); GUN_HX = Math.max(0.02, b.getSize(new V3()).x / 2); }
+  { const ud = s.gunHi.geometry.userData; if (!ud.gc) { const b = new THREE.Box3().setFromBufferAttribute(s.gunHi.geometry.attributes.position); ud.gc = b.getCenter(new V3()); ud.hx = Math.max(0.02, b.getSize(new V3()).x / 2); } GUN_C = ud.gc; GUN_HX = ud.hx; }
   const gun = s.gunHi; s.gunDropped = true;
   e.root.updateMatrixWorld(true);
   gun.matrixWorld.decompose(_gdV, _gdQ, _gdS);
@@ -5681,7 +5755,7 @@ function dropEnemyGun(e) {
   const yawR = fa + (r - 0.5) * 0.9 + (r < 0.25 ? Math.PI : 0);
   const qRest = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yawR, side * Math.PI / 2, 'YXZ'));
   const tFall = (v.y + Math.sqrt(v.y * v.y + 2 * 9.8 * Math.max(0.05, p0.y - gy))) / 9.8;
-  const D = { e, piv, gun, v, q0: piv.quaternion.clone(), qRest, gy, t: 0, tFall, bounce: 0, done: false, spin: (r - 0.5) * 7 };
+  const D = { e, piv, gun, v, q0: piv.quaternion.clone(), qRest, gy, t: 0, tFall, bounce: 0, done: false, spin: (r - 0.5) * 7, hx: GUN_HX };
   GUNDROP.list.push(D);
   return D;
 }
@@ -5691,7 +5765,7 @@ function updateDroppedGuns(dt) {
     if (D.done) continue;
     D.t += dt; const p = D.piv.position;
     D.v.y -= 9.8 * dt; p.addScaledVector(D.v, dt);
-    const rest = D.gy + GUN_HX;
+    const rest = D.gy + (D.hx || GUN_HX);
     // tumble toward the resting pose while airborne (plus a little spin about the vertical), snap flat after the bounce
     const k = Math.min(1, D.t / Math.max(0.2, D.tFall));
     _gdQ2.setFromAxisAngle(_gdV.set(0, 1, 0), D.spin * k * (1 - k)); _gdQ.copy(D.q0).slerp(D.qRest, k * k * (3 - 2 * k));
@@ -5734,6 +5808,16 @@ function enemyTargets() {
 }
 
 const _eye = new V3(), _tgt = new V3(), _ed = new V3();
+// contractor loadouts: rifleman (default), 冲锋手 SMG for the flankers (close and fast, sprays at range),
+// 精确射手 DMR for every 6th man (slow single shots, accurate and heavy, prefers range; his scope glints when he aims at you)
+const EKITS = {
+  ar: { id: 'ar', n: '灰隼承包商', tag: '步枪手', snd: 'ar', geo: 'gun', mz: [0.08, -0.015, -0.86], d: [12, 18], gap: [0.1, 0.15], burst: [2, 5], pause: [0.45, 1.3], spr: 1, far: 0, mag: 30, rl: [2.0, 2.8], react: 0, pref: 22, pen: EPEN_DEF },
+  smg: { id: 'smg', n: '灰隼冲锋手', tag: '冲锋手', snd: 'esmg', geo: 'gunSmg', mz: [0.08, -0.015, -0.665], d: [10.5, 14], gap: [0.07, 0.09], burst: [4, 8], pause: [0.5, 1.2], spr: 1.2, far: 0.04, farFrom: 12, mag: 32, rl: [1.8, 2.4], react: -0.08, pref: 12, pen: { id: 'smg' } },
+  dmr: { id: 'dmr', n: '灰隼精确射手', tag: '精确射手', snd: 'dmr', geo: 'gunDmr', mz: [0.08, -0.015, -1.085], d: [22, 29], gap: [0.95, 1.4], burst: [1, 1], pause: [0.35, 0.8], spr: 0.5, far: 0, mag: 20, rl: [2.4, 3.0], react: 0.25, pref: 34, pen: { id: 'dmr' } },
+  boss: { id: 'boss', n: '指挥官「铁砧」', tag: '指挥官', snd: 'ar', geo: 'gun', mz: [0.08, -0.015, -0.86], d: [12, 18], gap: [0.1, 0.15], burst: [4, 8], pause: [0.45, 1.3], spr: 1, far: 0, mag: 40, rl: [2.0, 2.8], react: 0, pref: 22, pen: EPEN_DEF },
+};
+// deterministic from the roster index so co-op clients build the same guns and play the same sounds
+const kitFor = (idx, boss) => EKITS[boss ? 'boss' : idx % 6 === 1 ? 'dmr' : idx % 3 === 2 ? 'smg' : 'ar'];
 class Enemy {
   constructor(x, y, z, group, opts = {}) {
     this.idx = ENEMIES.length; this.id = this.idx;
@@ -5755,13 +5839,14 @@ class Enemy {
     this.lookT = 0;
     // cover / suppression / reload / role
     this.cover = null; this.coverT = 0; this.peekT = 0; this.peeking = true; this.suppress = 0; this.hurtT = -10;
-    this.magSize = this.boss ? 40 : 30; this.ammo = this.magSize; this.reloadT = 0;
     this.role = this.idx % 3 === 2 ? 'flank' : 'hold'; this.flankSide = Math.random() < 0.5 ? -1 : 1;
+    this.kit = kitFor(this.idx, this.boss);
+    this.magSize = this.kit.mag; this.ammo = this.magSize; this.reloadT = 0;
     // puppet (co-op client) targets
     this.puppet = false; this.npos = new V3(x, y, z); this.nyaw = this.yaw; this.ncode = 0; this.naim = 0.75;
-    const s = buildSoldier(this.boss ? 'b' : 'n');
+    const s = buildSoldier(this.boss ? 'b' : 'n', this.kit.geo);
     this.s = s; this.root = s.root; this.thL = s.thL; this.shL = s.shL; this.thR = s.thR; this.shR = s.shR; this.upper = s.upper; this.arms = s.arms;
-    this.muzzleLocal = new V3(0.08, -0.015, -0.86);
+    this.muzzleLocal = new V3(...this.kit.mz);
     this.root.position.copy(this.pos);
     scene.add(this.root);
   }
@@ -5821,7 +5906,7 @@ class Enemy {
     if (local) { PLAYER.kills++; if (head) PLAYER.heads++; if (this.boss) PLAYER.bossKills = (PLAYER.bossKills || 0) + 1; }
     STATE.kills++;
     const who = this.tdKill ? '战术刀' : local ? WEAPON.cur.def.short : (shooter.nm || '队友');
-    killfeed(`${who} ▸ ${this.boss ? '指挥官「铁砧」' : '灰隼承包商'}${head ? ' · 爆头' : ''}${this.tdKill ? ' · 背后处决' : ''}`);
+    killfeed(`${who} ▸ ${this.kit.n}${head ? ' · 爆头' : ''}${this.tdKill ? ' · 背后处决' : ''}`);
     createBodyLoot(this);
     if (NET.hosting) netEvent('k', this.idx, local ? (NET.me || '') : shooter.peer, head ? 1 : 0);
     // a suppressed kill no longer tells the whole area where the shooter is: only those who heard the body drop or saw it fall react,
@@ -6103,7 +6188,7 @@ class Enemy {
       if (losClear(ex, ey, ez, x, by + 0.8, z)) continue;   // crouched torso must be covered
       const peek = losClear(ex, ey, ez, x, by + 1.62, z);
       if (!peek && !allowFull) continue;
-      const sc = rad * 1.3 + (peek ? 0 : 5) + Math.abs(dT - 22) * 0.12 - (this.role === 'flank' ? Math.abs(Math.sin(a - Math.atan2(T.pos.x - this.pos.x, T.pos.z - this.pos.z))) * 2 : 0);
+      const sc = rad * 1.3 + (peek ? 0 : 5) + Math.abs(dT - this.kit.pref) * 0.12 - (this.role === 'flank' ? Math.abs(Math.sin(a - Math.atan2(T.pos.x - this.pos.x, T.pos.z - this.pos.z))) * 2 : 0);
       if (sc < bs) { bs = sc; best = { x, z, peek }; }
     }
     return best;
@@ -6191,7 +6276,7 @@ class Enemy {
     _ed.set(dx / L, dy / L, dz / L); _mz.set(ox, oy, oz);
     const tw = bulletcast(ox, oy, oz, _ed.x, _ed.y, _ed.z, L);
     if (tw === Infinity || !HIT.c || HIT.c.water) return false;
-    const pen = penetrate(EPEN_DEF, _mz, _ed, tw, surfKind(HIT.c));
+    const pen = penetrate(this.kit.pen, _mz, _ed, tw, surfKind(HIT.c));
     if (!pen) return false;
     const s0 = pen.t + 0.003;
     return s0 < L && bulletcast(ox + _ed.x * s0, oy + _ed.y * s0, oz + _ed.z * s0, _ed.x, _ed.y, _ed.z, L - s0 + 0.2) === Infinity;
@@ -6204,15 +6289,17 @@ class Enemy {
   }
   shoot(dt, dist, D) {
     if (this.reloadT > 0) return;
-    const react = (this.boss ? 0.45 : 0.75) * D.react + dist * 0.006;
+    const K = this.kit;
+    const react = (this.boss ? 0.45 : 0.75) * D.react + dist * 0.006 + K.react;
     if (this.aimT < react) return;
     if (Math.abs(angDiff(this.yaw, this.yawT)) > 0.3) return;
     this.shotCD -= dt;
     if (this.burst > 0) {
-      if (this.shotCD <= 0) { this.fire(dist, D); this.burst--; this.shotCD = 0.1 + rnd(0, 0.05); if (--this.ammo <= 0) { this.ammo = this.magSize; this.reloadT = rnd(2.0, 2.8); this.burst = 0; this.peekT = 0; enemyShout(this, 'reload'); } }
+      if (this.shotCD <= 0) { this.fire(dist, D); this.burst--; this.shotCD = rnd(K.gap[0], K.gap[1]); if (--this.ammo <= 0) { this.ammo = this.magSize; this.reloadT = rnd(K.rl[0], K.rl[1]); this.burst = 0; this.peekT = 0; enemyShout(this, 'reload'); } }
     } else {
       this.burstPause -= dt;
-      if (this.burstPause <= 0) { this.burst = (this.boss ? 4 : 2) + Math.floor(Math.random() * (this.boss ? 5 : 4)); this.burstPause = rnd(0.45, 1.3) * (dist > 40 ? 1.4 : 1); }
+      // the marksman's next shot waits for shotCD (single deliberate shots); the others fire bursts
+      if (this.burstPause <= 0 && this.shotCD <= 0) { this.burst = K.burst[0] + Math.floor(Math.random() * (K.burst[1] - K.burst[0] + 1)); this.burstPause = rnd(K.pause[0], K.pause[1]) * (dist > 40 ? 1.4 : 1); }
     }
   }
   fire(dist, D) {
@@ -6224,7 +6311,7 @@ class Enemy {
     else if (T === LOCALT && Math.abs(PLAYER.lean) > 0.3) _tgt.set(T.eye.x, T.eye.y - (head ? 0.02 : 0.3), T.eye.z);   // leaning out: shoot at what sticks out
     else _tgt.set(T.pos.x, head ? T.eye.y - 0.02 : T.pos.y + T.h * 0.62, T.pos.z);
     _ed.subVectors(_tgt, mz).normalize();
-    const sig = (0.03 + dist * 0.00055) * (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * (1 + (this.suppress || 0) * 0.9) * (1 + (this.wound || 0) * 0.3);
+    const sig = (0.03 + dist * 0.00055) * (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * this.kit.spr * (1 + Math.max(0, dist - (this.kit.farFrom || 0)) * this.kit.far) * (1 + (this.suppress || 0) * 0.9) * (1 + (this.wound || 0) * 0.3);
     const g3 = () => (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.4;
     _ed.x += g3(); _ed.y += g3(); _ed.z += g3(); _ed.normalize();
     let tw = bulletcast(mz.x, mz.y, mz.z, _ed.x, _ed.y, _ed.z, 300);
@@ -6241,7 +6328,7 @@ class Enemy {
     }
     // contractor rifles (5.56-class) punch through thin wood / sheet metal too — same rules as the player's rounds
     if (tw < tp && tw !== Infinity && wc && !wc.water && D !== DIFF.easy) {
-      const kind = surfKind(wc), pen = penetrate(EPEN_DEF, mz, _ed, tw, kind);
+      const kind = surfKind(wc), pen = penetrate(this.kit.pen, mz, _ed, tw, kind);
       if (pen) {
         const show = STATE.mode === 'playing' && mz.distanceTo(camera.position) < 60;
         if (show) {
@@ -6260,7 +6347,7 @@ class Enemy {
     if (tp < tw && T.alive) {
       const hy = mz.y + _ed.y * tp;
       const isHead = leanHead || hy > T.pos.y + T.h - 0.24;
-      const amt = rnd(12, 18) * D.dmg * (this.boss ? 1.25 : 1) * keep;
+      const amt = rnd(this.kit.d[0], this.kit.d[1]) * D.dmg * (this.boss ? 1.25 : 1) * keep;
       if (T === LOCALT) { damagePlayer(amt, this.pos, 'bullet', isHead, this); if (keep < 1) coverPierceHUD(); }
       else netEvent('d', T.peer, Math.round(amt * 10) / 10, isHead ? 1 : 0, r2(this.pos.x), r2(this.pos.z));
     } else {
@@ -6274,7 +6361,7 @@ class Enemy {
         if (md < 1.6 && PLAYER.alive) { const right = _tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion); sfxWhiz((px * right.x + pz * right.z) / Math.max(md, 0.1)); STATE.suppress = Math.min(1, STATE.suppress + 0.35); addMissIndicator(mz, 'e' + this.idx); }
       }
     }
-    if (STATE.mode === 'playing') { spawnTracer(mz, _hp, 380, 0.02); enemyFlash(mz); sfxGun('ar', mz); }
+    if (STATE.mode === 'playing') { spawnTracer(mz, _hp, 380, 0.02); enemyFlash(mz, this.kit.id === 'smg' ? 0.75 : this.kit.id === 'dmr' ? 1.25 : 1); sfxGun(this.kit.snd, mz); }
     this.lastFireT = TIME;
     if (NET.hosting && NET.inRaid) netEvent('e', this.idx, r2(mz.x), r2(mz.y), r2(mz.z), r2(_hp.x), r2(_hp.y), r2(_hp.z));
   }
@@ -7237,7 +7324,7 @@ function dlogHit(kind, head, from, src, hp, ab) {
 }
 const RDIR8 = ['前方', '右前方', '右侧', '右后方', '后方', '左后方', '左侧', '左前方'];
 function rcDirName(a) { if (a == null) return ''; let i = Math.round(a / (Math.PI / 4)); i = ((i % 8) + 8) % 8; return RDIR8[i]; }
-function srcName(src) { return src && src.boss ? '指挥官「铁砧」' : '灰隼承包商'; }
+function srcName(src) { return src && src.kit ? src.kit.n : src && src.boss ? '指挥官「铁砧」' : '灰隼承包商'; }
 function buildRecap(kind) {
   const H = DLOG.hits, last = H[H.length - 1] || null;
   const recent = H.filter((h) => TIME - h.t < 12);
@@ -7267,6 +7354,8 @@ function buildRecap(kind) {
   if (R.dirA != null && Math.abs(R.dirA) > Math.PI * 0.62) T.push('致命一击来自背后：多看小地图和指南针，留意身后的脚步声。');
   if (R.headN >= 2 && R.headN >= R.hitN * 0.3) T.push(`被爆头 ${R.headN} 次：从掩体侧面探头、蹲下射击，减少头部暴露时间。`);
   if (R.dist != null && R.dist > 55 && last.kind === 'bullet') T.push('远距离被击倒：开阔地带不要停留，沿建筑和集装箱的阴影移动。');
+  if (k && k.kit && k.kit.id === 'dmr' && last.kind === 'bullet' && R.dist != null && R.dist > 22) T.push('被精确射手远距离点射：看到远处镜片的冷色反光就是他在瞄你，立刻离开他的视线，借掩体绕近再打。');
+  if (k && k.kit && k.kit.id === 'smg' && last.kind === 'bullet' && R.dist != null && R.dist < 15) T.push('冲锋手近距离火力很猛：别在拐角和他贴脸，拉开到 20 m 以外他就很难打中你。');
   if (R.foe != null && R.foe > 0 && R.foe <= 35) T.push(`对方只剩 ${R.foe}% 生命——差一点就赢了。先换好弹匣再探头。`);
   if (kind === 'fall') T.push('高处跳下超过约 4 m 会受伤，找梯子或楼梯下去。');
   if (!T.length) T.push('先观察再移动：利用掩体逐段推进，交火前确保弹匣是满的。');
@@ -8243,7 +8332,7 @@ function frame(now) {
   netUpdate(dt);
   if (!paused) {
     updateParticles(FX_ADD, dt); updateParticles(FX_SMOKE, dt);
-    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateDroppedGuns(dt);
+    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt);
   }
   syncDecals();
   // shader clocks
@@ -8301,7 +8390,7 @@ async function init() {
   { let mp = 160; try { const gl = renderer.getContext(); mp = clamp(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 160, 64, 320); } catch (e) { /* keep 160 */ }
     FX_ADD = makeParticleSystem(500, true, mp); FX_SMOKE = makeParticleSystem(420, false, mp); }
   buildAtmos();
-  buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildWeapons(); buildMapBase();
+  buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildGlints(); buildWeapons(); buildMapBase();
   for (const e of EXTRACTS) { const b = makeBeacon(e.x, e.z, e.y); b.visible = false; STATE.beacons[e.id] = b; }
   WEAPON.root.visible = false;
   applyQuality();
@@ -8320,7 +8409,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
@@ -8912,7 +9001,7 @@ function handleEvent(peer, r, e) {
       const en = ENEMIES[n(2) | 0];
       if (killer === NET.me) { PLAYER.kills++; if (head) PLAYER.heads++; if (en && en.boss) PLAYER.bossKills = (PLAYER.bossKills || 0) + 1; showHitmarker(head, true); sfxHit(head, true); }
       const kr = NET.remotes.get(killer);
-      killfeed(`${killer === NET.me ? WEAPON.cur.def.short : kr ? kr.nm : '队友'} ▸ ${en && en.boss ? '指挥官「铁砧」' : '灰隼承包商'}${head ? ' · 爆头' : ''}`);
+      killfeed(`${killer === NET.me ? WEAPON.cur.def.short : kr ? kr.nm : '队友'} ▸ ${en && en.kit ? en.kit.n : '灰隼承包商'}${head ? ' · 爆头' : ''}`);
       STATE.kills++;
       if (en && en.puppet && !en.dead) { en.ncode = 3; en.killHead = head; en.killFrom = killer === NET.me ? camera.position.clone() : kr ? kr.pos.clone() : null; }
       break;
@@ -8925,8 +9014,8 @@ function handleEvent(peer, r, e) {
     case 'e': { // host: enemy shot (visuals + near-miss)
       if (!fromHost || !NET.inRaid) break;
       _na.set(n(3), n(4), n(5)); _nb.set(n(6), n(7), n(8));
-      spawnTracer(_na, _nb, 380, 0.02); enemyFlash(_na); sfxGun('ar', _na);
       const en = ENEMIES[n(2) | 0]; if (en) en.lastFireT = TIME;
+      spawnTracer(_na, _nb, 380, 0.02); enemyFlash(_na); sfxGun(en && en.kit ? en.kit.snd : 'ar', _na);
       const dir = _tmpV.subVectors(_nb, _na); const L = dir.length(); if (L < 0.01) break; dir.divideScalar(L);
       const cx = camera.position.x - _na.x, cy = camera.position.y - _na.y, cz = camera.position.z - _na.z;
       const tt = clamp(cx * dir.x + cy * dir.y + cz * dir.z, 0, L);
