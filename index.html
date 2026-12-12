@@ -77,6 +77,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #detInd{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #detInd i{position:absolute;left:-12px;top:-7px;width:24px;height:13px;opacity:0;background:#f4efe6;clip-path:polygon(50% 0,100% 100%,78% 100%,50% 42%,22% 100%,0 100%);filter:drop-shadow(0 0 1.5px rgba(0,0,0,.95));will-change:transform,opacity}
 #detInd i.warn{background:#ffb23f}
+#sndVis{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#sndVis b{position:absolute;left:-13px;top:-13px;width:26px;height:26px;opacity:0;will-change:transform,opacity;transition:opacity .35s;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.95)) drop-shadow(0 0 3px rgba(0,0,0,.5))}
+#sndVis b i{position:absolute;inset:0;background:#ff8a5c;clip-path:polygon(50% 0,60% 32%,90% 14%,70% 42%,100% 50%,70% 58%,90% 86%,60% 68%,50% 100%,40% 68%,10% 86%,30% 58%,0 50%,30% 42%,10% 14%,40% 32%)}
+#sndVis b.step i{inset:3px 5px;background:none;clip-path:none}
+#sndVis b.step i::before,#sndVis b.step i::after{content:"";position:absolute;width:6px;height:11px;border-radius:50% 50% 45% 45%;background:#f1ece2}
+#sndVis b.step i::before{left:0;top:0}#sndVis b.step i::after{right:0;top:7px}
+#sndVis b em{position:absolute;left:50%;top:24px;transform:translateX(-50%);font:600 10px/1 var(--f-mono);color:#ffd2bd;white-space:nowrap;letter-spacing:.02em}
+#sndVis b.step em{display:none}
 #detInd i.spot{background:#ff4a3a}
 .tbtn.need{border-color:var(--amber);color:var(--amber);animation:needR 1.8s ease-in-out infinite}
 @keyframes needR{0%,100%{box-shadow:0 0 0 0 rgba(255,178,63,0)}50%{box-shadow:0 0 0 5px rgba(255,178,63,.28)}}
@@ -507,6 +515,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div id="killTag"></div><div id="armorTag"></div><div id="voxMk" aria-hidden="true"><b><span></span><em></em></b><b><span></span><em></em></b><b><span></span><em></em></b></div><div id="bodyTag">!  尸体被发现</div>
     <div id="dmgInd"></div>
     <div id="detInd" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="sndVis" aria-hidden="true"><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b></div>
     <div id="banner"><div class="big"></div><div class="small"></div></div>
     <div id="prompt" hidden></div>
     <div id="progress" hidden><div class="label">撤离中</div><div class="bar"><i></i></div></div>
@@ -691,6 +700,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
         <div class="field"><span class="fl">触屏辅助瞄准</span><div class="seg" id="aaSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
         <div class="field"><span class="fl">触屏自动开火</span><div class="seg" id="afSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div><div class="hint">准星压住已警觉的敌人时自动射击；未察觉的敌人需开镜才会自动开火（不暴露潜行）。</div></div>
         <div class="field"><span class="fl">动态分辨率</span><div class="seg" id="dynSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
+        <div class="field"><span class="fl">声音可视化</span><div class="seg" id="svSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div><div class="hint">准星周围显示看不见的枪声（橙色，带距离）和脚步声（白色）的方向，静音玩也能听声辨位。</div></div>
         <div class="field"><span class="fl">帧率显示</span><div class="seg" id="fpsSeg"><button data-v="1">显示</button><button data-v="0">隐藏</button></div></div>
       </div>
       <div class="field"><span class="fl">电脑操作方式</span>
@@ -729,7 +739,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -5509,7 +5519,7 @@ function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw, limp = 0)
   const lp = limp * clamp(vs / 0.7, 0, 1) * (1 - crouch), stR = Math.cos(ph0) > 0;
   s.walkPh = ph0 + dt * vs * 3.4 * (1 + lp * (stR ? 0.7 : -0.25));
   // a foot plants every half stride: other soldiers' steps are heard (distance, direction, cover, surface)
-  if (s.moveAmt > 0.3 && crouch < 0.98 && Math.floor(s.walkPh / Math.PI) !== Math.floor(ph0 / Math.PI)) sfxSoldierStep(s.root.position, vs, crouch);
+  if (s.moveAmt > 0.3 && crouch < 0.98 && Math.floor(s.walkPh / Math.PI) !== Math.floor(ph0 / Math.PI)) sfxSoldierStep(s.root.position, vs, crouch, s.sndKey);
   const fwdV = (-Math.sin(yaw) * vx - Math.cos(yaw) * vz) >= -0.2 ? 1 : -1;
   const sw = Math.sin(s.walkPh) * 0.6 * s.moveAmt * fwdV, cr = crouch;
   s.thL.rotation.x = lerp(sw, 1.25, cr); s.thR.rotation.x = lerp(-sw * (1 - 0.45 * lp), 0.2, cr);
@@ -5585,12 +5595,14 @@ function animateCrumple(e, dt) {
 }
 // enemy / teammate footsteps. Loudness from speed (sprint carries ~25 m, walk ~10 m, crouch-walk ~4 m), muffled through walls
 const STEPS = { on: true, n: 0, muff: 0, last: 0 };
-function sfxSoldierStep(pos, vs, crouch) {
-  if (!STEPS.on || !AU.ctx || STATE.mode !== 'playing' || !PLAYER.alive) return;
+function sfxSoldierStep(pos, vs, crouch, key) {
+  if (!STEPS.on || STATE.mode !== 'playing' || !PLAYER.alive) return;
   const loud = clamp((vs - 0.3) / 3.6, 0.12, 1) * (1 - crouch * 0.7);
   const R = 4 + 22 * loud;
   const dx = pos.x - camera.position.x, dz = pos.z - camera.position.z, dy = pos.y - camera.position.y;
   const d2 = dx * dx + dy * dy + dz * dz; if (d2 > R * R) return;
+  if (key) soundPing(key, 'step', pos, Math.sqrt(d2), R);
+  if (!AU.ctx) return;
   const ctx = AU.ctx, t = ctx.currentTime;
   if (t - STEPS.last < 0.035) return; // many soldiers at once: never stack more than ~28 steps a second
   STEPS.last = t;
@@ -5845,7 +5857,7 @@ class Enemy {
     // puppet (co-op client) targets
     this.puppet = false; this.npos = new V3(x, y, z); this.nyaw = this.yaw; this.ncode = 0; this.naim = 0.75;
     const s = buildSoldier(this.boss ? 'b' : 'n', this.kit.geo);
-    this.s = s; this.root = s.root; this.thL = s.thL; this.shL = s.shL; this.thR = s.thR; this.shR = s.shR; this.upper = s.upper; this.arms = s.arms;
+    s.sndKey = 'f' + this.idx; this.s = s; this.root = s.root; this.thL = s.thL; this.shL = s.shL; this.thR = s.thR; this.shR = s.shR; this.upper = s.upper; this.arms = s.arms;
     this.muzzleLocal = new V3(...this.kit.mz);
     this.root.position.copy(this.pos);
     scene.add(this.root);
@@ -6361,7 +6373,7 @@ class Enemy {
         if (md < 1.6 && PLAYER.alive) { const right = _tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion); sfxWhiz((px * right.x + pz * right.z) / Math.max(md, 0.1)); STATE.suppress = Math.min(1, STATE.suppress + 0.35); addMissIndicator(mz, 'e' + this.idx); }
       }
     }
-    if (STATE.mode === 'playing') { spawnTracer(mz, _hp, 380, 0.02); enemyFlash(mz, this.kit.id === 'smg' ? 0.75 : this.kit.id === 'dmr' ? 1.25 : 1); sfxGun(this.kit.snd, mz); }
+    if (STATE.mode === 'playing') { spawnTracer(mz, _hp, 380, 0.02); enemyFlash(mz, this.kit.id === 'smg' ? 0.75 : this.kit.id === 'dmr' ? 1.25 : 1); sfxGun(this.kit.snd, mz); soundPing('g' + this.idx, 'gun', mz, mz.distanceTo(camera.position), SNDVIS.gunR); }
     this.lastFireT = TIME;
     if (NET.hosting && NET.inRaid) netEvent('e', this.idx, r2(mz.x), r2(mz.y), r2(mz.z), r2(_hp.x), r2(_hp.y), r2(_hp.z));
   }
@@ -6755,6 +6767,73 @@ function detectionHUD() {
     el.style.opacity = op.toFixed(2);
     el.style.transform = `rotate(${a.toFixed(3)}rad) translateY(${-R}px) scale(${sc.toFixed(2)})`;
   }
+}
+// sound visualisation: most phone players play muted, so unseen gunfire (orange burst + distance) and footsteps (white prints)
+// get a small marker on a ring round the crosshair pointing to where the sound came from. Sources already on screen and in plain
+// sight are not marked (no clutter over a fight you can see). One marker per source, at most six, gunfire first, then nearest.
+const SNDVIS = { on: true, gunR: 110, els: null, st: null, src: new Map(), n: 0, shown: 0, v: new THREE.Vector3() };
+function soundPing(key, kind, pos, dist, R) {
+  if (!SNDVIS.on || SETTINGS.sndVis === false || STATE.mode !== 'playing' || !PLAYER.alive || dist > R) return;
+  let s = SNDVIS.src.get(key);
+  // already marked recently: just refresh (no extra ray)
+  if (s && s.kind === kind && TIME - s.chk < 0.3) { s.t = TIME; s.x = pos.x; s.z = pos.z; s.d = dist; s.k = Math.max(s.k * 0.8, 1 - dist / R); return; }
+  // in view and in plain sight → the player can already see it
+  const v = SNDVIS.v.copy(pos).project(camera);
+  const onScr = v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.92;
+  if (onScr && dist < 70 && losClear(camera.position.x, camera.position.y, camera.position.z, pos.x, pos.y + (kind === 'step' ? 0.9 : 0), pos.z)) { if (s) SNDVIS.src.delete(key); return; }
+  if (!s || (s.kind === 'step' && kind === 'gun')) { s = { kind, t0: TIME }; SNDVIS.src.set(key, s); }
+  else if (s.kind === 'gun' && kind === 'step' && TIME - s.t < 1.2) return; // keep the gunfire marker
+  s.kind = kind; s.t = TIME; s.chk = TIME; s.x = pos.x; s.z = pos.z; s.d = dist; s.k = 1 - dist / R; SNDVIS.n++;
+}
+function sndVisClear() { SNDVIS.src.clear(); if (SNDVIS.els) SNDVIS.els.forEach((el, i) => { el.style.opacity = '0'; SNDVIS.st[i] = ''; }); SNDVIS.shown = 0; }
+function sndVisUpdate() {
+  if (!SNDVIS.els) { const c = $('sndVis'); if (!c) return; SNDVIS.els = [...c.children]; SNDVIS.st = SNDVIS.els.map(() => ''); }
+  const P = PLAYER, list = [];
+  const live = P.alive && STATE.mode === 'playing' && SETTINGS.sndVis !== false;
+  for (const [k, s] of SNDVIS.src) {
+    const hold = s.kind === 'gun' ? 1.6 : 0.9;
+    if (!live || TIME - s.t > hold || TIME < s.t0) { SNDVIS.src.delete(k); continue; }
+    list.push(s);
+  }
+  list.sort((a, b) => (a.kind === b.kind ? a.d - b.d : a.kind === 'gun' ? -1 : 1));
+  const R = clamp(innerHeight * 0.3, 104, 132), head = -P.yaw;
+  // HUD panels / touch buttons near the ring (measured once a second): a marker that would sit on one slides inward
+  if (!SNDVIS.rects || TIME - SNDVIS.rT > 1 || TIME < SNDVIS.rT) {
+    SNDVIS.rT = TIME; SNDVIS.rects = [];
+    const cx = innerWidth / 2, cy = innerHeight / 2;
+    for (const el of document.querySelectorAll('#touch .tbtn, #vitals, #topLeft, #weaponInfo, #minimapWrap, #compass')) {
+      if (el.hidden) continue; const q = el.getBoundingClientRect(); if (q.width < 2 || q.height < 2) continue;
+      if (q.right < cx - R - 40 || q.left > cx + R + 40 || q.bottom < cy - R - 40 || q.top > cy + R + 50) continue;
+      SNDVIS.rects.push([q.left - cx - 3, q.top - cy - 3, q.right - cx + 3, q.bottom - cy + 3]);
+    }
+  }
+  let shown = 0;
+  for (let i = 0; i < SNDVIS.els.length; i++) {
+    const el = SNDVIS.els[i], s = list[i];
+    if (!s) { if (SNDVIS.st[i]) { SNDVIS.st[i] = ''; el.style.opacity = '0'; } continue; }
+    shown++;
+    const hold = s.kind === 'gun' ? 1.6 : 0.9, age = TIME - s.t;
+    const a = Math.atan2(s.x - P.pos.x, -(s.z - P.pos.z)) - head;
+    const op = (0.45 + 0.55 * clamp(s.k, 0, 1)) * (age > hold - 0.4 ? (hold - age) / 0.4 : 1);
+    const sc = s.kind === 'gun' ? 0.8 + 0.35 * clamp(s.k, 0, 1) : 0.75 + 0.3 * clamp(s.k, 0, 1);
+    const cls = s.kind === 'step' ? 'step' : '', txt = s.kind === 'gun' ? Math.round(s.d) + 'm' : '';
+    const key = cls + Math.round(a * 60) + '|' + SNDVIS.rT.toFixed(1) + '|' + Math.round(op * 20) + '|' + Math.round(sc * 20) + '|' + txt;
+    if (key === SNDVIS.st[i]) continue; SNDVIS.st[i] = key;
+    if (el.className !== cls) el.className = cls;
+    const em = el.lastChild; if (em.textContent !== txt) em.textContent = txt;
+    el.style.opacity = op.toFixed(2);
+    // position on the ring, icon kept upright
+    const sx = Math.sin(a), sy = -Math.cos(a), hw = 13 * sc, lab = txt ? 22 : 0;
+    let r = R;
+    for (; r > 54; r -= 5) {
+      const x = sx * r, y = sy * r, l = x - Math.max(hw, lab ? 16 : 0), rr = x + Math.max(hw, lab ? 16 : 0), t = y - hw, bt = y + hw + (lab ? 12 : 0);
+      let hit = false;
+      for (const B of SNDVIS.rects) if (l < B[2] && B[0] < rr && t < B[3] && B[1] < bt) { hit = true; break; }
+      if (!hit) break;
+    }
+    el.style.transform = `translate(${(sx * r).toFixed(1)}px,${(sy * r).toFixed(1)}px) scale(${sc.toFixed(2)})`;
+  }
+  SNDVIS.shown = shown;
 }
 // reload progress ring around the crosshair (phones: no need to read the small weapon panel)
 const RR = { el: null, fg: null, on: false, last: -1 };
@@ -7160,6 +7239,7 @@ function updateHUD(dt) {
     el.style.transform = `rotate(${a}rad)`;
   }
   detectionHUD();
+  sndVisUpdate();
   lootMarkers(dt);
   voxUpdate();
   drawTeamHUD();
@@ -7799,7 +7879,7 @@ function openSettings() {
   initAudio();
   $('settingsPanel').hidden = false;
   segSet('qualSeg', SETTINGS.quality); $('qualHint').textContent = QUALITY[SETTINGS.quality].hint;
-  segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('aaSeg', SETTINGS.aimAssist !== false ? 1 : 0); segSet('afSeg', SETTINGS.autoFire !== false ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0);
+  segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('aaSeg', SETTINGS.aimAssist !== false ? 1 : 0); segSet('afSeg', SETTINGS.autoFire !== false ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0); segSet('svSeg', SETTINGS.sndVis !== false ? 1 : 0);
   segSet('ctrlSeg', SETTINGS.ctrl); $('ctrlHint').textContent = CTRL_HINT[SETTINGS.ctrl] || '';
   for (const [id, k, f] of [['sSens', 'sens', (v) => v.toFixed(2)], ['sTouch', 'touchSens', (v) => v.toFixed(2)], ['sFov', 'fov', (v) => v | 0], ['sVol', 'volume', (v) => Math.round(v * 100) + '%']]) {
     $(id).value = SETTINGS[k]; $(id + 'V').textContent = f(SETTINGS[k]);
@@ -7815,6 +7895,7 @@ $('afSeg').addEventListener('click', (e) => { const b = e.target.closest('button
 $('dynSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.dynRes = b.dataset.v === '1'; saveSettings(); segSet('dynSeg', b.dataset.v); if (!SETTINGS.dynRes) setDynRes(1); });
 const CTRL_HINT = { mouse: '鼠标转视角，左键射击，右键瞄准。', keys: '不需要鼠标：方向键转视角（鼠标灵敏度滑块同时控制转速），J 射击，K 瞄准，菜单用方向键 + 回车。' };
 $('ctrlSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.ctrl = b.dataset.v; saveSettings(); segSet('ctrlSeg', b.dataset.v); $('ctrlHint').textContent = CTRL_HINT[b.dataset.v]; if (SETTINGS.ctrl === 'keys') releasePointer(); sfxUI(); });
+$('svSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.sndVis = b.dataset.v === '1'; saveSettings(); segSet('svSeg', b.dataset.v); if (!SETTINGS.sndVis) sndVisClear(); });
 $('fpsSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.showFps = b.dataset.v === '1'; saveSettings(); segSet('fpsSeg', b.dataset.v); $('fps').hidden = !SETTINGS.showFps; });
 const openHelp = () => { $('help').hidden = false; sfxUI(); };
 $('btnHelp').addEventListener('click', openHelp); $('btnHelp2').addEventListener('click', openHelp);
@@ -8409,7 +8490,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
@@ -9015,7 +9096,7 @@ function handleEvent(peer, r, e) {
       if (!fromHost || !NET.inRaid) break;
       _na.set(n(3), n(4), n(5)); _nb.set(n(6), n(7), n(8));
       const en = ENEMIES[n(2) | 0]; if (en) en.lastFireT = TIME;
-      spawnTracer(_na, _nb, 380, 0.02); enemyFlash(_na); sfxGun(en && en.kit ? en.kit.snd : 'ar', _na);
+      spawnTracer(_na, _nb, 380, 0.02); enemyFlash(_na); sfxGun(en && en.kit ? en.kit.snd : 'ar', _na); soundPing('g' + (n(2) | 0), 'gun', _na, _na.distanceTo(camera.position), SNDVIS.gunR);
       const dir = _tmpV.subVectors(_nb, _na); const L = dir.length(); if (L < 0.01) break; dir.divideScalar(L);
       const cx = camera.position.x - _na.x, cy = camera.position.y - _na.y, cz = camera.position.z - _na.z;
       const tt = clamp(cx * dir.x + cy * dir.y + cz * dir.z, 0, L);
