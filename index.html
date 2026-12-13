@@ -1392,6 +1392,34 @@ function mat(opts, kind = 'static', grime = 1) {
   ALLMATS.push(m);
   return m;
 }
+// v41 overhead wires: the cables are 3.2 cm tubes and the renderer has no AA, so beyond ~15 m they fell between
+// pixels and broke up into flickering dashes ("- - -") across the phone sky. The vertex shader now pushes each tube
+// vertex out along its normal so the cable is never thinner than ~1.1 drawing-buffer pixels (perspective cameras
+// only; the ortho minimap is untouched), and the colour is lifted toward a soft grey in proportion to how much it
+// was widened (a stand-in for AA coverage), so a far wire reads as a thin, steady, faint line instead of a heavy black one.
+const WIRE_U = { value: 800 }, WIRE_R = 0.016, WIRE = { on: true };
+function patchWire(m) {
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    base(sh, r);
+    sh.uniforms.uWireH = WIRE_U;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uWireH;\nvarying float vWireCov;')
+      .replace('#include <project_vertex>', `vWireCov = 1.0;
+        if (projectionMatrix[2][3] < -0.5) {
+          vec3 wpW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          float pxW = 2.0 * distance(wpW, cameraPosition) / (projectionMatrix[1][1] * uWireH);
+          float rW = max(${WIRE_R}, pxW * 0.55);
+          transformed += normalize(objectNormal) * (rW - ${WIRE_R});
+          vWireCov = ${WIRE_R} / rW;
+        }
+        #include <project_vertex>`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vWireCov;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.34, 0.35, 0.36), diffuseColor.rgb, clamp(0.25 + vWireCov, 0.0, 1.0));');
+  };
+  m.customProgramCacheKey = () => 'static-sky-g0-wire';
+}
 const MAT = {};
 const MATSCALE = {};
 function buildMaterials() {
@@ -1413,6 +1441,7 @@ function buildMaterials() {
   MAT.sand = mat({ ...set(TEX.sand, 0.9), vertexColors: true, roughness: 1, metalness: 0, metalnessMap: null }, 'static', 0.6); MATSCALE.sand = 3.5;
   MAT.rock = mat({ ...set(TEX.stone, 1.3), vertexColors: true, roughness: 1, metalness: 0, metalnessMap: null, flatShading: true }, 'static', 0.3); MATSCALE.rock = 3.2;
   MAT.cable = mat({ color: 0x111111, roughness: 0.6, metalness: 0, vertexColors: true }, 'static', 0); MATSCALE.cable = 1;
+  patchWire(MAT.cable);
   MAT.palm = mat({ map: TEX.palm, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, metalness: 0, vertexColors: true }, 'static', 0); MATSCALE.palm = 1;
   MAT.glass = mat({ color: 0x1a2328, roughness: 0.18, metalness: 0.9, vertexColors: true }); MATSCALE.glass = 1;
   MAT.lamp = mat({ color: 0x222222, emissive: 0xffd7a0, emissiveIntensity: 7, roughness: 0.4, vertexColors: true }); MATSCALE.lamp = 1;
@@ -8395,6 +8424,7 @@ function frame(now) {
   // orbit) renders at 30 fps, 15 fps under a full overlay (armory, settings, help), and a solo pause (frozen scene) at 4 fps.
   // phone turned to portrait: the opaque 请横置手机 screen covers everything, so a solo raid pauses (enemies used to
   // keep shooting behind it) and nothing but that screen needs drawing until the phone is turned back.
+  WIRE_U.value = WIRE.on ? Math.max(1, innerHeight * basePR() * drScale) : 1e9;
   const _portrait = PORTRAIT_MQ && PORTRAIT_MQ.matches;
   if (_portrait && STATE.mode === 'playing' && !STATE.coopPause) pause();
   const _still = STATE.mode === 'paused' || STATE.mode === 'menu' || STATE.mode === 'result';
@@ -8495,7 +8525,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
