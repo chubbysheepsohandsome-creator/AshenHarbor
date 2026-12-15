@@ -3587,10 +3587,33 @@ function groundAt(x, z, fromY) {
 const EFLASH = [];
 function buildEnemyFlashes() {
   const m = new THREE.SpriteMaterial({ map: TEX.flash, color: new THREE.Color(3, 2.2, 1.3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-  for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(m); s.visible = false; s.scale.set(0.5, 0.5, 0.5); scene.add(s); NOAO.push(s); EFLASH.push({ s, t: 0 }); }
+  for (let i = 0; i < 12; i++) {
+    const s = new THREE.Sprite(m); s.visible = false; s.scale.set(0.5, 0.5, 0.5); scene.add(s); NOAO.push(s);
+    const F = { s, t: 0, k: 0.5, shown: false };
+    // distance floor per camera (main view, scope): a far flash never shrinks below EFL.minFrac of the view height
+    s.onBeforeRender = (r, sc, cam) => { const k = eflashSize(F.k, s.position.distanceTo(cam.position), cam); if (k !== s.scale.x) { s.scale.set(k, k, k); s.updateMatrixWorld(); } };
+    EFLASH.push(F);
+  }
+}
+// enemy muzzle flashes you can actually spot on a phone (ashen-v43). Before: a 0.35-0.6 m sprite for 0.05 s — past ~40 m it was
+// 2-4 px, and at <= 20 fps (dt clamps to 0.05) it was hidden before it was ever drawn. Now: every flash is drawn for >= 1 frame,
+// its on-screen size never drops below ~11 CSS px (core ~4 px, still a point, x7 at most), and a faint grey puff of muzzle
+// smoke drifts off (shared FX_SMOKE points: no new draw call).
+const EFL = { on: true, minFrac: 11 / 390, maxMul: 7, smoke: true, n: 0 };
+function eflashSize(k, d, cam) {
+  if (!EFL.on || !cam.isPerspectiveCamera) return k;
+  const viewH = 2 * d * Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1);
+  return Math.min(Math.max(k, viewH * EFL.minFrac), k * EFL.maxMul);
 }
 let eflashIdx = 0;
-function enemyFlash(p, sz = 1) { const F = EFLASH[eflashIdx]; eflashIdx = (eflashIdx + 1) % EFLASH.length; F.s.position.copy(p); F.t = 0.05; F.s.visible = true; F.s.material.rotation = Math.random() * 6; const k = rnd(0.35, 0.6) * sz; F.s.scale.set(k, k, k); }
+function enemyFlash(p, sz = 1) {
+  const F = EFLASH[eflashIdx]; eflashIdx = (eflashIdx + 1) % EFLASH.length; EFL.n++;
+  F.s.position.copy(p); F.t = 0.05; F.shown = false; F.s.visible = true; F.s.material.rotation = Math.random() * 6; const k = rnd(0.35, 0.6) * sz; F.k = k; F.s.scale.set(k, k, k);
+  if (EFL.on && EFL.smoke && FX_SMOKE && Math.random() < 0.7) {
+    const c = MAP_ID === 'desert' ? [0.62, 0.58, 0.52] : [0.56, 0.57, 0.58];
+    emit(FX_SMOKE, { life: rnd(0.5, 0.9), x: p.x, y: p.y, z: p.z, vx: rnd(-0.3, 0.3), vy: rnd(0.25, 0.6), vz: rnd(-0.3, 0.3), s0: 0.08 * sz, s1: rnd(0.3, 0.45) * sz, r: c[0], g: c[1], b: c[2], a: 0.3, drag: 2.2 });
+  }
+}
 // 精确射手 scope glint: a soft cold sparkle on the lens while a marksman with sight of you is lining up — a phone-readable warning
 // (only toward you, only past 16 m, never strobing: a gentle size breathe; up to 3 at once, 3 extra sprites at most)
 const GLINT = { list: [], on: true, shown: 0, freeze: false };
@@ -3632,7 +3655,7 @@ function updateGlints(dt) {
     sp.visible = true; GLINT.shown++;
   }
 }
-function updateEnemyFlashes(dt) { for (const F of EFLASH) if (F.s.visible) { F.t -= dt; if (F.t <= 0) F.s.visible = false; } }
+function updateEnemyFlashes(dt) { for (const F of EFLASH) if (F.s.visible) { F.t -= dt; if (F.t <= 0 && (F.shown || !EFL.on)) F.s.visible = false; F.shown = true; } }
 
 // extraction beacons
 function makeBeacon(x, z, y = 0) {
@@ -8571,7 +8594,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
