@@ -5657,7 +5657,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 // synthesized voice + a small subtitle over the shouter (or at the screen side, with an arrow, when he is out of view)
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
-    flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'] },
+    flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'] },
   C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
@@ -5670,7 +5671,7 @@ function enemyShout(e, kind, delay = 0) {
 }
 function voxSay(e, kind) {
   if (e.dead || STATE.mode !== 'playing') return false;
-  if (TIME - VOX.lastT < 0.55 && kind !== 'nade') return false;
+  if (TIME - VOX.lastT < 0.55 && kind !== 'nade' && kind !== 'fall') return false;
   const lines = VOX.L[kind]; if (!lines) return false;
   // one line per shouter at a time; at most three on screen (oldest goes)
   for (let i = VOX.live.length - 1; i >= 0; i--) if (VOX.live[i].e === e) VOX.live.splice(i, 1);
@@ -5864,6 +5865,22 @@ const EKITS = {
 };
 // deterministic from the roster index so co-op clients build the same guns and play the same sounds
 const kitFor = (idx, boss) => EKITS[boss ? 'boss' : idx % 6 === 1 ? 'dmr' : idx % 3 === 2 ? 'smg' : 'ar'];
+// squad morale: losing squadmates close by (or being badly hurt when one falls) can break a contractor's nerve —
+// he shouts, sprints to cover further from the shooter and stays cautious for a while instead of trading shots to the last man
+const FALL = { on: true, n: 0, log: [] };
+function moraleHit(dead, shooter) {
+  if (!FALL.on) return;
+  for (const e of ENEMIES) {
+    if (e === dead || e.dead || e.puppet || e.boss || e.guard || e.fellBack) continue;
+    const d = e.pos.distanceTo(dead.pos); if (d > 24) continue;
+    e.losses = (e.losses || []).filter((t) => TIME - t < 10); e.losses.push(TIME);
+    const near = d < 8, hurt = e.hp < e.maxHp * 0.45;
+    const want = e.losses.length >= 2 || (hurt && near);
+    if (!want || e.state !== 'combat' && e.state !== 'investigate') continue;
+    if (Math.random() > (e.losses.length >= 3 ? 0.95 : 0.7)) continue;
+    e.fallWant = TIME + 0.35 + Math.random() * 0.5; e.fallAsk = TIME; e.fallFrom = shooter && shooter.pos ? shooter : e.tgt;
+  }
+}
 class Enemy {
   constructor(x, y, z, group, opts = {}) {
     this.idx = ENEMIES.length; this.id = this.idx;
@@ -5959,6 +5976,7 @@ class Enemy {
     // and they go and check the body instead of the shooter's exact spot
     const quiet = this.tdKill || (shooter === LOCALT ? !!(WEAPON.cur && WEAPON.cur.def.snd === 'sup') : !!shooter.sup);
     if (quiet) quietKillAlert(this); else { alertNear(this.pos, 26, shooter.pos); markBodySeen(this, 26); }
+    moraleHit(this, shooter);
     if (!quiet) { let nb = null, nd = 22; for (const e of ENEMIES) { if (e === this || e.dead || e.puppet) continue; const dd = e.pos.distanceTo(this.pos); if (dd < nd) { nd = dd; nb = e; } } if (nb) enemyShout(nb, 'down', 0.55); }
   }
   // patrols that come across a fallen squadmate (in view, line of sight) raise the alarm and search around the body
@@ -6085,10 +6103,16 @@ class Enemy {
       if (this.healT > 0) { this.healT -= dt; this.crouchWant = true; if (this.healT <= 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.45); }
       else if (!this.healed && this.hp < this.maxHp * 0.35 && !this.canSee && lostFor > 1.2) { this.healed = true; this.healT = 3.8; this.peeking = false; enemyShout(this, 'heal'); }
       if (this.reloadT > 0) this.reloadT -= dt;
+      if (this.fallWant && TIME >= this.fallWant && TIME - this.fallAsk < 6 && T && !this.fellBack) {
+        const F = this.findFallback(this.fallFrom && targets.includes(this.fallFrom) ? this.fallFrom : T);
+        if (F) { this.fellBack = true; this.cover = F; this.coverT = 7; this.fallT = TIME; this.peeking = false; this.voxT = -99; enemyShout(this, 'fall'); FALL.n++; FALL.log.push({ idx: this.idx, t: TIME, x: F.x, z: F.z });this.fallWant = 0; }
+        else this.fallWant += 0.5;   // nowhere to go yet: look again shortly (the request lapses after 6 s)
+      }
+      const falling = this.cover && this.cover.fall && TIME - this.fallT < 9;
       const sees = this.canSee || TIME - this.spotT < 0.35;
       // pick (or re-pick) cover: on entering combat, after being hit or pinned, or when the spot became exposed
       this.coverT -= dt;
-      if (!this.guard && !this.boss && this.coverT <= 0) {
+      if (!this.guard && !this.boss && this.coverT <= 0 && !falling) {
         this.coverT = rnd(2.5, 4);
         const exposed = this.cover && losClear(T.eye.x, T.eye.y, T.eye.z, this.cover.x, this.pos.y + 0.8, this.cover.z);
         if (!this.cover || exposed || TIME - this.hurtT < 1.5) this.cover = this.findCover(T, this.reloadT > 0 || TIME - this.hurtT < 1.5 || this.suppress > 0.6);
@@ -6097,14 +6121,15 @@ class Enemy {
       this.yawT = sees ? Math.atan2(-(T.pos.x - this.pos.x), -(T.pos.z - this.pos.z)) : Math.atan2(-(this.lastKnown.x - this.pos.x), -(this.lastKnown.z - this.pos.z));
       if (cv && cvD > 0.7) {
         // run to cover; only shoot on the move when nearly there
-        toward(cv.x, cv.z, this.suppress > 0.3 || TIME - this.hurtT < 2 ? 4.4 : 3.6);
+        toward(cv.x, cv.z, falling ? 4.7 : this.suppress > 0.3 || TIME - this.hurtT < 2 ? 4.4 : 3.6);
         this.crouchWant = false;
-        if (sees) { this.lostT = 0; this.aimT += dt * 0.5; if (cvD < 4) this.shoot(dt, distP, D); }
+        if (falling) { this.yawT = Math.atan2(-mvx, -mvz); this.aimT = Math.max(0, this.aimT - dt); if (sees) this.lostT = 0; }
+        else if (sees) { this.lostT = 0; this.aimT += dt * 0.5; if (cvD < 4) this.shoot(dt, distP, D); }
         else { this.lostT += dt * 0.5; }
       } else if (cv) {
         // in cover: duck, pop up, fire a few bursts, duck again (stay down while reloading)
         this.peekT -= dt;
-        if (this.peekT <= 0) { this.peeking = !this.peeking && this.reloadT <= 0; this.peekT = this.peeking ? rnd(1.1, 2.4) : rnd(0.7, 1.6) * (1 + this.suppress * 1.5); }
+        if (this.peekT <= 0) { this.peeking = !this.peeking && this.reloadT <= 0; this.peekT = this.peeking ? rnd(1.1, 2.4) * (falling ? 0.6 : 1) : rnd(0.7, 1.6) * (1 + this.suppress * 1.5) * (falling ? 2.2 : 1); }
         if (!cv.peek || this.reloadT > 0) this.peeking = false;
         this.crouchWant = !this.peeking;
         if (this.healT > 0) { this.peeking = false; this.crouchWant = true; }
@@ -6236,6 +6261,27 @@ class Enemy {
       if (!peek && !allowFull) continue;
       const sc = rad * 1.3 + (peek ? 0 : 5) + Math.abs(dT - this.kit.pref) * 0.12 - (this.role === 'flank' ? Math.abs(Math.sin(a - Math.atan2(T.pos.x - this.pos.x, T.pos.z - this.pos.z))) * 2 : 0);
       if (sc < bs) { bs = sc; best = { x, z, peek }; }
+    }
+    return best;
+  }
+  // fall-back spot: hidden from the threat, clearly further away from it, reachable on the same level
+  findFallback(T) {
+    const ex = T.eye.x, ey = T.eye.y, ez = T.eye.z, by = this.pos.y;
+    const dT0 = Math.hypot(this.pos.x - T.pos.x, this.pos.z - T.pos.z), away = Math.atan2(this.pos.z - T.pos.z, this.pos.x - T.pos.x);
+    let best = null, bs = Infinity;
+    for (const rad of [7, 10, 13, 17]) for (let i = 0; i < 11; i++) {
+      const a = away + (i / 10 - 0.5) * 2.4;
+      const x = this.pos.x + Math.cos(a) * rad, z = this.pos.z + Math.sin(a) * rad;
+      const dT = Math.hypot(x - T.pos.x, z - T.pos.z);
+      if (dT < dT0 + 5) continue;
+      if (!coverFree(x, z, 0.45, by + 0.05, by + 1.7)) continue;
+      if (Math.abs(groundAt(x, z, by + 0.5) - by) > 0.4) continue;
+      if (losClear(ex, ey, ez, x, by + 0.8, z)) continue;
+      // the run there must not go through a wall
+      if (!losClear(this.pos.x, by + 0.5, this.pos.z, x, by + 0.5, z) || !losClear(this.pos.x, by + 1.2, this.pos.z, x, by + 1.2, z)) continue;
+      const peek = losClear(ex, ey, ez, x, by + 1.62, z);
+      const sc = rad * 0.6 - (dT - dT0) * 0.25 + (peek ? 0 : 1.5) + Math.abs(a - away) * 0.8;
+      if (sc < bs) { bs = sc; best = { x, z, peek, fall: true }; }
     }
     return best;
   }
@@ -8525,7 +8571,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
