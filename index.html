@@ -186,6 +186,12 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 #tJump.mt{border-color:#7fe0a8;color:#9cf0bf;background:rgba(40,120,80,.32);box-shadow:0 0 0 2px rgba(127,224,168,.3)}
 #tInteract.show{display:flex;border-color:var(--signal);color:var(--signal)}
 #tTakedown{display:none;width:64px!important;height:64px!important}
+#tNadeX{display:none;width:52px!important;height:52px!important;flex-direction:column;gap:0;border-color:rgba(255,120,90,.7);color:#ffd2c4;background:rgba(40,10,6,.5)}
+#tNadeX.show{display:flex}#tNadeX svg{width:46%;height:46%;stroke-width:2.2}#tNadeX b{font-size:10px;font-weight:600;line-height:1;margin-top:1px}
+#tNadeX.over{background:rgba(200,60,40,.55);border-color:#ff9a80;box-shadow:0 0 0 3px rgba(255,110,80,.25)}
+#nadeHint{position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);padding:3px 10px;border-radius:8px;background:rgba(8,10,12,.5);color:#ffc277;font-family:var(--f-body);font-size:12.5px;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+#nadeHint.near{color:#ffb4a0;background:rgba(70,14,8,.6)}
+body.naim #prompt,body.naim #tInteract,body.naim #tTakedown{visibility:hidden}
 #tTakedown.show{display:flex;border-color:#ff8a5c;color:#ffc2a8;background:rgba(58,16,8,.55);box-shadow:0 0 0 3px rgba(255,138,92,.22)}
 #tTakedown svg{width:58%;height:58%;stroke-width:1.8}
 #prompt .td{color:#ff9f7a;font-weight:600}
@@ -520,6 +526,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <div id="sndVis" aria-hidden="true"><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b></div>
     <div id="banner"><div class="big"></div><div class="small"></div></div>
     <div id="prompt" hidden></div>
+    <div id="nadeHint" hidden></div>
     <div id="progress" hidden><div class="label">撤离中</div><div class="bar"><i></i></div></div>
     <div id="sprintTag">冲刺</div>
     <div id="killfeed"></div>
@@ -556,6 +563,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <button aria-label="切枪" class="tbtn s" id="tSwap" style="right:calc(214px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/></svg></button>
     <button aria-label="治疗" class="tbtn s" id="tHeal" style="right:calc(270px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/></svg></button>
     <button aria-label="绷带" class="tbtn s" id="tBand" style="right:calc(326px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 15l10-10 4 4-10 10z"/><path d="M9 11l1 1M11 9l1 1M13 13l-1-1"/></svg></button>
+    <button aria-label="取消投掷" class="tbtn m" id="tNadeX"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg><b>取消</b></button>
     <button aria-label="手雷" class="tbtn s" id="tFrag" style="right:calc(214px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M10 6h4v3h-4zM14 6l3-2"/></svg></button>
     <button aria-label="插板" class="tbtn s" id="tPlate" style="right:calc(382px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.6-3.4 8.4-8 9.8-4.6-1.4-8-5.2-8-9.8V5.5z"/><path d="M8.5 12h7"/></svg></button>
     <button aria-label="背后处决" class="tbtn m" id="tTakedown" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><path d="M4.5 19.5l2.2-2.2"/><path d="M5.6 15.6l2.8 2.8"/><path d="M7.6 16.4L18.8 5.2l.9-2.4-2.4.9L6.1 14.9"/><path class="f" d="M3.2 20.8l1.1-2.6 1.5 1.5z"/></svg></button>
@@ -7745,7 +7753,7 @@ addEventListener('keydown', (e) => {
       if (e.code === 'KeyR') startReload();
       else if (e.code === 'KeyH') useMed();
       else if (e.code === 'KeyV') useBandage();
-      else if (e.code === 'KeyT') playerThrowNade();
+      else if (e.code === 'KeyT') nadeAimStart('key');
       else if (e.code === 'KeyG') usePlate();
       else if (e.code === 'KeyB') cycleMode();
       else if (e.code === 'Digit1') equip(0);
@@ -7754,7 +7762,7 @@ addEventListener('keydown', (e) => {
       else if (e.code === 'KeyC') P.crouchWant = !P.crouchWant;
   }
 });
-addEventListener('keyup', (e) => INPUT.keys.delete(e.code));
+addEventListener('keyup', (e) => { INPUT.keys.delete(e.code); if (e.code === 'KeyT' && NAIM.key) nadeAimEnd(true); });
 addEventListener('blur', () => { INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && STATE.mode === 'playing') pause(); });
 addEventListener('mousemove', (e) => {
@@ -8076,7 +8084,11 @@ tapBtn('tSwap', () => equip((WEAPON.idx + 1) % WEAPON.list.length));
 tapBtn('tHeal', () => useMed());
 tapBtn('tPlate', () => usePlate());
 tapBtn('tBand', () => useBandage());
-tapBtn('tFrag', () => playerThrowNade());
+$('tFrag').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation(); initAudio();
+  if (e.pointerType === 'mouse') { if (STATE.mode === 'playing') playerThrowNade(); return; }
+  tpDown(e, 'nade'); if (STATE.mode === 'playing') nadeAimStart(e.pointerId);
+});
 // touch lean (autopilot 2026-12-11): tap to lean, tap again to stand straight; the other side switches directly
 function setTLean(v) { INPUT.tLean = v; $('tLeanL').classList.toggle('on', v < 0); $('tLeanR').classList.toggle('on', v > 0); }
 tapBtn('tLeanL', () => setTLean(INPUT.tLean < 0 ? 0 : -1));
@@ -8089,7 +8101,7 @@ tapBtn('tPause', () => pause());
 addEventListener('pointermove', (e) => {
   const t = TP.get(e.pointerId); if (!t) return;
   const dx = e.clientX - t.x, dy = e.clientY - t.y; t.x = e.clientX; t.y = e.clientY;
-  if (t.role === 'look' || t.role === 'fire') { INPUT.tLookX += dx; INPUT.tLookY += dy; }
+  if (t.role === 'look' || t.role === 'fire' || t.role === 'nade') { INPUT.tLookX += dx; INPUT.tLookY += dy; if (t.role === 'nade') nadeAimHover(e.clientX, e.clientY); }
   else if (t.role === 'move') {
     const R0 = 55;
     let vx = (e.clientX - t.ox) / R0, vy = (e.clientY - t.oy) / R0;
@@ -8106,6 +8118,7 @@ function tpUp(e) {
   TP.delete(e.pointerId);
   if (t.role === 'move') { INPUT.tMoveX = INPUT.tMoveY = 0; INPUT.tSprint = false; stickEl.classList.remove('on', 'sprint'); knob.style.transform = ''; stickEl.style.left = ''; stickEl.style.top = ''; }
   if (t.role === 'fire') { INPUT.tFire = Math.max(0, INPUT.tFire - 1); $('tFire').classList.remove('press'); $('tFire2').classList.remove('press'); }
+  if (t.role === 'nade' && NAIM.ptr === e.pointerId) { if (e.type !== 'pointercancel') nadeAimHover(e.clientX, e.clientY); nadeAimEnd(e.type !== 'pointercancel'); }
 }
 addEventListener('pointerup', tpUp); addEventListener('pointercancel', tpUp);
 addEventListener('touchstart', () => { if (!touchMode) { touchMode = true; if (STATE.mode === 'playing') { $('touch').hidden = false; releasePointer(); } } }, { passive: true });
@@ -8467,10 +8480,130 @@ function playerThrowNade() {
   if (!P.alive || STATE.mode !== 'playing' || UI.panelOpen || P.nadeCD > TIME) return;
   if (!P.frags) { toast('没有手雷 · 可在战备补给购买', 'var(--danger)'); return; }
   P.frags--; P.nadeCD = TIME + 1.0;
-  const f = _tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
-  const from = new V3().copy(camera.position).addScaledVector(f, 0.45); from.y -= 0.1;
-  throwNade(from, new V3(f.x * 15 + P.vel.x, f.y * 15 + 3.2 + P.vel.y * 0.5, f.z * 15 + P.vel.z), LOCALT);
+  const from = new V3(), vel = new V3(); nadeLaunch(from, vel);
+  throwNade(from, vel, LOCALT);
   WEAPON.kickY -= 0.05; sfxClick(1200, 0.12);
+}
+// v45 grenade aim (autopilot 2026-12-17): on a phone a tap threw the frag blind — you never knew where it would land.
+// Now holding the grenade button (or T) shows the real path as a dotted arc (same physics as nadeTick: gravity, bounces
+// off walls, rolling on the ground) and a blast ring where it will go off; drag the same finger to aim, release to throw,
+// slide onto the ✕ chip to put it away. A quick tap still throws at once. Hidden objects only while aiming: no draw calls otherwise.
+function nadeLaunch(from, vel) {
+  const P = PLAYER, f = _tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  from.copy(camera.position).addScaledVector(f, 0.45); from.y -= 0.1;
+  vel.set(f.x * 15 + P.vel.x, f.y * 15 + 3.2 + P.vel.y * 0.5, f.z * 15 + P.vel.z);
+}
+const NAIM = { on: false, key: false, ptr: null, over: false, dots: null, ring: null, n: 0, end: new V3(), frame: 0, MAXD: 64, sims: 0 };
+function nadeCanAim() { const P = PLAYER; return P.alive && STATE.mode === 'playing' && !UI.panelOpen && !STATE.coopPause && P.nadeCD <= TIME && P.frags > 0; }
+function nadeAimBuild() {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NAIM.MAXD * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(NAIM.MAXD), 1).setUsage(THREE.DynamicDrawUsage));
+  const dm = new THREE.ShaderMaterial({
+    uniforms: { uSize: { value: 10 } },
+    vertexShader: `attribute float aK; uniform float uSize; varying float vA;
+      void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float d = -mv.z;
+        vA = smoothstep(0.9, 2.0, d) * (1.0 - 0.45 * aK); gl_PointSize = uSize * mix(1.0, 0.62, smoothstep(3.0, 28.0, d)); }`,
+    fragmentShader: `varying float vA;
+      void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+        vec3 c = mix(vec3(1.0, 0.66, 0.2), vec3(0.04, 0.03, 0.02), smoothstep(0.5, 0.66, r));
+        float a = (1.0 - smoothstep(0.84, 1.0, r)) * vA; if (a < 0.01) discard;
+        gl_FragColor = vec4(c, a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false,
+  });
+  NAIM.dots = new THREE.Points(g, dm); NAIM.dots.frustumCulled = false; NAIM.dots.renderOrder = 9; NAIM.dots.visible = false; scene.add(NAIM.dots);
+  const rg = new THREE.CircleGeometry(1, 48); rg.rotateX(-Math.PI / 2);
+  const rm = new THREE.ShaderMaterial({
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vP;
+      void main(){ float r = length(vP), w = fwidth(r) * 1.5;
+        float edge = smoothstep(0.93 - w, 0.95, r) * (1.0 - smoothstep(1.0 - w, 1.0, r));
+        float core = smoothstep(0.27 - w, 0.29, r) * (1.0 - smoothstep(0.33, 0.33 + w, r));
+        float a = edge * 0.75 + core * 0.9 + (r < 0.3 ? 0.26 : 0.09) * (1.0 - smoothstep(1.0 - w, 1.0, r));
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(mix(vec3(1.0, 0.36, 0.18), vec3(1.0, 0.55, 0.3), core), a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  });
+  NAIM.ring = new THREE.Mesh(rg, rm); NAIM.ring.scale.setScalar(7); NAIM.ring.renderOrder = 9; NAIM.ring.visible = false; scene.add(NAIM.ring);
+}
+const _ns = { p: new V3(), v: new V3(), d: new V3(), n: new V3(), lp: new V3() };
+function nadeSim() {
+  const S = _ns, pos = NAIM.dots.geometry.attributes.position.array, H = 1 / 40, fr = Math.pow(0.82, H * 60);
+  nadeLaunch(S.p, S.v); S.lp.copy(S.p);
+  let n = 0, acc = 0.3;
+  for (let t = 0; t < 3.0; t += H) {
+    S.v.y -= 9.8 * H;
+    const sp = S.v.length(), step = sp * H;
+    if (step > 1e-4) {
+      S.d.copy(S.v).multiplyScalar(1 / sp);
+      const r = raycast(S.p.x, S.p.y, S.p.z, S.d.x, S.d.y, S.d.z, step + 0.05, false);
+      if (r < step + 0.05) {
+        S.p.addScaledVector(S.d, Math.max(0, r - 0.05));
+        S.n.set(HIT.nx, HIT.ny, HIT.nz); S.v.addScaledVector(S.n, -2 * S.v.dot(S.n)).multiplyScalar(0.38);
+      } else S.p.addScaledVector(S.v, H);
+    }
+    const gy = groundAt(S.p.x, S.p.z, S.p.y + 0.2) + 0.045;
+    let rest = false;
+    if (S.p.y < gy) { S.p.y = gy; if (S.v.y < 0) S.v.y = -S.v.y * 0.3; S.v.x *= fr; S.v.z *= fr; rest = S.v.lengthSq() < 0.09; }
+    acc += S.lp.distanceTo(S.p); S.lp.copy(S.p);
+    if (acc >= 0.55 && n < NAIM.MAXD) { acc = 0; pos[n * 3] = S.p.x; pos[n * 3 + 1] = S.p.y; pos[n * 3 + 2] = S.p.z; n++; }
+    if (rest) break;
+  }
+  const k = NAIM.dots.geometry.attributes.aK.array; for (let i = 0; i < n; i++) k[i] = i / Math.max(1, n - 1);
+  NAIM.n = n; NAIM.end.copy(S.p); NAIM.sims++;
+  const g = NAIM.dots.geometry; g.setDrawRange(0, n); g.attributes.position.needsUpdate = true; g.attributes.aK.needsUpdate = true;
+}
+function nadeAimStart(ptr) {
+  if (NAIM.on) return;
+  if (!nadeCanAim()) { playerThrowNade(); return; }   // the usual messages (no grenades / cooldown)
+  if (!NAIM.dots) nadeAimBuild();
+  NAIM.on = true; NAIM.ptr = ptr; NAIM.key = ptr === 'key'; NAIM.over = false; NAIM.frame = 0;
+  document.body.classList.add('naim');
+  Object.assign($('nadeHint').style, { left: '', right: '', top: '', transform: '' });
+  if (!NAIM.key) {
+    const b = $('tFrag').getBoundingClientRect(), x = $('tNadeX'), cs = 52;
+    x.style.left = Math.round(b.left - 14 - cs) + 'px'; x.style.top = Math.round(b.top + b.height / 2 - cs / 2) + 'px';
+    x.classList.add('show'); x.classList.remove('over'); $('tFrag').classList.add('press');
+    // the hint sits left of the ✕ chip (off the arc and the ring); keyboard aiming keeps it under the crosshair
+    Object.assign($('nadeHint').style, { left: 'auto', right: Math.round(innerWidth - (b.left - 14 - cs) + 8) + 'px', top: Math.round(b.top + b.height / 2) + 'px', transform: 'translateY(-50%)' });
+  }
+  nadeSim(); nadeAimShow();
+}
+function nadeAimShow() {
+  const vis = NAIM.on && !NAIM.over;
+  NAIM.dots.visible = vis && NAIM.n > 0; NAIM.ring.visible = vis;
+  NAIM.ring.position.set(NAIM.end.x, NAIM.end.y - 0.04, NAIM.end.z);
+  NAIM.dots.material.uniforms.uSize.value = 9 * renderer.getPixelRatio();
+  const h = $('nadeHint'); h.hidden = !vis;
+  if (vis) {
+    const d = Math.hypot(NAIM.end.x - PLAYER.pos.x, NAIM.end.z - PLAYER.pos.z), near = d < 7 && Math.abs(NAIM.end.y - PLAYER.pos.y) < 3;
+    const txt = near ? '⚠ 太近 · 会炸到自己' : `落点 ${Math.round(d)} m`;
+    if (h.textContent !== txt) h.textContent = txt;
+    h.classList.toggle('near', near);
+  }
+}
+function nadeOverX(x, y) { const r = $('tNadeX').getBoundingClientRect(); return x > r.left - 10 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 10; }
+function nadeAimHover(x, y) { if (!NAIM.on || NAIM.key) return; const o = nadeOverX(x, y); if (o !== NAIM.over) { NAIM.over = o; $('tNadeX').classList.toggle('over', o); nadeAimShow(); } }
+function nadeAimStop() {
+  NAIM.on = false; NAIM.key = false; NAIM.ptr = null; NAIM.over = false;
+  document.body.classList.remove('naim'); $('tNadeX').classList.remove('show', 'over'); $('tFrag').classList.remove('press'); $('nadeHint').hidden = true;
+  if (NAIM.dots) { NAIM.dots.visible = false; NAIM.ring.visible = false; }
+}
+function nadeAimEnd(throwIt) {
+  if (!NAIM.on) return;
+  const ok = throwIt && !NAIM.over && nadeCanAim();
+  nadeAimStop();
+  if (ok) playerThrowNade(); else sfxClick(900, 0.05);
+}
+function nadeAimUpdate() {
+  if (!NAIM.on) return;
+  if (!nadeCanAim()) { nadeAimStop(); return; }
+  if (!IS_TOUCH || (NAIM.frame++ & 1) === 0) nadeSim();
+  nadeAimShow();
 }
 const _nd = new V3();
 function nadeTick(dt) {
@@ -8489,7 +8622,7 @@ function nadeTick(dt) {
       } else n.p.addScaledVector(n.v, dt);
     }
     const gy = groundAt(n.p.x, n.p.z, n.p.y + 0.2) + 0.045;
-    if (n.p.y < gy) { n.p.y = gy; if (n.v.y < 0) n.v.y = -n.v.y * 0.3; n.v.x *= 0.82; n.v.z *= 0.82; }
+    if (n.p.y < gy) { n.p.y = gy; if (n.v.y < 0) n.v.y = -n.v.y * 0.3; const fr = Math.pow(0.82, dt * 60); n.v.x *= fr; n.v.z *= fr; }   // rolling friction per second (was per frame: frags rolled further at low fps)
     n.m.position.copy(n.p); n.m.rotation.x += n.spin.x * dt * (sp > 0.5 ? 1 : 0); n.m.rotation.z += n.spin.z * dt * (sp > 0.5 ? 1 : 0);
     if (n.fuse <= 0) { explode(n.p, n.owner); scene.remove(n.m); NADES.splice(i, 1); }
   }
@@ -8683,6 +8816,7 @@ function frame(now) {
   if (Q.refl && REFL.mesh) renderReflection();
   updateScopeRT();
   pcullUpdate();
+  nadeAimUpdate();
   if (Q.lite) renderer.render(scene, camera); else composer.render(dt);
   // perf / dynamic resolution
   perf.fpsAcc += raw; perf.fpsN++;
@@ -8739,7 +8873,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
