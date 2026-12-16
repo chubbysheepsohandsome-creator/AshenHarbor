@@ -182,6 +182,8 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 #tInteract{display:none}
 .tbtn.lean svg{width:64%;height:64%;stroke-width:2.2}.tbtn.lean svg .w{stroke-width:3;opacity:.55}
 .tbtn.lean.on{background:rgba(255,178,63,.2)}
+#tJump .cl{display:none}#tJump.mt .cl{display:block;width:60%;height:60%}#tJump.mt .jp{display:none}
+#tJump.mt{border-color:#7fe0a8;color:#9cf0bf;background:rgba(40,120,80,.32);box-shadow:0 0 0 2px rgba(127,224,168,.3)}
 #tInteract.show{display:flex;border-color:var(--signal);color:var(--signal)}
 #tTakedown{display:none;width:64px!important;height:64px!important}
 #tTakedown.show{display:flex;border-color:#ff8a5c;color:#ffc2a8;background:rgba(58,16,8,.55);box-shadow:0 0 0 3px rgba(255,138,92,.22)}
@@ -548,7 +550,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     <button aria-label="瞄准" class="tbtn m" id="tAds" style="right:calc(166px + env(safe-area-inset-right,0px));bottom:calc(158px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/><circle class="f" cx="12" cy="12" r="1.6"/></svg></button>
     <button aria-label="左探头" class="tbtn s lean" id="tLeanL" style="left:calc(94px + env(safe-area-inset-left,0px));top:calc(38% - 23px)"><svg viewBox="3 2.5 18 19"><path d="M19 3v18" class="w"/><circle cx="8.6" cy="6.6" r="2.5"/><path d="M14.5 21l-1.6-5.5-2.4-6"/><path d="M11 11.5l-5.5 1.6"/></svg></button>
     <button aria-label="右探头" class="tbtn s lean" id="tLeanR" style="left:calc(146px + env(safe-area-inset-left,0px));top:calc(38% - 23px)"><svg viewBox="3 2.5 18 19"><path d="M5 3v18" class="w"/><circle cx="15.4" cy="6.6" r="2.5"/><path d="M9.5 21l1.6-5.5 2.4-6"/><path d="M13 11.5l5.5 1.6"/></svg></button>
-    <button aria-label="跳" class="tbtn m" id="tJump" style="right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7"/><path d="M5 19l7-7 7 7"/></svg></button>
+    <button aria-label="跳" class="tbtn m" id="tJump" style="right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px))"><svg class="jp" viewBox="0 0 24 24"><path d="M5 12l7-7 7 7"/><path d="M5 19l7-7 7 7"/></svg><svg class="cl" viewBox="0 0 24 24"><path d="M2.5 13.5h10.5v8"/><circle cx="16.4" cy="4.6" r="2.1"/><path d="M15.6 7.2l-2.4 5.6 4.6 1.4 1.6 5"/><path d="M14.4 9.6l-3.6 1.4-1.2 2.5"/><path d="M15 8.4l4.6 1.6"/></svg></button>
     <button aria-label="蹲" class="tbtn m" id="tCrouch" style="right:calc(92px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 5l7 7 7-7"/><path d="M5 12l7 7 7-7"/></svg></button>
     <button aria-label="换弹" class="tbtn m" id="tReload" style="right:calc(146px + env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20.5 3.5v5h-5"/></svg></button>
     <button aria-label="切枪" class="tbtn s" id="tSwap" style="right:calc(214px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/></svg></button>
@@ -718,7 +720,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
         <div class="keys">
           <kbd>WASD</kbd><span>移动</span>
           <kbd>Shift</kbd><span>冲刺</span>
-          <kbd>空格</kbd><span>跳跃</span>
+          <kbd>空格</kbd><span>跳跃 · 攀爬 / 翻越</span>
           <kbd>C / Ctrl</kbd><span>蹲伏</span>
           <kbd>Q / E</kbd><span>左右探头</span>
           <kbd>F</kbd><span>搜索 · 背后处决</span>
@@ -739,7 +741,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -3983,9 +3985,15 @@ function playerUpdate(dt) {
   P.vel.x = damp(P.vel.x, len > 0 ? lx * len : 0, acc, dt);
   P.vel.z = damp(P.vel.z, len > 0 ? lz * len : 0, acc, dt);
   if (TD.on) takedownMove(P, dt);
-  if (!uiBlock && !TD.on && (key('Space') || INPUT.tJump) && P.onGround && P.crouch < 0.5 && P.stam > 0.08) { P.vel.y = 6.0; P.onGround = false; INPUT.tJump = false; P.stam -= 0.1; }
+  const jumpWant = !uiBlock && !TD.on && !MANTLE.act && (key('Space') || INPUT.tJump);
+  if (jumpWant || (!P.onGround && !MANTLE.act && !TD.on && fz < -0.3 && P.vel.y < 2.5 && P.pos.y - P.groundY > 0.15)) {
+    // climb / vault takes priority over a plain jump; mid-jump, keep pushing forward to grab a ledge
+    const m = findMantle(P);
+    if (m && (jumpWant || m.kind === 'mantle')) { startMantle(m); INPUT.tJump = false; }
+  }
+  if (jumpWant && !MANTLE.act && P.onGround && P.crouch < 0.5 && P.stam > 0.08) { P.vel.y = 6.0; P.onGround = false; INPUT.tJump = false; P.stam -= 0.1; }
   INPUT.tJump = false;
-  integrateBody(P, dt);
+  if (MANTLE.act) mantleMove(P, dt); else integrateBody(P, dt);
   if (P.landV > 4) { WEAPON.kickY -= Math.min(0.06, P.landV * 0.006); sfxStep(true); if (P.landV > 13) damagePlayer((P.landV - 13) * 9, null, 'fall'); }
   P.landV = 0;
   if (P.onGround && !P.inWater) P.lastSafe.copy(P.pos);
@@ -3995,6 +4003,7 @@ function playerUpdate(dt) {
   P.noise = P.speed < 0.5 ? 0 : P.sprinting ? 24 : P.crouch > 0.5 ? 1.1 : 10;
   if (P.perks.has('perk_sprint')) P.noise *= 0.6;
   if (TD.on) P.noise = Math.min(P.noise, 1.5);
+  if (MANTLE.act) { P.noise = P.crouch > 0.5 ? 4 : 8; P.sprinting = false; }
 
   // ---- footsteps / bob ----
   if (P.onGround && P.speed > 0.6) {
@@ -4034,7 +4043,7 @@ function playerUpdate(dt) {
   P.recoilP = damp(P.recoilP, 0, rec, dt); P.recoilY = damp(P.recoilY, 0, rec, dt);
   FEEL.shake = damp(FEEL.shake, 0, 16, dt); FEEL.roll = damp(FEEL.roll, 0, 12, dt); FEEL.fovK = damp(FEEL.fovK, 0, 14, dt);
   const shk = FEEL.shake * FEEL.shake * (IS_TOUCH ? 0.0025 : 0.0045);
-  camera.rotation.set(clamp(P.pitch + P.recoilP + (Math.random() - 0.5) * shk, -1.5, 1.5), P.yaw + P.recoilY + (Math.random() - 0.5) * shk, -P.lean * 0.14 - (fx * 0.012 * P.bobAmt) + FEEL.roll, 'YXZ');
+  camera.rotation.set(clamp(P.pitch + P.recoilP + MANTLE.cp + (Math.random() - 0.5) * shk, -1.5, 1.5), P.yaw + P.recoilY + (Math.random() - 0.5) * shk, -P.lean * 0.14 - (fx * 0.012 * P.bobAmt) + FEEL.roll + MANTLE.cr, 'YXZ');
   if (FEEL.xhT > 0) { FEEL.xhT -= dt; if (FEEL.xhT <= 0) UI.cross.classList.remove('hit'); }
   // FOV
   const def = WEAPON.cur && WEAPON.cur.def;
@@ -5319,7 +5328,7 @@ function weaponUpdate(dt) {
     if (w.reloadT <= 0) { if (w.clearing) { w.clearing = false; w.reloadT = 0; } else { const need = def.mag - w.mag, take = Math.min(need, w.reserve); w.mag += take; w.reserve -= take; w.reloadT = 0; } updateWeaponHUD(); }
   }
   reloadRingUpdate(w);
-  const canAct = P.alive && !ui && WEAPON.switchT <= 0 && STATE.mode === 'playing' && !TD.on;
+  const canAct = P.alive && !ui && WEAPON.switchT <= 0 && STATE.mode === 'playing' && !TD.on && !MANTLE.act;
   const kb = SETTINGS.ctrl === 'keys';
   const adsWant = canAct && (INPUT.mouseAds || INPUT.tAds || (kb && key('KeyK'))) && !P.sprinting && w.reloadT <= 0 && P.healT <= 0;
   WEAPON.adsT = damp(WEAPON.adsT, adsWant ? 1 : 0, (def.scope ? 11 : 14) * (def.adsSpeed || 1) / (def.adsSlow || 1), dt);
@@ -5397,6 +5406,8 @@ function weaponUpdate(dt) {
   if (P.healT > 0) { y -= 0.12; rx -= 0.5; }
   // takedown: gun goes down and to the left while the knife hand comes in
   { const tdk = takedownView(dt); if (tdk > 0) { y -= tdk * 0.2; rx -= tdk * 0.8; x -= tdk * 0.06; rz += tdk * 0.3; } }
+  // climbing: the gun swings down and in while the support hand is on the ledge
+  if (MANTLE.gun > 0) { const k = MANTLE.gun; y -= k * 0.17; rx -= k * 0.55; rz -= k * 0.4; x += k * 0.03; }
   // block
   z += WEAPON.block * 0.1; rx += WEAPON.block * 0.55; y -= WEAPON.block * 0.02;
   // recoil kick
@@ -7442,6 +7453,7 @@ function startRaid(opts = {}) {
   const ex = opts.ex ? EXTRACTS.filter((e) => opts.ex.includes(e.id)) : [...EXTRACTS].sort(() => Math.random() - 0.5).slice(0, 2);
   STATE.extracts = ex;
   for (const e of EXTRACTS) STATE.beacons[e.id].visible = ex.includes(e);
+  mantleEnd(false); MANTLE.cand = null; MANTLE.t = 0;
   STATE.timeLeft = RAID_TIME; STATE.extractT = 0; STATE.kills = 0; STATE.suppress = 0; STATE.raidStart = TIME; STATE.deathTimer = 0;
   STATE.mode = 'playing';
   showScreen(null);
@@ -7464,7 +7476,7 @@ function pause() {
     if (STATE.coopPause) return;
     STATE.coopPause = true;
     closePanels(false); releasePointer();
-    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null;
+    INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null; MANTLE.cand = null;
     $('pauseSub').textContent = '联机中：战局不会暂停，敌人仍可能攻击你。';
     showScreen('pause'); $('touch').hidden = true;
     return;
@@ -7472,7 +7484,7 @@ function pause() {
   STATE.mode = 'paused';
   closePanels(false);
   releasePointer();
-  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null;
+  INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null; MANTLE.cand = null;
   $('pauseSub').textContent = `剩余时间 ${fmtTime(STATE.timeLeft)} · 背包价值 ${fmtMoney(bagValue())} · 击杀 ${PLAYER.kills}`;
   showScreen('pause');
   $('touch').hidden = true;
@@ -7870,6 +7882,137 @@ function sfxTakedown(hit) {
   tone(t + 0.005, AU.master, { f0: 130, f1: 55, a: 0.002, d: 0.14, g: 0.26 });                     // muffled thud
   noiseBurst(t + 0.006, AU.master, { f: 850, q: 0.8, type: 'lowpass', a: 0.002, d: 0.09, g: 0.17 });
   noiseBurst(t + 0.2, AU.master, { f: 420, q: 0.9, type: 'lowpass', a: 0.03, d: 0.3, g: 0.07 });   // he slumps
+}
+// ---- mantle / vault (ashen-v44): jump at a waist-to-chest-high ledge to climb onto it, or vault a low thin wall ----
+// Before: jump (0.86 m) was the only way up — crates, barriers and sills of 1.0-1.75 m were walls on a phone, thin railings
+// could only be walked round, and you could not climb out of the harbour water onto the quay. Now the jump button turns into a
+// climb icon when a ledge is in reach; tap → a short hand-over-ledge climb (gun lowered, no firing), or a vault over a low thin
+// wall. Also grabs a ledge in mid-jump when you keep pushing forward. No new scene objects.
+const MANTLE = { on: true, act: false, kind: '', t: 0, dur: 0.5, a: null, b: null, top: 0, crouch: false, cand: null, chkT: 0, n: 0, freeze: -1, cp: 0, cr: 0, gun: 0, minH: 0.5, maxH: 1.75, maxRise: 2.0, maxTop: 2.05, vaultH: 1.3, snd: 0, log: [] };
+const _mb = { pos: new V3(), r: 0.34, h: 1.15, groundY: 0, ceilY: Infinity };
+// would a body of height h stand at (x, y, z) without touching anything, on a floor at y?
+function bodyFits(x, y, z, h, r = PLAYER.r) {
+  _mb.pos.set(x, y, z); _mb.h = h; _mb.r = r;
+  collideBody(_mb, 0.05);
+  return Math.hypot(_mb.pos.x - x, _mb.pos.z - z) < 0.02 && Math.abs(_mb.groundY - y) < 0.06 && _mb.ceilY - y >= h - 0.001;
+}
+// a supporting surface at y under the whole footprint (centre and four points 0.2 m out)?
+function solidTop(x, z, y, fx, fz) {
+  for (const [a, b] of [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]]) {
+    const px = x + fx * a - fz * b, pz = z + fz * a + fx * b;
+    if (Math.abs(groundAt(px, pz, y + 0.02) - y) > 0.05) return false;
+  }
+  return true;
+}
+const clearRay = (x, y, z, fx, fz, d) => raycast(x, y, z, fx, 0, fz, d) >= d;
+// never onto the top of a tall thin wall (fence / perimeter) and never out of the play area (the harbour pier counts as inside)
+function mantleSpotOK(x, z, y) {
+  const inMap = (x > MAP_X0 + 1 && x < MAP_X1 - 0.6 && z > MAP_Z0 + 1 && z < MAP_Z1 - 1) || (MAP_ID !== 'desert' && x >= MAP_X1 - 0.6 && x < 146 && z > -72 && z < -60);
+  if (!inMap) return false;
+  gridQuery(x - 0.1, z - 0.1, x + 0.1, z + 0.1, _cand);
+  for (const c of _cand) if (Math.abs(c.y1 - y) < 0.05 && x > c.x0 - 0.25 && x < c.x1 + 0.25 && z > c.z0 - 0.25 && z < c.z1 + 0.25 && c.y1 - c.y0 > 2.0 && Math.min(c.x1 - c.x0, c.z1 - c.z0) < 0.9) return false;
+  return true;
+}
+function findMantle(P = PLAYER) {
+  if (!MANTLE.on || !P.alive || MANTLE.act || TD.on || STATE.mode !== 'playing' || P.healT > 0) return null;
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), feet = P.pos.y;
+  const base = P.onGround ? feet : groundAt(P.pos.x, P.pos.z, feet + 0.02);
+  let edge = -1, top = 0;
+  for (let d = 0.4; d <= 0.92; d += 0.06) {
+    const g = groundAt(P.pos.x + fx * d, P.pos.z + fz * d, feet + MANTLE.maxH + 0.01), h = g - feet;
+    if (h > (P.onGround ? 0.46 : 0.12)) { edge = d; top = g; break; }
+  }
+  if (edge < 0) return null;
+  const h = top - feet;
+  if (h < MANTLE.minH && P.onGround || top - base > MANTLE.maxRise) return null;
+  // the space above the ledge must be open at the hips and at the head on the way over, and above the player while rising
+  if (raycast(P.pos.x, feet + 1.6, P.pos.z, 0, 1, 0, Math.max(0.1, top + 1.2 - feet - 1.6)) !== Infinity) return null;
+  const ex = P.pos.x + fx * edge, ez = P.pos.z + fz * edge;
+  // 1) climb onto it — only up to crate / barrier / sill level (<= 2.05 m above the map floor): container tops and roofs stay
+  // out of reach, so nobody perches where the contractors (who cannot climb) can never get at them
+  if (top <= MANTLE.maxTop) for (const ld of [edge + 0.4, edge + 0.55, edge + 0.72]) {
+    const lx = P.pos.x + fx * ld, lz = P.pos.z + fz * ld;
+    if (Math.abs(groundAt(lx, lz, top + 0.02) - top) > 0.05 || !solidTop(lx, lz, top, fx, fz)) continue;
+    if (!clearRay(P.pos.x, top + 0.35, P.pos.z, fx, fz, ld + 0.3) || !clearRay(P.pos.x, top + 1.0, P.pos.z, fx, fz, ld + 0.3)) continue;
+    if (!bodyFits(lx, top, lz, 1.15) || !mantleSpotOK(lx, lz, top)) continue;
+    return { kind: 'mantle', h, top, a: P.pos.clone(), b: new V3(lx, top, lz), crouch: !bodyFits(lx, top, lz, 1.75), edge: new V3(ex, top, ez) };
+  }
+  // 2) vault over a low wall that is too thin to stand on, to open ground on the other side
+  if (h <= MANTLE.vaultH && P.onGround) {
+    for (let vd = edge + 0.5; vd <= edge + 1.25; vd += 0.15) {
+      const vx = P.pos.x + fx * vd, vz = P.pos.z + fz * vd, g = groundAt(vx, vz, top - 0.05);
+      if (g < feet - 1.0 || g > feet + 0.45) continue;
+      if (!clearRay(P.pos.x, top + 0.3, P.pos.z, fx, fz, vd + 0.35) || !clearRay(P.pos.x, top + 0.95, P.pos.z, fx, fz, vd + 0.35)) break;
+      if (!bodyFits(vx, g, vz, 1.75) || !mantleSpotOK(vx, vz, g)) continue;
+      return { kind: 'vault', h, top, a: P.pos.clone(), b: new V3(vx, g, vz), crouch: false, edge: new V3(ex, top, ez) };
+    }
+  }
+  return null;
+}
+function startMantle(m = MANTLE.cand) {
+  const P = PLAYER;
+  if (!m || MANTLE.act || !P.alive) return false;
+  MANTLE.act = true; MANTLE.kind = m.kind; MANTLE.t = 0; MANTLE.a = m.a.clone(); MANTLE.a.copy(P.pos); MANTLE.b = m.b; MANTLE.top = m.top; MANTLE.crouch = m.crouch; MANTLE.cand = null; MANTLE.snd = 0;
+  const rise = m.top - P.pos.y;
+  MANTLE.dur = (m.kind === 'vault' ? 0.52 : 0.3 + 0.24 * clamp(rise / 1.75, 0, 1)) * (P.exhaust ? 1.3 : 1) * (BAG.cap ? 1 + 0.12 * clamp(BAG.items.length / BAG.cap, 0, 1) : 1);
+  MANTLE.n++; MANTLE.log.push({ kind: m.kind, h: +rise.toFixed(2), top: m.top, b: [m.b.x, m.b.y, m.b.z] }); if (MANTLE.log.length > 20) MANTLE.log.shift();
+  P.vel.set(0, 0, 0); P.stam = Math.max(0, P.stam - 0.06);
+  setTLean(0); INPUT.tAds = false; $('tAds').classList.remove('on'); autoFireReset();
+  if (m.crouch) { INPUT.tCrouch = true; $('tCrouch').classList.add('on'); }
+  sfxMantle(0, m);
+  return true;
+}
+function mantleEnd(done = true) {
+  const P = PLAYER;
+  if (!MANTLE.act) return;
+  MANTLE.act = false; MANTLE.cp = MANTLE.cr = MANTLE.gun = 0;
+  if (done) {
+    P.pos.copy(MANTLE.b); P.onGround = true; P.vel.set(0, 0, 0);
+    if (MANTLE.kind === 'vault') { P.vel.x = -Math.sin(P.yaw) * 1.4; P.vel.z = -Math.cos(P.yaw) * 1.4; }
+    P.lastSafe.copy(P.pos);
+  }
+}
+// moves the player along the climb (called instead of integrateBody while climbing)
+function mantleMove(P, dt) {
+  if (!P.alive || STATE.mode !== 'playing') { mantleEnd(false); return; }
+  if (MANTLE.freeze < 0) MANTLE.t += dt;
+  const k = MANTLE.freeze >= 0 ? MANTLE.freeze : clamp(MANTLE.t / MANTLE.dur, 0, 1), A = MANTLE.a, B = MANTLE.b, top = MANTLE.top;
+  let y, hk;
+  if (MANTLE.kind === 'vault') {
+    const peak = top + 0.12;
+    y = k < 0.42 ? lerp(A.y, peak, smooth(0, 0.42, k)) : lerp(peak, B.y, smooth(0.42, 1, k));
+    hk = smooth(0.12, 1, k);
+    MANTLE.cp = -0.1 * Math.sin(k * Math.PI); MANTLE.cr = 0.07 * Math.sin(k * Math.PI);
+  } else {
+    // hands on the ledge, pull up (most of the rise first), then the knee comes over and you step forward
+    y = lerp(A.y, top, smooth(0, 0.68, k)) + Math.sin(clamp((k - 0.55) / 0.45, 0, 1) * Math.PI) * 0.04;
+    hk = smooth(0.38, 1, k);
+    MANTLE.cp = -0.16 * Math.sin(clamp(k / 0.75, 0, 1) * Math.PI) ; MANTLE.cr = -0.05 * Math.sin(k * Math.PI);
+  }
+  P.pos.set(lerp(A.x, B.x, hk), y, lerp(A.z, B.z, hk));
+  P.vel.set(0, 0, 0); P.onGround = false;
+  if (MANTLE.crouch) P.crouch = damp(P.crouch, 1, 10, dt);
+  MANTLE.gun = smooth(0, 0.18, k) * (1 - smooth(0.8, 1, k));
+  if (MANTLE.snd < 1 && k > (MANTLE.kind === 'vault' ? 0.35 : 0.55)) { MANTLE.snd = 1; sfxMantle(1); }
+  if (k >= 1 && MANTLE.freeze < 0) { mantleEnd(true); sfxMantle(2); FEEL.shake = Math.min(1, FEEL.shake + 0.12); WEAPON.kickY -= 0.02; }
+}
+function sfxMantle(stage, m) {
+  if (!AU.ctx) return;
+  const t = AU.ctx.currentTime, wood = m && m.edge && surfaceUnder(m.edge) === 'wood';
+  if (stage === 0) {   // gloves slap the ledge + cloth
+    noiseBurst(t, AU.master, { f: wood ? 600 : 900, q: 0.9, type: 'lowpass', a: 0.002, d: 0.07, g: 0.12 });
+    tone(t + 0.003, AU.master, { f0: wood ? 160 : 230, f1: 90, a: 0.002, d: 0.08, g: 0.09 });
+    noiseBurst(t + 0.05, AU.master, { f: 1500, q: 0.7, a: 0.02, d: 0.18, g: 0.05 });
+  } else if (stage === 1) noiseBurst(t, AU.master, { f: 1100, q: 0.8, a: 0.03, d: 0.16, g: 0.05 });   // knee / gear over the edge
+  else sfxStep(false, surfaceUnder(PLAYER.pos));
+}
+// jump button: shows a climb icon while a ledge is in reach
+let mantleBtnK = '';
+function mantleUI() {
+  const k = MANTLE.cand && !MANTLE.act ? MANTLE.cand.kind : '';
+  if (k === mantleBtnK) return;
+  mantleBtnK = k;
+  const b = $('tJump'); b.classList.toggle('mt', !!k); b.setAttribute('aria-label', k === 'vault' ? '翻越' : k ? '攀爬' : '跳');
 }
 // knife viewmodel: a gloved fist with a clip-point knife and a sleeve, hidden except during a takedown (no draw calls otherwise)
 function buildKnife() {
@@ -8447,6 +8590,8 @@ function gameUpdate(dt) {
   // interaction prompt
   STATE.interact = !UI.panelOpen && P.alive ? findInteract() : null;
   TD.chkT -= dt; if (TD.chkT <= 0) { TD.chkT = 0.08; TD.cand = findTakedown(); }
+  MANTLE.chkT -= dt; if (MANTLE.chkT <= 0) { MANTLE.chkT = 0.1; MANTLE.cand = !UI.panelOpen && !STATE.coopPause && PLAYER.onGround ? findMantle() : null; }
+  if (touchMode) mantleUI();
   const tdc = !!TD.cand && !TD.on && !UI.panelOpen && P.alive;
   const pr = $('prompt');
   if (tdc) { pr.hidden = false; pr.innerHTML = `${touchMode ? '' : '<kbd>F</kbd>'}<span class="td">背后处决</span> · 无声`; }
@@ -8594,7 +8739,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
