@@ -1786,9 +1786,16 @@ function pineTier(cx, y0, cz, r, h, rot, seed, tint) {
   pushStatic(g, 'foliage', { color: [1, 1, 1] });
   g.attributes.color.array.set(C);
 }
+const TREEPOS = [];
+function clearOfTrees(p) {
+  for (let k = 0; k < 24 && underTree(p.x, p.z); k++) { const dx = -10 - p.x, dz = -p.z, L = Math.hypot(dx, dz) || 1, nx = p.x + dx / L * 0.6, nz = p.z + dz / L * 0.6; if (!spotFree(nx, nz, 0.6)) break; p.x = nx; p.z = nz; }
+  return p;
+}
+const underTree = (x, z) => TREEPOS.some((t) => Math.hypot(x - t[0], z - t[1]) < t[2] + 0.4);
 function tree(cx, cz, s = 1) {
   // layered pine: faceted, drooping bough tiers (each rotated) with tip highlights and a per-tree hue, so it reads as a conifer rather than stacked cones
   const h = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1; s *= 0.9 + h * 0.3;
+  TREEPOS.push([cx, cz, 2.7 * s]);   // bough tip reach (≈1.1 × tier radius), so a raid never starts with the camera inside the foliage
   addCyl(cx, cz, 0.16 * s, 3.4 * s, 0, 'wood', { color: [0.42, 0.33, 0.26], seg: 7, colR: 0.25 * s, rTop: 0.09 * s });
   const h2 = (h * 7.31) % 1, hue = [0.9 + h2 * 0.12, 1, 0.82 + (1 - h2) * 0.14];   // some trees bluer, some warmer
   const tiers = 6;
@@ -3479,6 +3486,47 @@ function fxImpact(x, y, z, nx, ny, nz, kind = 'concrete') {
     emit(FX_SMOKE, { life: rnd(0.6, 1.4), x: x + nx * 0.05, y: y + ny * 0.05, z: z + nz * 0.05, vx: nx * rnd(0.5, 2) + rnd(-0.4, 0.4), vy: ny * rnd(0.5, 2) + rnd(0, kind === 'water' ? 4 : 0.6), vz: nz * rnd(0.5, 2) + rnd(-0.4, 0.4), s0: 0.08, s1: rnd(0.28, 0.5), r: dc[0], g: dc[1], b: dc[2], a: 0.4, drag: 2.5, grav: kind === 'water' ? 9 : -0.2 });
   }
 }
+// ricochets: a round that strikes steel or concrete at a shallow angle glances off instead of stopping —
+// a short, slower spark streak (shared tracer pool), a fan of sparks along the new path, a small puff where it lands
+// and a soft falling whine. Cosmetic only (no damage); rate-limited for phones; no new draw calls.
+const RICO = { on: true, n: 0, tries: 0, max: 0.3, spd: 260, last: null, log: [], win: [], cap: 6 };
+const _ricD = new V3(), _ricO = new V3(), _ricE = new V3();
+function ricochet(x, y, z, dx, dy, dz, nx, ny, nz, kind, o = {}) {
+  if (!RICO.on || (kind !== 'metal' && kind !== 'concrete')) return null;
+  let c = -(dx * nx + dy * ny + dz * nz); if (c < 0) { nx = -nx; ny = -ny; nz = -nz; c = -c; }
+  if (c > RICO.max || c < 0.005) return null;
+  RICO.tries++;
+  const p = (kind === 'metal' ? 0.75 : 0.45) * (o.pellet ? 0.3 : 1) * (1 - c / RICO.max * 0.5);
+  if (!o.force && Math.random() > p) return null;
+  const now = TIME; RICO.win = RICO.win.filter((t) => now - t < 1); if (!o.force && RICO.win.length >= RICO.cap) return null;
+  RICO.win.push(now);
+  // reflect, lose some of the normal component (the round flattens), then scatter a little and kick off the surface
+  _ricD.set(dx + 2 * c * nx * 0.6, dy + 2 * c * ny * 0.6, dz + 2 * c * nz * 0.6);
+  _ricD.x += rnd(-0.12, 0.12); _ricD.y += rnd(-0.06, 0.1); _ricD.z += rnd(-0.12, 0.12);
+  _ricD.addScaledVector(_ricO.set(nx, ny, nz), rnd(0.03, 0.12)).normalize();
+  { const up = _ricD.x * nx + _ricD.y * ny + _ricD.z * nz; if (up < 0.03) _ricD.addScaledVector(_ricO, 0.03 - up).normalize(); }   // always leaves the surface
+  _ricO.set(x + nx * 0.02, y + ny * 0.02, z + nz * 0.02);
+  const reach = rnd(8, 24), t = bulletcast(_ricO.x, _ricO.y, _ricO.z, _ricD.x, _ricD.y, _ricD.z, reach);
+  const L = t === Infinity ? reach : Math.max(0.3, t);
+  _ricE.copy(_ricO).addScaledVector(_ricD, L);
+  const near = _ricO.distanceTo(camera.position) < 70;
+  if (near) {
+    const cd = _ricO.distanceTo(camera.position);   // keep the streak ~0.6 px wide or more on a phone at any range
+    spawnTracer(_ricO, _ricE, RICO.spd, clamp(cd * 0.0024, 0.011, 0.06) * (o.pellet ? 0.75 : 1));
+    for (let i = 0; i < (kind === 'metal' ? 9 : 5); i++) {
+      const s = rnd(4, 11);
+      emit(FX_ADD, { life: rnd(0.1, 0.28), x, y, z, vx: (_ricD.x + rnd(-0.35, 0.35)) * s, vy: (_ricD.y + rnd(-0.15, 0.35)) * s, vz: (_ricD.z + rnd(-0.35, 0.35)) * s, s0: 0.03, s1: 0.008, r: 6.5, g: 3.6, b: 1.4, grav: 12, drag: 2 });
+    }
+    if (t !== Infinity && HIT.c && !HIT.c.water) {
+      const k2 = surfKind(HIT.c);
+      emit(FX_SMOKE, { life: rnd(0.4, 0.8), x: _ricE.x, y: _ricE.y, z: _ricE.z, vx: rnd(-0.3, 0.3), vy: rnd(0.1, 0.5), vz: rnd(-0.3, 0.3), s0: 0.05, s1: 0.18, r: k2 === 'wood' ? 0.42 : 0.55, g: k2 === 'wood' ? 0.33 : 0.52, b: k2 === 'wood' ? 0.24 : 0.48, a: 0.3, drag: 2.5, grav: -0.2 });
+    }
+    if (!o.pellet || Math.random() < 0.3) sfxRicochet(_ricO, _ricD);
+  }
+  RICO.n++; RICO.last = { kind, c: +c.toFixed(3), L: +L.toFixed(2), hit: t !== Infinity, from: [x, y, z], dir: [_ricD.x, _ricD.y, _ricD.z], src: o.src || 'p', near };
+  RICO.log.push(RICO.last); if (RICO.log.length > 20) RICO.log.shift();
+  return RICO.last;
+}
 function fxBlood(x, y, z, dx, dy, dz) {
   for (let i = 0; i < 8; i++) emit(FX_SMOKE, { life: rnd(0.25, 0.6), x, y, z, vx: dx * rnd(1, 3) + rnd(-0.8, 0.8), vy: dy * rnd(1, 3) + rnd(-0.3, 1), vz: dz * rnd(1, 3) + rnd(-0.8, 0.8), s0: 0.06, s1: rnd(0.25, 0.45), r: 0.32, g: 0.02, b: 0.02, a: 0.8, grav: 6, drag: 3 });
 }
@@ -3868,6 +3916,18 @@ function sfxImpact(pos, kind) {
   const t = AU.ctx.currentTime;
   if (kind === 'metal') { tone(t, o.input, { f0: rnd(1800, 3200), a: 0.001, d: 0.12, g: 0.25, type: 'triangle' }); noiseBurst(t, o.input, { f: 4000, q: 3, a: 0.001, d: 0.04, g: 0.3 }); }
   else noiseBurst(t, o.input, { f: kind === 'wood' ? 900 : 1600, q: 1.2, a: 0.001, d: 0.06, g: 0.4 });
+}
+// soft ricochet whine: a short falling sine, a touch brighter when the round heads your way; quiet and capped
+function sfxRicochet(pos, dir) {
+  if (!AU.ctx) return;
+  const { pan, dist } = panFor(pos); if (dist > 55) return;
+  const o = out(pan, dist); o.input.gain.value = clamp(0.9 / (1 + dist / 7), 0, 0.32);
+  const t = AU.ctx.currentTime + 0.01;
+  const tw = clamp(-(_tmpV.copy(pos).sub(camera.position).normalize().dot(dir)), -1, 1);   // +1 = coming at you
+  const f0 = rnd(2300, 3000) * (1 + tw * 0.12), f1 = f0 * rnd(0.36, 0.48);
+  tone(t, o.input, { f0, f1, type: 'sine', a: 0.012, d: rnd(0.26, 0.4), g: 0.16 });
+  tone(t, o.input, { f0: f0 * 1.5, f1: f1 * 1.5, type: 'sine', a: 0.012, d: 0.2, g: 0.04 });
+  noiseBurst(t, o.input, { f: 3200, q: 2, a: 0.001, d: 0.03, g: 0.12 });
 }
 function sfxShell(pos, hull) { if (!AU.ctx) return; const { dist } = panFor(pos); if (dist > 6) return; if (hull) { noiseBurst(AU.ctx.currentTime, AU.master, { f: rnd(700, 950), q: 2, a: 0.001, d: 0.05, g: 0.06 }); return; } tone(AU.ctx.currentTime, AU.master, { f0: rnd(4200, 5600), type: 'triangle', a: 0.0005, d: 0.06, g: 0.03 }); }
 function sfxRummage() { if (!AU.ctx) return; const t = AU.ctx.currentTime; for (let i = 0; i < 3; i++) noiseBurst(t + i * 0.09, AU.master, { f: rnd(500, 1500), q: 1, a: 0.01, d: 0.07, g: 0.08 }); }
@@ -5245,6 +5305,7 @@ function shotRay(def, spread, o, tracer) {
     fxImpact(_hp.x, _hp.y, _hp.z, wnx, wny, wnz, kind);
     if (!wc.water) spawnDecal(_hp.x, _hp.y, _hp.z, wnx, wny, wnz);
     if (tracer || !def.pellets) sfxImpact(_hp, kind);
+    if (!wc.water) ricochet(_hp.x, _hp.y, _hp.z, _dir.x, _dir.y, _dir.z, wnx, wny, wnz, kind, { pellet: !!def.pellets, src: 'p' });
   }
   suppressAlong(o, _dir, dist, be);
   if (tracer) spawnTracer(_mz, _hp, 520, def.big ? 0.024 : 0.018);
@@ -6556,7 +6617,7 @@ class Enemy {
       else netEvent('d', T.peer, Math.round(amt * 10) / 10, isHead ? 1 : 0, r2(this.pos.x), r2(this.pos.z));
     } else {
       if (STATE.mode !== 'playing') { /* background sim: no local fx */ }
-      else if (tw !== Infinity && wc) { const kind = wc.water ? 'water' : surfKind(wc); if (_hp.distanceTo(camera.position) < 60) { fxImpact(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2], kind); if (!wc.water) spawnDecal(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2]); sfxImpact(_hp, kind); } }
+      else if (tw !== Infinity && wc) { const kind = wc.water ? 'water' : surfKind(wc); if (_hp.distanceTo(camera.position) < 60) { fxImpact(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2], kind); if (!wc.water) { spawnDecal(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2]); ricochet(_hp.x, _hp.y, _hp.z, _ed.x, _ed.y, _ed.z, wn[0], wn[1], wn[2], kind, { src: 'e' }); } sfxImpact(_hp, kind); } }
       if (T === LOCALT) {
         const cx = camera.position.x - mz.x, cy = camera.position.y - mz.y, cz = camera.position.z - mz.z;
         const tt = clamp(cx * _ed.x + cy * _ed.y + cz * _ed.z, 0, end);
@@ -7543,6 +7604,8 @@ function startRaid(opts = {}) {
   const slot = opts.slot || 0;
   P.pos.set(sp[0] + (slot % 2 ? 1.6 : 0) * (slot > 1 ? -1 : 1), 0, sp[1] + (slot ? 1.6 : 0)); P.vel.set(0, 0, 0); P.pitch = 0;
   P.yaw = Math.atan2(-(-10 - sp[0]), -(0 - sp[1]));
+  // the trunk collider is thin but the boughs are not: step towards the map centre until the camera is clear of any pine
+  clearOfTrees(P.pos);
   STATE.coopPause = false;
   applyGearToPlayer(P); P.alive = true; P.healT = 0; P.crouch = 0; P.crouchWant = false; P.lean = 0; P.recoilP = P.recoilY = 0; P.kills = 0; P.heads = 0; P.camY = 1.62; P.deathT = 0; dlogReset();
   P.lastSafe.copy(P.pos);
@@ -9131,7 +9194,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
