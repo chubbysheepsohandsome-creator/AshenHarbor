@@ -497,6 +497,27 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #weaponInfo{padding:3px 10px;top:calc(120px + env(safe-area-inset-top,0px))}
 }
 @media (prefers-reduced-motion:reduce){#killfeed div,#toasts div{animation-duration:.01s;animation-delay:0s;opacity:1}}
+
+/* touch button layout editor (v47) */
+#touch .tbtn{opacity:var(--tbo,1)}
+#touch .tbtn.press,#touch .tbtn.on,#touch .tbtn.need,#touch .tbtn.auto,#tJump.mt,#tNadeX,#tInteract.show,#tTakedown.show{opacity:1}
+#lyEd{position:fixed;inset:0;z-index:30;background-color:rgba(5,6,6,.9);background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:24px 24px;pointer-events:auto;touch-action:none}
+body.lyed #hud{z-index:31;opacity:.5}
+body.lyed #touch{z-index:32}
+body.lyed #touch .zone,body.lyed #stick{display:none}
+body.lyed #touch .tbtn[data-ly]{display:flex!important;opacity:1;cursor:grab;animation:none}
+body.lyed #touch .tbtn[data-ly].lysel::after{content:attr(data-nm);position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);font:600 10px/1 var(--f-body);color:rgba(255,255,255,.78);white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none}
+body.lyed #touch .tbtn[data-ly].lyup::after{bottom:auto;top:-15px}
+body.lyed #touch .tbtn[data-ly].lysel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 3px rgba(255,178,63,.35)}
+body.lyed #touch .tbtn[data-ly].lybad{border-color:#ff6a50;color:#ff9a80;box-shadow:0 0 0 3px rgba(255,90,64,.45);background:rgba(90,20,10,.55)}
+body.lyed #touch .tbtn[data-ly].lyback{border-color:#ff6a50;box-shadow:0 0 0 3px rgba(255,90,64,.35)}
+#lyBar{position:fixed;left:0;top:0;z-index:33;width:min(330px,calc(100vw - 16px));padding:7px 9px 8px;background:rgba(12,14,13,.9);border:1px solid var(--line);font-family:var(--f-body);color:var(--ink);pointer-events:auto;touch-action:manipulation}
+#lyBar .t{font-size:11.5px;color:var(--ink-dim);margin-bottom:2px;display:flex;justify-content:space-between;gap:8px}
+#lyBar .t b{color:var(--amber);font-weight:600}#lyBar .t .bad{color:#ff8a70}
+#lyBar .r{display:flex;align-items:center;gap:8px}#lyBar .r+.r{margin-top:4px}
+#lyBar label{font-size:11.5px;white-space:nowrap;display:flex;align-items:center;gap:5px;flex:1;min-width:0}
+#lyBar input[type=range]{flex:1;min-width:40px;height:32px;margin:0}
+#lyBar .btn{padding:0 10px;height:44px;min-width:56px;flex:none;font-size:12.5px;letter-spacing:.04em}
 </style>
 
 <meta name="description" content="灰烬港区：浏览器里的战术撤离射击游戏，支持 iPad 与电脑，最多 3 人联机。">
@@ -713,6 +734,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
         <div class="field"><span class="fl">声音可视化</span><div class="seg" id="svSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div><div class="hint">准星周围显示看不见的枪声（橙色，带距离）和脚步声（白色）的方向，静音玩也能听声辨位。</div></div>
         <div class="field"><span class="fl">帧率显示</span><div class="seg" id="fpsSeg"><button data-v="1">显示</button><button data-v="0">隐藏</button></div></div>
       </div>
+      <div class="field"><span class="fl">触屏按键布局</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn amberOutline" id="btnLayout" style="min-height:40px">自定义按键布局</button><span class="hint" id="layoutHint" style="margin:0"></span></div><div class="hint">拖动按键换位置，点选后调大小；按键不会互相重叠，随时可一键恢复默认。</div></div>
       <div class="field"><span class="fl">电脑操作方式</span>
         <div class="seg" id="ctrlSeg"><button data-v="mouse">键盘 + 鼠标</button><button data-v="keys">纯键盘</button></div>
         <div class="hint" id="ctrlHint"></div>
@@ -721,6 +743,12 @@ input[type=range]{width:100%;accent-color:var(--amber)}
     </div>
   </div>
 
+  <div id="lyEd" hidden></div>
+  <div id="lyBar" hidden>
+    <div class="r"><div class="t" style="flex:1;flex-direction:column;gap:2px;margin:0"><span>拖动按键换位置</span><span>选中：<b id="lySel">开火</b> <span id="lyMsg"></span></span></div><button class="btn" id="lyReset">恢复默认</button><button class="btn primary" id="lyDone">完成</button></div>
+    <div class="r"><label>大小 <input type="range" id="lySize" min="0.6" max="1.5" step="0.05" aria-label="选中按键大小"><span class="mono" id="lySizeV">100%</span></label></div>
+    <div class="r"><label>透明度 <input type="range" id="lyOp" min="0.3" max="1" step="0.05" aria-label="全部按键不透明度"><span class="mono" id="lyOpV">100%</span></label></div>
+  </div>
   <div id="help" class="screen overlayDim" hidden>
     <div class="dialog">
       <h2>操作说明</h2>
@@ -749,7 +777,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -7739,6 +7767,7 @@ function menuNav(e) {
     if (e.code === 'Escape' || e.code === 'Enter') tgt.blur();
     if (!(tgt.type === 'range' && (e.code === 'ArrowUp' || e.code === 'ArrowDown'))) return false;
   }
+  if (document.body.classList.contains('lyed')) { if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); $('lyDone').click(); return true; } return false; }
   const scope = menuScope(); if (!scope) return false;
   if (e.code === 'Escape') {
     const close = scope.querySelector('#settingsClose,#helpClose,#armoryClose');
@@ -8169,7 +8198,7 @@ $('mapSeg').addEventListener('click', (e) => {
 $('diffSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.difficulty = b.dataset.v; saveSettings(); segSet('diffSeg', b.dataset.v); sfxUI(); });
 function openSettings() {
   initAudio();
-  $('settingsPanel').hidden = false;
+  $('settingsPanel').hidden = false; if (typeof layoutHint === 'function') layoutHint();
   segSet('qualSeg', SETTINGS.quality); $('qualHint').textContent = QUALITY[SETTINGS.quality].hint;
   segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('aaSeg', SETTINGS.aimAssist !== false ? 1 : 0); segSet('afSeg', SETTINGS.autoFire !== false ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0); segSet('svSeg', SETTINGS.sndVis !== false ? 1 : 0);
   segSet('ctrlSeg', SETTINGS.ctrl); $('ctrlHint').textContent = CTRL_HINT[SETTINGS.ctrl] || '';
@@ -8181,6 +8210,159 @@ function openSettings() {
 $('btnSettings').addEventListener('click', openSettings);
 $('btnSettings2').addEventListener('click', openSettings);
 $('settingsClose').addEventListener('click', () => { $('settingsPanel').hidden = true; sfxUI(); });
+
+// ================= touch button layout (v47) =================
+// Every on-screen touch button can be moved (translate) and resized (scale) per button, plus one opacity for all.
+// Stored as px offsets from the button's own default anchor, so the default layout is {} and nothing changes for players who never open the editor.
+const LAYOUT = { on: true, ids: ['tFire', 'tFire2', 'tAds', 'tLeanL', 'tLeanR', 'tJump', 'tCrouch', 'tReload', 'tSwap', 'tHeal', 'tBand', 'tFrag', 'tPlate', 'tInteract', 'tBag', 'tMap', 'tPause'],
+  twin: { tInteract: 'tTakedown' }, d: null, sel: 'tFire', drag: null, prevTouch: true, prevHud: true, M: 4 };
+function layoutLoad() { const v = store.get('touchLayout', null); LAYOUT.d = v && typeof v === 'object' && v.b ? v : { v: 1, b: {}, op: 1 }; }
+function layoutSave() { store.set('touchLayout', LAYOUT.d); }
+function layoutGet(id) { const e = LAYOUT.d.b[id]; return e ? { x: +e[0] || 0, y: +e[1] || 0, s: +e[2] || 1 } : { x: 0, y: 0, s: 1 }; }
+function layoutSetEl(id, o) {
+  for (const k of [id, LAYOUT.twin[id]]) {
+    if (!k) continue; const el = $(k); if (!el) continue;
+    el.style.translate = o.x || o.y ? `${Math.round(o.x)}px ${Math.round(o.y)}px` : '';
+    el.style.scale = o.s !== 1 ? String(o.s) : '';
+  }
+}
+// apply the saved layout; a button that would end up off this screen (other phone / rotation) is pulled back in, without saving
+function layoutApply() {
+  if (!LAYOUT.d) layoutLoad();
+  $('touch').style.setProperty('--tbo', String(clamp(+LAYOUT.d.op || 1, 0.3, 1)));
+  for (const id of LAYOUT.ids) {
+    const o = layoutGet(id); layoutSetEl(id, o);
+    if (!o.x && !o.y && o.s === 1) continue;
+    const r = $(id).getBoundingClientRect(); if (r.width < 2) continue;
+    const m = LAYOUT.M, W = innerWidth, H = innerHeight;
+    let dx = 0, dy = 0;
+    if (r.left < m) dx = m - r.left; else if (r.right > W - m) dx = W - m - r.right;
+    if (r.top < m) dy = m - r.top; else if (r.bottom > H - m) dy = H - m - r.bottom;
+    if (dx || dy) layoutSetEl(id, { x: o.x + dx, y: o.y + dy, s: o.s });
+  }
+}
+function layoutRects(skip) {
+  const out = [];
+  for (const id of LAYOUT.ids) { if (id === skip) continue; const r = $(id).getBoundingClientRect(); if (r.width >= 2) out.push([id, r]); }
+  return out;
+}
+const rectHit = (a, b, pad = 2) => a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+// round buttons are compared as circles (two round buttons may share a bounding-box corner), square ones as boxes
+function btnHit(ea, a, eb, b, pad = 2) {
+  if (!rectHit(a, b, pad)) return false;
+  if (ea.classList.contains('sq') || eb.classList.contains('sq')) return true;
+  const ra = Math.min(a.width, a.height) / 2, rb = Math.min(b.width, b.height) / 2;
+  return Math.hypot((a.left + a.right - b.left - b.right) / 2, (a.top + a.bottom - b.top - b.bottom) / 2) < ra + rb + pad;
+}
+function layoutBad(id) { const el = $(id), r = el.getBoundingClientRect(); return layoutRects(id).some(([k, q]) => btnHit(el, r, $(k), q)); }
+function layoutMsg(t, bad) { const m = $('lyMsg'); m.textContent = t || ''; m.className = bad ? 'bad' : ''; }
+function layoutSelect(id) {
+  LAYOUT.sel = id;
+  for (const k of LAYOUT.ids) $(k).classList.toggle('lysel', k === id);
+  $('lySel').textContent = $(id).dataset.nm;
+  const s = layoutGet(id).s; $('lySize').value = s; $('lySizeV').textContent = Math.round(s * 100) + '%';
+}
+function layoutBarPlace() {
+  // the bar goes to the first free spot (top-left, top-middle, middle, bottom-middle, ...); if none is free, the least crowded one
+  const bar = $('lyBar'), W = innerWidth, H = innerHeight, rs = layoutRects(null).map(([, q]) => q);
+  bar.style.left = '0px'; bar.style.top = '0px';
+  const bw = bar.offsetWidth, bh = bar.offsetHeight, m = 8;
+  const cx = (W - bw) / 2, cy = (H - bh) / 2;
+  const cands = [[m, m], [cx, m], [cx, cy], [m, cy], [W - bw - m, m], [cx, H - bh - m], [m, H - bh - m], [cx, H * 0.18]];
+  let best = null, bs = Infinity;
+  for (const [x, y] of cands) {
+    const b = { left: x, top: y, right: x + bw, bottom: y + bh };
+    let sc = 0; for (const q of rs) if (rectHit(b, q, 4)) sc += (Math.min(b.right, q.right) - Math.max(b.left, q.left)) * (Math.min(b.bottom, q.bottom) - Math.max(b.top, q.top)) + 1;
+    if (sc < bs) { bs = sc; best = [x, y]; } if (!sc) break;
+  }
+  bar.style.left = Math.round(best[0]) + 'px'; bar.style.top = Math.round(best[1]) + 'px';
+  // labels under buttons that sit on the bottom edge go above them
+  for (const id of LAYOUT.ids) { const r = $(id).getBoundingClientRect(); $(id).classList.toggle('lyup', r.bottom > H - 18); }
+}
+function layoutOpen() {
+  if (!LAYOUT.d) layoutLoad();
+  LAYOUT.prevTouch = $('touch').hidden; LAYOUT.prevHud = $('hud').hidden;
+  $('settingsPanel').hidden = true; $('touch').hidden = false; $('hud').hidden = false;
+  document.body.classList.add('lyed'); $('lyEd').hidden = false; $('lyBar').hidden = false;
+  for (const id of LAYOUT.ids) { const el = $(id); el.dataset.ly = '1'; el.dataset.nm = el.getAttribute('aria-label') === '搜索' ? '搜索/处决' : (id === 'tFire2' ? '左开火' : el.getAttribute('aria-label')); }
+  layoutApply();
+  $('lyOp').value = LAYOUT.d.op || 1; $('lyOpV').textContent = Math.round((LAYOUT.d.op || 1) * 100) + '%';
+  layoutSelect(LAYOUT.sel); layoutMsg(''); layoutBarPlace(); sfxUI();
+}
+function layoutClose() {
+  LAYOUT.drag = null;
+  document.body.classList.remove('lyed'); $('lyEd').hidden = true; $('lyBar').hidden = true;
+  for (const id of LAYOUT.ids) { const el = $(id); delete el.dataset.ly; el.classList.remove('lysel', 'lybad', 'lyback'); }
+  $('touch').hidden = LAYOUT.prevTouch; $('hud').hidden = LAYOUT.prevHud;
+  layoutApply(); layoutHint(); openSettings(); sfxUI();
+}
+function layoutHint() { if (!LAYOUT.d) layoutLoad(); const n = Object.keys(LAYOUT.d.b).length; $('layoutHint').textContent = n || (LAYOUT.d.op || 1) < 1 ? `已自定义 ${n} 个按键` : '默认布局'; }
+function layoutDown(e) {
+  if (!document.body.classList.contains('lyed')) return;
+  if (e.target.closest && e.target.closest('#lyBar')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (LAYOUT.drag) return;
+  const el = e.target.closest && e.target.closest('#touch .tbtn[data-ly]'); if (!el) return;
+  const id = el.id === 'tTakedown' ? 'tInteract' : el.id;
+  layoutSelect(id);
+  const o = layoutGet(id), r = $(id).getBoundingClientRect();
+  $(id).classList.remove('lyback');
+  LAYOUT.drag = { id, ptr: e.pointerId, x0: e.clientX, y0: e.clientY, o, r, cur: { ...o }, moved: false };
+}
+function layoutMove(e) {
+  if (!document.body.classList.contains('lyed')) return;
+  const g = LAYOUT.drag; if (!g || e.pointerId !== g.ptr) { if (!(e.target.closest && e.target.closest('#lyBar'))) e.stopPropagation(); return; }
+  e.preventDefault(); e.stopPropagation();
+  const m = LAYOUT.M;
+  let dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+  if (!g.moved && Math.hypot(dx, dy) < 4) return; g.moved = true;
+  dx = clamp(dx, m - g.r.left, innerWidth - m - g.r.right); dy = clamp(dy, m - g.r.top, innerHeight - m - g.r.bottom);
+  g.cur = { x: g.o.x + dx, y: g.o.y + dy, s: g.o.s }; layoutSetEl(g.id, g.cur);
+  const bad = layoutBad(g.id); $(g.id).classList.toggle('lybad', bad); layoutMsg(bad ? '与其他按键重叠' : '', bad);
+}
+function layoutUp(e) {
+  if (!document.body.classList.contains('lyed')) return;
+  const g = LAYOUT.drag; if (!g || e.pointerId !== g.ptr) { if (!(e.target.closest && e.target.closest('#lyBar'))) e.stopPropagation(); return; }
+  e.preventDefault(); e.stopPropagation(); LAYOUT.drag = null;
+  const el = $(g.id); el.classList.remove('lybad');
+  if (!g.moved) return;
+  if (e.type === 'pointercancel' || layoutBad(g.id)) {
+    layoutSetEl(g.id, g.o); el.classList.add('lyback'); setTimeout(() => el.classList.remove('lyback'), 450);
+    if (e.type !== 'pointercancel') layoutMsg('会和其他按键重叠，已放回', true);
+    layoutBarPlace(); return;
+  }
+  const c = g.cur; LAYOUT.d.b[g.id] = [Math.round(c.x), Math.round(c.y), c.s];
+  if (!c.x && !c.y && c.s === 1) delete LAYOUT.d.b[g.id];
+  layoutSave(); layoutMsg('已保存'); layoutBarPlace();
+}
+addEventListener('pointerdown', layoutDown, true);
+addEventListener('pointermove', layoutMove, true);
+addEventListener('pointerup', layoutUp, true);
+addEventListener('pointercancel', layoutUp, true);
+$('lyEd').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+$('lySize').addEventListener('input', () => {
+  const id = LAYOUT.sel, o = layoutGet(id), s = parseFloat($('lySize').value);
+  layoutSetEl(id, { x: o.x, y: o.y, s }); $('lySizeV').textContent = Math.round(s * 100) + '%';
+  const r = $(id).getBoundingClientRect(), m = LAYOUT.M;
+  const out = r.left < m || r.top < m || r.right > innerWidth - m || r.bottom > innerHeight - m, bad = out || layoutBad(id);
+  $(id).classList.toggle('lybad', bad); layoutMsg(bad ? (out ? '超出屏幕' : '与其他按键重叠') : '', bad);
+});
+$('lySize').addEventListener('change', () => {
+  const id = LAYOUT.sel, o = layoutGet(id), s = parseFloat($('lySize').value);
+  $(id).classList.remove('lybad');
+  const r = $(id).getBoundingClientRect(), m = LAYOUT.M;
+  if (r.left < m || r.top < m || r.right > innerWidth - m || r.bottom > innerHeight - m || layoutBad(id)) {
+    layoutSetEl(id, o); $('lySize').value = o.s; $('lySizeV').textContent = Math.round(o.s * 100) + '%'; layoutMsg('放不下，已恢复原大小', true); return;
+  }
+  LAYOUT.d.b[id] = [o.x, o.y, s]; if (!o.x && !o.y && s === 1) delete LAYOUT.d.b[id];
+  layoutSave(); layoutMsg('已保存'); layoutBarPlace();
+});
+$('lyOp').addEventListener('input', () => { const v = parseFloat($('lyOp').value); LAYOUT.d.op = v; $('lyOpV').textContent = Math.round(v * 100) + '%'; $('touch').style.setProperty('--tbo', String(v)); layoutSave(); });
+$('lyReset').addEventListener('click', () => { LAYOUT.d = { v: 1, b: {}, op: 1 }; layoutSave(); layoutApply(); $('lyOp').value = 1; $('lyOpV').textContent = '100%'; layoutSelect(LAYOUT.sel); layoutMsg('已恢复默认'); layoutBarPlace(); sfxUI(); });
+$('lyDone').addEventListener('click', layoutClose);
+$('btnLayout').addEventListener('click', layoutOpen);
+addEventListener('resize', () => { if (LAYOUT.d) requestAnimationFrame(layoutApply); });
+layoutLoad(); layoutApply(); layoutHint();
 $('qualSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.quality = b.dataset.v; saveSettings(); segSet('qualSeg', b.dataset.v); $('qualHint').textContent = QUALITY[b.dataset.v].hint; applyQuality(); sfxUI(); });
 $('aaSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.aimAssist = b.dataset.v === '1'; saveSettings(); segSet('aaSeg', b.dataset.v); });
 $('afSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.autoFire = b.dataset.v === '1'; saveSettings(); segSet('afSeg', b.dataset.v); });
@@ -8599,10 +8781,11 @@ function nadeAimStart(ptr) {
   Object.assign($('nadeHint').style, { left: '', right: '', top: '', transform: '' });
   if (!NAIM.key) {
     const b = $('tFrag').getBoundingClientRect(), x = $('tNadeX'), cs = 52;
-    x.style.left = Math.round(b.left - 14 - cs) + 'px'; x.style.top = Math.round(b.top + b.height / 2 - cs / 2) + 'px';
+    const xl = b.left - 14 - cs >= 8 ? b.left - 14 - cs : b.right + 14;   // custom layout: frag button near the left edge → chip on its right
+    x.style.left = Math.round(xl) + 'px'; x.style.top = Math.round(clamp(b.top + b.height / 2 - cs / 2, 4, innerHeight - cs - 4)) + 'px';
     x.classList.add('show'); x.classList.remove('over'); $('tFrag').classList.add('press');
     // the hint sits left of the ✕ chip (off the arc and the ring); keyboard aiming keeps it under the crosshair
-    Object.assign($('nadeHint').style, { left: 'auto', right: Math.round(innerWidth - (b.left - 14 - cs) + 8) + 'px', top: Math.round(b.top + b.height / 2) + 'px', transform: 'translateY(-50%)' });
+    Object.assign($('nadeHint').style, xl < b.left ? { left: 'auto', right: Math.round(innerWidth - xl + 8) + 'px' } : { left: Math.round(xl + cs + 8) + 'px', right: 'auto' }, { top: Math.round(b.top + b.height / 2) + 'px', transform: 'translateY(-50%)' });
   }
   nadeSim(); nadeAimShow();
 }
@@ -8906,7 +9089,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
