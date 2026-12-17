@@ -5938,6 +5938,15 @@ const kitFor = (idx, boss) => EKITS[boss ? 'boss' : idx % 6 === 1 ? 'dmr' : idx 
 // squad morale: losing squadmates close by (or being badly hurt when one falls) can break a contractor's nerve —
 // he shouts, sprints to cover further from the shooter and stays cautious for a while instead of trading shots to the last man
 const FALL = { on: true, n: 0, log: [] };
+// (v48) visible enemy first aid: n started, done finished, broke interrupted; log {idx, t, ev: start|done|stop, why}
+const HEAL = { on: true, dur: 3.8, n: 0, done: 0, broke: 0, log: [] };
+let BAND_GEO = null;
+function bandGeo() {
+  if (BAND_GEO) return BAND_GEO;
+  const g = new THREE.CylinderGeometry(0.097, 0.093, 0.1, 12, 1, true); g.scale(1, 1, 1.12);
+  const k = new THREE.BoxGeometry(0.045, 0.05, 0.012);   // a dark-red soak where the wound is (front of the thigh)
+  return (BAND_GEO = partsGeo([[g, [0.86, 0.84, 0.78]], [k, [0.42, 0.06, 0.05], 0, -0.005, -0.106]]));
+}
 function moraleHit(dead, shooter) {
   if (!FALL.on) return;
   for (const e of ENEMIES) {
@@ -6020,6 +6029,7 @@ class Enemy {
     if (part === 'head') d *= this.boss ? (ap ? 0.8 : 0.55) : (ap ? 1 : 0.8); // helmet
     else if (part === 'body' && this.armor > 0) { const ab = Math.min(this.armor, d * (ap ? 0.12 : 0.45)); this.armor -= ab; d -= ab; arm = this.armor <= 0.01 ? 'break' : ab > 0.5 ? 'hit' : ''; if (arm === 'break') this.armor = 0; }
     this.hp -= d;
+    if (this.healT > 0 && HEAL.on && this.hp > 0) { this.stopHeal('hit'); this.voxT = -99; enemyShout(this, 'hurt', 0.1); }
     this.lastKnown.copy(shooter.pos);
     this.alert = 1; this.tgt = shooter;
     if (this.state !== 'combat') { this.state = 'combat'; this.aimT = 0; this.seeT = 1; }
@@ -6160,7 +6170,7 @@ class Enemy {
       }
     } else if (this.state === 'combat') {
       this.suppress = Math.max(0, this.suppress - dt * 0.35);
-      if (this.nades == null) { this.nades = this.boss ? 2 : (this.id % 3 === 0 ? 1 : 0); this.healed = false; }
+      if (this.nades == null) { this.nades = this.boss ? 2 : (this.id % 3 === 0 ? 1 : 0); this.healed = false; this.healTries = 0; }
       // flush a hiding target out with a frag: recently seen, now behind cover, at throwing range
       const lostFor = TIME - this.spotT, lkD = Math.hypot(this.lastKnown.x - this.pos.x, this.lastKnown.z - this.pos.z);
       if (this.nades > 0 && !this.canSee && lostFor > 1.6 && lostFor < 14 && lkD > 7 && lkD < 28 && TIME - (STATE.nadeT ?? -99) > 9 && Math.random() < dt * 0.45) {
@@ -6170,8 +6180,15 @@ class Enemy {
         this.nades--; STATE.nadeT = TIME; this.peeking = false; this.peekT = 0.6; this.voxT = -99; enemyShout(this, 'nade');
       }
       // patch up when badly hurt and hidden
-      if (this.healT > 0) { this.healT -= dt; this.crouchWant = true; if (this.healT <= 0) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.45); }
-      else if (!this.healed && this.hp < this.maxHp * 0.35 && !this.canSee && lostFor > 1.2) { this.healed = true; this.healT = 3.8; this.peeking = false; enemyShout(this, 'heal'); }
+      // (v48) the patch-up is a real, visible action: he kneels, swings the rifle aside and wraps the bad (right) thigh; the bandage stays on.
+      // Getting hit, a frag, or the target walking up on him (< 10 m, in sight) breaks it off with no health back; he may try once more 5 s later.
+      if (this.healT > 0) {
+        if (HEAL.on && this.canSee && distP < 10) this.stopHeal('seen');
+        else { this.healT -= dt; this.crouchWant = true; if (HEAL.on) this.healP = Math.max(this.healP || 0, Math.min(1, (this.healBand0 || 0) + (1 - this.healT / HEAL.dur) * (1 - (this.healBand0 || 0))));
+          if (this.healT <= 0) { this.healT = 0; this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.45); if (HEAL.on) this.healP = 1; HEAL.done++; HEAL.log.push({ idx: this.idx, t: TIME, ev: 'done' }); } }
+      }
+      else if ((HEAL.on ? this.healTries < 2 && TIME - (this.healStop ?? -99) > 5 && (this.healP || 0) < 1 : !this.healed) && this.hp < this.maxHp * 0.35 && !this.canSee && lostFor > 1.2 && !this.nade) {
+        this.healed = true; this.healTries = (this.healTries || 0) + 1; this.healT = HEAL.dur; this.healBand0 = this.healP || 0; this.peeking = false; enemyShout(this, 'heal'); HEAL.n++; HEAL.log.push({ idx: this.idx, t: TIME, ev: 'start' }); }
       if (this.reloadT > 0) this.reloadT -= dt;
       if (this.fallWant && TIME >= this.fallWant && TIME - this.fallAsk < 6 && T && !this.fellBack) {
         const F = this.findFallback(this.fallFrom && targets.includes(this.fallFrom) ? this.fallFrom : T);
@@ -6208,7 +6225,8 @@ class Enemy {
         else if (!this.peeking) { this.lostT = 0; this.aimT = Math.max(0, this.aimT - dt * 0.6); if (!cv.peek && this.reloadT <= 0 && this.peekT < 0.2) { this.cover = null; this.coverT = rnd(2, 3.5); } }
         else { this.lostT += dt; if (this.lostT > 3) { this.cover = null; this.state = 'investigate'; this.lookT = 0; this.crouchWant = false; this.flankCalled = false; if (Math.random() < 0.6) enemyShout(this, 'lost'); } }
       } else if (sees) {
-        // no cover nearby: strafing duel; flankers swing around the target
+        // no cover nearby: strafing duel; flankers swing around the target (a patch-up in the open is dropped to fight)
+        if (this.healT > 0 && HEAL.on) this.stopHeal('seen');
         this.lostT = 0; this.aimT += dt;
         this.strafeT -= dt;
         if (this.strafeT <= 0) { this.strafe = Math.random() < 0.35 ? 0 : (Math.random() < 0.5 ? -1 : 1); this.strafeT = rnd(0.7, 1.8); }
@@ -6237,6 +6255,9 @@ class Enemy {
         if (this.lostT > 3.2) { this.state = 'investigate'; this.lookT = 0; this.crouchWant = false; this.cover = null; this.flankCalled = false; if (Math.random() < 0.6) enemyShout(this, 'lost'); }
       }
     }
+    // patching up: stays put, kneeling, and does not wander off to search
+    if (this.healT > 0 && this.state !== 'combat') this.stopHeal('lost');
+    if (this.healT > 0 && HEAL.on && !evading) { mvx = mvz = 0; spd = 0; this.lostT = Math.min(this.lostT, 0.5); this.crouchWant = true; this.detour = 0; }
     // ---- locomotion ----
     if (this.detour > 0) {
       this.detour -= dt;
@@ -6276,7 +6297,27 @@ class Enemy {
     } else if (this.state === 'investigate') aimP = 0.25;
     this.aimPitch = damp(this.aimPitch, aimP, 8, dt);
     animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, this.state === 'combat' ? 0 : 0.35, this.wound);
+    this.applyHeal(dt, this.healT > 0 && HEAL.on);
     this.applyFlinch(dt);
+  }
+  stopHeal(why) {
+    if (!(this.healT > 0)) return;
+    this.healT = 0; this.healStop = TIME; HEAL.broke++; HEAL.log.push({ idx: this.idx, t: TIME, ev: 'stop', why });
+  }
+  // kneel, rifle swung across to the left, head and hands down over the right thigh; the bandage grows round the thigh and stays
+  applyHeal(dt, on) {
+    const s = this.s; this.healK = damp(this.healK || 0, on ? 1 : 0, on ? 6 : 9, dt);
+    if (this.puppet && on) this.healP = Math.min(1, (this.healP || 0) + dt / HEAL.dur);
+    if ((this.healP || 0) > 0.04) {
+      if (!s.band) { s.band = new THREE.Mesh(bandGeo(), ENEMY_MAT); s.band.position.set(0.004, -0.33, 0); s.band.castShadow = false; s.thR.add(s.band); }
+      const b = clamp(this.healP, 0.15, 1); s.band.scale.set(1, b, 1); s.band.visible = true;
+    }
+    const k = this.healK; if (k < 0.01) { if (this.healK0) { this.healK0 = false; s.upper.rotation.y = 0; s.arms.rotation.z = 0; } return; }
+    this.healK0 = true;
+    const wob = Math.sin(TIME * 6.5 + this.idx) * k;   // the hands going round the leg
+    s.upper.rotation.x += 0.07 * k; s.upper.rotation.y = lerp(0, -0.25, k);   // upper pivots at the feet: only a slight lean
+    s.arms.rotation.x = lerp(s.arms.rotation.x, -0.95 + wob * 0.06, k);
+    s.arms.rotation.y = lerp(s.arms.rotation.y, 0.75, k); s.arms.rotation.z = wob * 0.05;
   }
   applyFlinch(dt) {
     if (!(this.flinch > 0)) return;
@@ -6312,6 +6353,7 @@ class Enemy {
     this.root.visible = this.pos.distanceTo(camera.position) < 190;
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, st === 2 ? 0 : 0.35, this.wound);
+    this.applyHeal(dt, !!(this.ncode & 16));
     this.applyFlinch(dt);
   }
   // sample spots around us whose crouched head is hidden from the target (and ideally can peek standing)
@@ -6375,7 +6417,7 @@ class Enemy {
   evade(dt) {
     const n = this.nade;
     if (!NADES.includes(n) || this.evadeT > 4.5) { this.nade = null; this.evadeDir = null; this.burst = 0; return false; }
-    this.evadeT += dt; this.burst = 0; this.healT = 0;
+    this.evadeT += dt; this.burst = 0; this.stopHeal('nade');
     const dx = n.p.x - this.pos.x, dz = n.p.z - this.pos.z, d = Math.hypot(dx, dz);
     this._evx = this._evz = this._evs = 0;
     if (this.evadeT < this.evadeReact) { this.yawT = Math.atan2(-dx, -dz); return true; }   // freeze and stare at it for a beat
@@ -9089,7 +9131,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
@@ -9726,7 +9768,7 @@ function netSendPresence() {
   };
   if (NET.hosting) {
     Object.assign(pr, { ph: NET.phase, run: NET.run, seed: NET.seed, ex: NET.ex, diff: NET.diff, t0: NET.t0, np: NET.np });
-    if (NET.phase === 'raid') pr.en = ENEMIES.map((e) => [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), (e.dead ? 3 : e.state === 'combat' ? 2 : e.state === 'investigate' ? 1 : 0) | (e.crouch > 0.5 ? 4 : 0) | (e.wound > 0.5 ? 8 : 0), r2(e.aimPitch)]);
+    if (NET.phase === 'raid') pr.en = ENEMIES.map((e) => [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), (e.dead ? 3 : e.state === 'combat' ? 2 : e.state === 'investigate' ? 1 : 0) | (e.crouch > 0.5 ? 4 : 0) | (e.wound > 0.5 ? 8 : 0) | (e.healT > 0 ? 16 : 0), r2(e.aimPitch)]);
   }
   // stay well inside the 4 KiB presence limit: shed the oldest events first
   let json = JSON.stringify(pr);
