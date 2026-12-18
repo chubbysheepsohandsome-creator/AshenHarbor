@@ -3531,6 +3531,7 @@ function updateParticles(sys, dt) {
   sys.geo.attributes.position.needsUpdate = true; sys.geo.attributes.aCol.needsUpdate = true; sys.geo.attributes.aSize.needsUpdate = true;
 }
 function fxImpact(x, y, z, nx, ny, nz, kind = 'concrete') {
+  if (kind === 'water' && WATERFX.on) { fxSplash(x, z, 1); return; }
   const n = kind === 'metal' ? 14 : 7;
   for (let i = 0; i < n; i++) {
     const s = rnd(2, 9);
@@ -3540,6 +3541,88 @@ function fxImpact(x, y, z, nx, ny, nz, kind = 'concrete') {
   for (let i = 0; i < (kind === 'water' ? 10 : 5); i++) {
     emit(FX_SMOKE, { life: rnd(0.6, 1.4), x: x + nx * 0.05, y: y + ny * 0.05, z: z + nz * 0.05, vx: nx * rnd(0.5, 2) + rnd(-0.4, 0.4), vy: ny * rnd(0.5, 2) + rnd(0, kind === 'water' ? 4 : 0.6), vz: nz * rnd(0.5, 2) + rnd(-0.4, 0.4), s0: 0.08, s1: rnd(0.28, 0.5), r: dc[0], g: dc[1], b: dc[2], a: 0.4, drag: 2.5, grav: kind === 'water' ? 9 : -0.2 });
   }
+}
+// v52 water (autopilot 2026-12-19): a round that hit the harbour water threw up orange sparks and a grey puff, like
+// concrete; a frag that landed in the water skipped off the surface like a stone, floated, blew up as a fireball and
+// left a scorch mark on the waves. Now a bullet hit makes a real splash — a thin white column, a low crown of drops,
+// a little mist and a ripple ring spreading on the surface — with a soft 'plip'; shotgun pellets make smaller ones and
+// a burst is capped so phones never pile up particles. A frag that reaches the water plops in (splash + ring), sinks
+// and goes off under the surface: a tall white geyser, falling spray, two wide rings, a deep muffled thump, no fire,
+// no scorch; the water soaks up most of it (radius 4.5 m, 45% damage). Pooled particles; the rings are one instanced
+// mesh drawn only while a ripple is alive (+1 draw call then, +0 otherwise).
+const WATERFX = { on: true, n: 0, nades: 0, booms: 0, win: [], cap: 10, rings: null, R: [], max: 24, last: null, log: [] };
+const WATER_Y = -1.3;
+function waterRingsInit() {
+  if (WATERFX.rings) return WATERFX.rings;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.66, 'rgba(255,255,255,0)'); gr.addColorStop(0.8, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(0.86, 'rgba(255,255,255,1)'); gr.addColorStop(0.93, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff });
+  const im = new THREE.InstancedMesh(geo, mat, WATERFX.max); im.count = 0; im.visible = false; im.frustumCulled = false; im.renderOrder = 6; im.name = 'waterRings';
+  im.setColorAt(0, new THREE.Color(0, 0, 0)); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(im); NOAO.push(im); WATERFX.rings = im; return im;
+}
+function waterRing(x, z, r0, r1, life, a) {
+  if (WATERFX.R.length >= WATERFX.max) WATERFX.R.shift();
+  WATERFX.R.push({ x, z, r0, r1, life, t: 0, a });
+}
+const _wrM = new THREE.Matrix4(), _wrC = new THREE.Color();
+function updateWaterRings(dt) {
+  const R = WATERFX.R; if (!R.length && !(WATERFX.rings && WATERFX.rings.visible)) return;
+  const im = waterRingsInit(); let n = 0;
+  for (let i = R.length - 1; i >= 0; i--) { R[i].t += dt; if (R[i].t >= R[i].life) R.splice(i, 1); }
+  for (const r of R) {
+    const k = r.t / r.life, e = 1 - (1 - k) * (1 - k), sc = (r.r0 + (r.r1 - r.r0) * e) * 2;
+    _wrM.makeScale(sc, 1, sc); _wrM.setPosition(r.x, WATER_Y + 0.025, r.z); im.setMatrixAt(n, _wrM);
+    const f = r.a * Math.pow(1 - k, 1.6) * Math.min(1, k * 12); _wrC.setRGB(f * 0.8, f * 0.86, f * 0.9); im.setColorAt(n, _wrC); n++;
+  }
+  im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+}
+function clearWaterFx() { WATERFX.R.length = 0; if (WATERFX.rings) { WATERFX.rings.count = 0; WATERFX.rings.visible = false; } }
+// s: 1 = rifle round, <1 smaller (pellets / far), ~2.5 = a frag plopping in
+function fxSplash(x, z, s = 1) {
+  const now = TIME; WATERFX.win = WATERFX.win.filter((t) => now - t < 0.25);
+  if (WATERFX.win.length >= WATERFX.cap) { s *= 0.35; if (WATERFX.win.length >= WATERFX.cap * 2) return; }
+  WATERFX.win.push(now); WATERFX.n++; WATERFX.last = { x, z, s, t: now };
+  const dCam = Math.hypot(x - camera.position.x, z - camera.position.z), lod = IS_TOUCH && dCam > 45 ? 0.5 : 1, y = WATER_Y + 0.02;
+  const nc = Math.max(4, Math.round(12 * Math.min(s, 2) * lod)), nr = Math.max(3, Math.round(8 * Math.min(s, 2) * lod));
+  // the column: fast drops straight up, thinning, falling back
+  for (let i = 0; i < nc; i++) emit(FX_SMOKE, { life: rnd(0.45, 0.8) * Math.sqrt(s), x: x + rnd(-0.04, 0.04) * s, y, z: z + rnd(-0.04, 0.04) * s, vx: rnd(-0.35, 0.35), vy: rnd(2.6, 5.2) * Math.sqrt(s), vz: rnd(-0.35, 0.35), s0: rnd(0.09, 0.15) * Math.sqrt(s), s1: 0.05, r: 0.72, g: 0.77, b: 0.8, a: 0.95, grav: 9.8, drag: 0.4 });
+  // the crown: drops thrown out low and wide
+  for (let i = 0; i < nr; i++) { const a = i / nr * 6.283 + rnd(-0.3, 0.3), h = rnd(0.8, 1.8) * Math.sqrt(s); emit(FX_SMOKE, { life: rnd(0.35, 0.55), x, y, z, vx: Math.sin(a) * h, vy: rnd(1.2, 2.4) * Math.sqrt(s), vz: Math.cos(a) * h, s0: rnd(0.07, 0.11) * Math.sqrt(s), s1: 0.04, r: 0.7, g: 0.64, b: 0.68, a: 0.85, grav: 9.8, drag: 0.8 }); }
+  // mist
+  emit(FX_SMOKE, { life: rnd(0.6, 0.9), x, y: y + 0.12 * s, z, vy: 0.4, s0: 0.12 * s, s1: 0.45 * s, r: 0.66, g: 0.7, b: 0.72, a: 0.4, drag: 2 });
+  waterRing(x, z, 0.06 * s, 0.75 * Math.sqrt(s) + 0.25, 1.1 + s * 0.25, 0.55);
+  if (s > 1.4) waterRing(x, z, 0.04 * s, 0.45 * s, 0.9 + s * 0.2, 0.4);
+}
+// a frag going off under the surface: geyser + spray + rings, no fireball and no scorch
+function fxWaterBlast(p) {
+  WATERFX.booms++;
+  const x = p.x, z = p.z, y = WATER_Y + 0.05;
+  for (let i = 0; i < 40; i++) { const r = rnd(0, 0.6), a = rnd(0, 6.283); emit(FX_SMOKE, { life: rnd(1.2, 1.9), x: x + Math.sin(a) * r, y, z: z + Math.cos(a) * r, vx: Math.sin(a) * rnd(0.2, 1.2), vy: rnd(5, 12), vz: Math.cos(a) * rnd(0.2, 1.2), s0: rnd(0.55, 0.95), s1: rnd(0.35, 0.6), r: 0.56, g: 0.6, b: 0.64, a: 0.92, grav: 9.8, drag: 0.4 }); }
+  for (let i = 0; i < 8; i++) { const a = rnd(0, 6.283); emit(FX_SMOKE, { life: rnd(0.9, 1.4), x: x + Math.sin(a) * 0.4, y: y + 0.2, z: z + Math.cos(a) * 0.4, vx: Math.sin(a) * 0.8, vy: rnd(0.6, 1.8), vz: Math.cos(a) * 0.8, s0: rnd(1.2, 1.8), s1: rnd(2.2, 3), r: 0.6, g: 0.64, b: 0.67, a: 0.75, drag: 1.5 }); }
+  for (let i = 0; i < 22; i++) { const a = rnd(0, 6.283), h = rnd(2, 5.5); emit(FX_SMOKE, { life: rnd(0.9, 1.5), x, y: y + 0.3, z, vx: Math.sin(a) * h, vy: rnd(3, 7), vz: Math.cos(a) * h, s0: rnd(0.06, 0.1), s1: 0.04, r: 0.6, g: 0.66, b: 0.7, a: 0.9, grav: 9.8, drag: 0.5 }); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, h = rnd(2.5, 4.5); emit(FX_SMOKE, { life: rnd(1.6, 2.6), x, y: y + 0.3, z, vx: Math.sin(a) * h, vy: rnd(0.3, 1.2), vz: Math.cos(a) * h, s0: 0.7, s1: rnd(2.2, 3.2), r: 0.58, g: 0.64, b: 0.68, a: 0.4, drag: 2.2 }); }
+  for (let i = 0; i < 6; i++) emit(FX_SMOKE, { life: rnd(2.2, 3.2), x: x + rnd(-0.5, 0.5), y: y + rnd(1, 4), z: z + rnd(-0.5, 0.5), vx: rnd(-0.4, 0.4), vy: rnd(0.4, 1.2), vz: rnd(-0.4, 0.4), s0: rnd(1, 1.4), s1: rnd(2.6, 3.6), r: 0.6, g: 0.66, b: 0.7, a: 0.35, drag: 1.2 });
+  waterRing(x, z, 0.5, 5.5, 2.4, 0.6); waterRing(x, z, 0.3, 3.2, 1.8, 0.5); waterRing(x, z, 0.2, 8, 3.2, 0.32);
+}
+function sfxSplash(pos, big = 0) {
+  if (!AU.ctx) return;
+  const { pan, dist } = panFor(pos); if (dist > (big ? 90 : 45)) return;
+  const o = out(pan, dist), t = AU.ctx.currentTime + (big ? dist / 343 : 0);
+  if (big) {
+    o.input.gain.value = clamp(1.6 / (1 + dist / 16), 0.05, 1.1);
+    tone(t, o.input, { f0: 70, f1: 28, a: 0.004, d: 0.6, g: 1.0 }); noiseBurst(t, o.input, { f: 180, q: 0.5, type: 'lowpass', a: 0.004, d: 0.5, g: 1.0 });
+    noiseBurst(t + 0.12, o.input, { f: 1400, q: 0.6, a: 0.05, d: 1.3, g: 0.22 });   // the spray coming down
+    return;
+  }
+  o.input.gain.value = clamp(0.7 / (1 + dist / 6), 0, 0.28);
+  tone(t, o.input, { f0: rnd(900, 1300), f1: rnd(320, 420), type: 'sine', a: 0.002, d: 0.07, g: 0.22 });
+  noiseBurst(t + 0.01, o.input, { f: 1800, q: 0.8, a: 0.004, d: 0.14, g: 0.18 });
 }
 // ricochets: a round that strikes steel or concrete at a shallow angle glances off instead of stopping —
 // a short, slower spark streak (shared tracer pool), a fan of sparks along the new path, a small puff where it lands
@@ -3971,6 +4054,7 @@ function sfxImpact(pos, kind) {
   const { pan, dist } = panFor(pos); if (dist > 60) return;
   const o = out(pan, dist); o.input.gain.value = clamp(1 / (1 + dist / 6), 0, 0.5);
   const t = AU.ctx.currentTime;
+  if (kind === 'water' && WATERFX.on) { sfxSplash(pos); return; }
   if (kind === 'metal') { tone(t, o.input, { f0: rnd(1800, 3200), a: 0.001, d: 0.12, g: 0.25, type: 'triangle' }); noiseBurst(t, o.input, { f: 4000, q: 3, a: 0.001, d: 0.04, g: 0.3 }); }
   else noiseBurst(t, o.input, { f: kind === 'wood' ? 900 : 1600, q: 1.2, a: 0.001, d: 0.06, g: 0.4 });
 }
@@ -5360,7 +5444,7 @@ function shotRay(def, spread, o, tracer) {
     if (bpart === 'head') fxBlood(_hp.x, _hp.y, _hp.z, _dir.x * 0.6, _dir.y + 0.3, _dir.z * 0.6);
   } else if (tSurf !== Infinity && wc) {
     const kind = wc.water ? 'water' : surfKind(wc);
-    fxImpact(_hp.x, _hp.y, _hp.z, wnx, wny, wnz, kind);
+    if (wc.water && WATERFX.on) fxSplash(_hp.x, _hp.z, def.pellets ? 0.55 : 1); else fxImpact(_hp.x, _hp.y, _hp.z, wnx, wny, wnz, kind);
     if (!wc.water) spawnDecal(_hp.x, _hp.y, _hp.z, wnx, wny, wnz);
     if (tracer || !def.pellets) sfxImpact(_hp, kind);
     if (!wc.water) ricochet(_hp.x, _hp.y, _hp.z, _dir.x, _dir.y, _dir.z, wnx, wny, wnz, kind, { pellet: !!def.pellets, src: 'p' });
@@ -7759,7 +7843,7 @@ function startRaid(opts = {}) {
   resetWeapons(); WEAPON.root.visible = true;
   spawnEnemies(mulberry32((seed ^ 0x9e3779b9) | 0), opts.players || 1, !!opts.puppet);
   placeContainers(seed); pcullRebuild();
-  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99;
+  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99; clearWaterFx();
   for (const b of STATE.intelMarks || []) scene.remove(b);
   STATE.intelMarks = [];
   if (P.intel) {
@@ -8962,6 +9046,11 @@ function throwNade(from, vel, owner) {
   NADES.push({ m, p: from.clone(), v: vel.clone(), fuse: owner === LOCALT ? 3.0 : 2.6, owner, spin: new V3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)), bounced: 0 });
   if (AU.ctx) tone(AU.ctx.currentTime, AU.master, { f0: 2400, type: 'triangle', a: 0.001, d: 0.05, g: 0.05 });
 }
+function nadeEnterWater(n) {
+  n.wet = true; n.p.y = Math.min(n.p.y, WATER_Y - 0.02); n.v.multiplyScalar(0.22); if (n.v.y > 0) n.v.y = -0.3;
+  WATERFX.nades++; fxSplash(n.p.x, n.p.z, 2.4); sfxSplash(n.p);
+  WATERFX.log.push({ ev: 'plop', x: +n.p.x.toFixed(2), z: +n.p.z.toFixed(2), t: +TIME.toFixed(2) }); if (WATERFX.log.length > 20) WATERFX.log.shift();
+}
 function playerThrowNade() {
   const P = PLAYER;
   if (!P.alive || STATE.mode !== 'playing' || UI.panelOpen || P.nadeCD > TIME) return;
@@ -9102,17 +9191,23 @@ function nadeTick(dt) {
     if (step > 1e-4) {
       _nd.copy(n.v).multiplyScalar(1 / sp);
       const t = raycast(n.p.x, n.p.y, n.p.z, _nd.x, _nd.y, _nd.z, step + 0.05, false);
-      if (t < step + 0.05) {
+      if (t < step + 0.05 && HIT.c && HIT.c.water && WATERFX.on && !n.wet) { n.p.addScaledVector(_nd, t); nadeEnterWater(n); }
+      else if (t < step + 0.05 && !(n.wet && HIT.c && HIT.c.water)) {
         n.p.addScaledVector(_nd, Math.max(0, t - 0.05));
         const nn = _tmpV2.set(HIT.nx, HIT.ny, HIT.nz), vn = n.v.dot(nn);
         n.v.addScaledVector(nn, -2 * vn).multiplyScalar(0.38);
         if (n.bounced++ < 4 && AU.ctx && sp > 2) { const { pan, dist } = panFor(n.p); if (dist < 30) tone(AU.ctx.currentTime, AU.master, { f0: 1700 + Math.random() * 600, type: 'triangle', a: 0.001, d: 0.05, g: 0.08 / (1 + dist / 6) }); }
       } else n.p.addScaledVector(n.v, dt);
     }
-    const gy = groundAt(n.p.x, n.p.z, n.p.y + 0.2) + 0.045;
-    if (n.p.y < gy) { n.p.y = gy; if (n.v.y < 0) n.v.y = -n.v.y * 0.3; const fr = Math.pow(0.82, dt * 60); n.v.x *= fr; n.v.z *= fr; }   // rolling friction per second (was per frame: frags rolled further at low fps)
+    const gy0 = groundAt(n.p.x, n.p.z, n.p.y + 0.2), gy = gy0 + 0.045;
+    if (WATERFX.on && !n.wet && n.p.x > SEA_X && gy0 <= WATER_Y + 0.01 && n.p.y < WATER_Y + 0.02) nadeEnterWater(n);
+    if (n.wet) {
+      // under water: heavy drag, sinks at ~1 m/s, rests on the bottom 2 m down
+      const dr = Math.exp(-3.5 * dt); n.v.x *= dr; n.v.z *= dr; n.v.y = Math.max(n.v.y * dr, -1.0) + 9.8 * dt * 0.85;
+      if (n.p.y < WATER_Y - 2) { n.p.y = WATER_Y - 2; n.v.set(0, 0, 0); }
+    } else if (n.p.y < gy) { n.p.y = gy; if (n.v.y < 0) n.v.y = -n.v.y * 0.3; const fr = Math.pow(0.82, dt * 60); n.v.x *= fr; n.v.z *= fr; }   // rolling friction per second (was per frame: frags rolled further at low fps)
     n.m.position.copy(n.p); n.m.rotation.x += n.spin.x * dt * (sp > 0.5 ? 1 : 0); n.m.rotation.z += n.spin.z * dt * (sp > 0.5 ? 1 : 0);
-    if (n.fuse <= 0) { explode(n.p, n.owner); scene.remove(n.m); NADES.splice(i, 1); }
+    if (n.fuse <= 0) { explode(n.p, n.owner, n.wet && n.p.y < WATER_Y - 0.15); scene.remove(n.m); NADES.splice(i, 1); }
   }
   // warning when one of theirs lands near you
   let near = null, nd = 1e9;
@@ -9162,11 +9257,14 @@ function fxExplosion(p) {
   // light: bright and wide, fades over ~0.4 s instead of 0.1 s
   flashLight.position.set(p.x, y0 + 0.9, p.z); flashLight.intensity = IS_TOUCH ? 90 : 160; flashLight.distance = 26; BOOM.t = TIME;
 }
-function explode(p, owner) {
-  const R = 7;
-  fxExplosion(p);
+function explode(p, owner, under = false) {
+  const R = under ? 4.5 : 7, K = under ? 0.45 : 1;
+  if (under) { WATERFX.log.push({ ev: 'boom', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), t: +TIME.toFixed(2) }); if (WATERFX.log.length > 20) WATERFX.log.shift(); }
+  if (under) { fxWaterBlast(p); flashLight.position.set(p.x, WATER_Y + 0.4, p.z); flashLight.intensity = IS_TOUCH ? 6 : 10; flashLight.distance = 10; BOOM.t = TIME; }
+  else fxExplosion(p);
   const dc = camera.position.distanceTo(p);
-  if (AU.ctx) {
+  if (under) sfxSplash(p, 1);
+  else if (AU.ctx) {
     const { pan, dist } = panFor(p), t = AU.ctx.currentTime + dist / 343, o = out(pan, dist), vol = clamp(2.2 / (1 + dist / 14), 0.05, 1.4);
     o.input.gain.value = vol;
     noiseBurst(t, o.input, { f: 300, q: 0.4, type: 'lowpass', a: 0.002, d: 0.9, g: 1.2 }); noiseBurst(t, o.input, { f: 1500, q: 0.5, a: 0.001, d: 0.25, g: 0.8 });
@@ -9174,20 +9272,22 @@ function explode(p, owner) {
     const send = AU.ctx.createGain(); send.gain.value = 0.7 * vol; o.input.connect(send); send.connect(AU.verb);
     if (dc < 9) tone(AU.ctx.currentTime + 0.05, AU.master, { f0: 3900, a: 0.05, d: 2.4, g: 0.04 * (1 - dc / 9) });   // ringing ears
   }
-  FEEL.shake = Math.min(1.6, FEEL.shake + clamp(2.2 - dc / 10, 0, 1.6));
-  noiseEvent(p, 130);
+  FEEL.shake = Math.min(1.6, FEEL.shake + clamp(2.2 - dc / 10, 0, 1.6) * (under ? 0.4 : 1));
+  noiseEvent(p, under ? 80 : 130);
   // the player
   const P = PLAYER;
   if (P.alive && STATE.mode === 'playing') {
     const d = P.pos.distanceTo(p);
-    if (d < R && losClear(p.x, p.y + 0.3, p.z, camera.position.x, camera.position.y - 0.4, camera.position.z)) damagePlayer(130 * Math.pow(1 - d / R, 1.4) + 8, p, 'blast', false, owner || null);
+    const lp = under ? _tmpV.set(p.x, WATER_Y + 0.3, p.z) : p;
+    if (d < R && losClear(lp.x, lp.y + 0.3, lp.z, camera.position.x, camera.position.y - 0.4, camera.position.z)) damagePlayer((130 * Math.pow(1 - d / R, 1.4) + 8) * K, p, 'blast', false, owner || null);
   }
   // contractors (host-simulated only)
   for (const e of ENEMIES) {
     if (e.dead || e.puppet) continue;
     const d = e.pos.distanceTo(p);
-    if (d < R && losClear(p.x, p.y + 0.3, p.z, e.pos.x, e.pos.y + 1.2, e.pos.z)) {
-      const dmg = 170 * Math.pow(1 - d / R, 1.3) + 10;
+    const ly = under ? WATER_Y + 0.3 : p.y;
+    if (d < R && losClear(p.x, ly + 0.3, p.z, e.pos.x, e.pos.y + 1.2, e.pos.z)) {
+      const dmg = (170 * Math.pow(1 - d / R, 1.3) + 10) * K;
       if (owner === LOCALT) e.damage(dmg, 'body', p, LOCALT, true); else e.damage(dmg * 0.6, 'body', p, { pos: p.clone(), nm: '手雷' });
     }
   }
@@ -9283,7 +9383,7 @@ function frame(now) {
   netUpdate(dt);
   if (!paused) {
     updateParticles(FX_ADD, dt); updateParticles(FX_SMOKE, dt);
-    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt); updateHelmets(dt);
+    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt); updateHelmets(dt); updateWaterRings(dt);
   }
   syncDecals();
   // shader clocks
@@ -9361,7 +9461,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
