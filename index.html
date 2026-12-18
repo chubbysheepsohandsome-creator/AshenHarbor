@@ -729,6 +729,7 @@ body.lyed #touch .tbtn[data-ly].lyback{border-color:#ff6a50;box-shadow:0 0 0 3px
       </div>
       <div class="row2">
         <div class="field"><span class="fl">触屏辅助瞄准</span><div class="seg" id="aaSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
+        <div class="field"><span class="fl">陀螺仪瞄准</span><div class="seg" id="gySeg"><button data-v="off">关闭</button><button data-v="ads">开镜时</button><button data-v="on">始终</button></div><label for="sGyro" style="display:block;margin-top:8px">陀螺仪灵敏度 <span class="mono" id="sGyroV"></span></label><input type="range" id="sGyro" min="0.3" max="3" step="0.05"><div class="hint" id="gyHint"></div></div>
         <div class="field"><span class="fl">触屏自动开火</span><div class="seg" id="afSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div><div class="hint">准星压住已警觉的敌人时自动射击；未察觉的敌人需开镜才会自动开火（不暴露潜行）。</div></div>
         <div class="field"><span class="fl">动态分辨率</span><div class="seg" id="dynSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div></div>
         <div class="field"><span class="fl">声音可视化</span><div class="seg" id="svSeg"><button data-v="1">开启</button><button data-v="0">关闭</button></div><div class="hint">准星周围显示看不见的枪声（橙色，带距离）和脚步声（白色）的方向，静音玩也能听声辨位。</div></div>
@@ -851,7 +852,7 @@ const store = {
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
 const DPR = window.devicePixelRatio || 1;
 const SETTINGS = Object.assign({
-  quality: IS_TOUCH ? (Math.min(screen.width, screen.height) < 600 ? 'low' : 'medium') : 'high', sens: 1, touchSens: 1, aimAssist: true, fov: 78, volume: 0.8, showFps: false, dynRes: true, difficulty: 'normal', ctrl: 'mouse',
+  quality: IS_TOUCH ? (Math.min(screen.width, screen.height) < 600 ? 'low' : 'medium') : 'high', sens: 1, touchSens: 1, aimAssist: true, fov: 78, volume: 0.8, showFps: false, dynRes: true, difficulty: 'normal', ctrl: 'mouse', gyro: 'off', gyroSens: 1,
 }, store.get('settings', {}));
 function saveSettings() { store.set('settings', SETTINGS); }
 
@@ -2862,11 +2863,65 @@ function raycast(ox, oy, oz, dx, dy, dz, tmax, bullet = false) {
   HIT.nx = bax === 0 ? -Math.sign(dx) : 0; HIT.ny = bax === 1 ? -Math.sign(dy) : 0; HIT.nz = bax === 2 ? -Math.sign(dz) : 0;
   return bc ? best : Infinity;
 }
+// ---- gyro aiming (v51): turn the phone to fine-aim, like mobile shooters. Off by default; 'ads' = only while aiming down sights ----
+// devicemotion rotationRate is in deg/s about the device axes (beta: x, gamma: y). Mapped into screen axes by the screen
+// rotation, so it works in both landscape directions. Turning the phone left turns the view left; tilting the top back looks up.
+const GYRO = { perm: 'unknown', listening: false, ax: 0, ay: 0, got: 0, lastT: 0, dead: 0.8, gain: 1.5, angleOverride: null, applied: 0, maxStep: 0.35 };
+function gyroAngle() {
+  if (GYRO.angleOverride != null) return GYRO.angleOverride;
+  const a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
+  return ((a % 360) + 360) % 360;
+}
+function gyroOnMotion(ev) {
+  const r = ev.rotationRate; if (!r) return;
+  if (STATE.mode !== 'playing' || UI.panelOpen || STATE.coopPause) { GYRO.ax = GYRO.ay = 0; GYRO.lastT = 0; return; } // paused: putting the phone down must not turn you on resume
+  const b = r.beta || 0, g = r.gamma || 0; // deg/s
+  const now = performance.now();
+  let dt = ev.interval > 0 ? (ev.interval > 1 ? ev.interval / 1000 : ev.interval) : (GYRO.lastT ? (now - GYRO.lastT) / 1000 : 0.016);
+  GYRO.lastT = now; dt = Math.min(dt, 0.1);
+  GYRO.got++;
+  const a = gyroAngle();
+  let up, right;
+  if (a === 90) { up = b; right = -g; } else if (a === 270) { up = -b; right = g; } else if (a === 180) { up = -g; right = -b; } else { up = g; right = b; }
+  // dead zone against sensor drift / hand tremor at rest
+  if (Math.abs(up) < GYRO.dead) up = 0; if (Math.abs(right) < GYRO.dead) right = 0;
+  const k = Math.PI / 180 * dt;
+  GYRO.ax += up * k; GYRO.ay += right * k;
+}
+function gyroListen(on) {
+  if (on && !GYRO.listening) { window.addEventListener('devicemotion', gyroOnMotion); GYRO.listening = true; }
+  else if (!on && GYRO.listening) { window.removeEventListener('devicemotion', gyroOnMotion); GYRO.listening = false; }
+  GYRO.ax = GYRO.ay = 0;
+}
+// iOS needs a permission prompt from a tap; Android/others just work. Returns a promise of true/false.
+function gyroRequest() {
+  const D = window.DeviceMotionEvent;
+  if (!D) { GYRO.perm = 'none'; return Promise.resolve(false); }
+  if (typeof D.requestPermission === 'function') {
+    return D.requestPermission().then((r) => { GYRO.perm = r === 'granted' ? 'granted' : 'denied'; return GYRO.perm === 'granted'; }).catch(() => { GYRO.perm = 'denied'; return false; });
+  }
+  GYRO.perm = 'granted'; return Promise.resolve(true);
+}
+function gyroSync() { gyroListen(SETTINGS.gyro !== 'off' && GYRO.perm !== 'denied' && GYRO.perm !== 'none'); }
+// called every frame from the look code; applies the turn collected since the last frame
+function gyroApply(adsK, active) {
+  const P = PLAYER;
+  if (SETTINGS.gyro === 'off' || !GYRO.listening) { GYRO.ax = GYRO.ay = 0; return 0; }
+  let ax = GYRO.ax, ay = GYRO.ay; GYRO.ax = GYRO.ay = 0;
+  const now = performance.now(), gap = now - (GYRO.lastApply || 0); GYRO.lastApply = now;
+  if (!active || gap > 600) return 0; // first frame after a stall / pause: drop what piled up
+  if (SETTINGS.gyro === 'ads' && !(WEAPON.adsT > 0.5)) return 0;
+  const m = GYRO.maxStep, k = (SETTINGS.gyroSens || 1) * GYRO.gain * adsK; // clamp: a stalled tab must not dump a huge turn
+  ax = clamp(ax * k, -m, m); ay = clamp(ay * k, -m, m);
+  P.yaw += ax; P.pitch += ay; P.lookDX -= ax; P.lookDY -= ay; GYRO.applied++;
+  return 1;
+}
 // ---- touch aim assist (slowdown near targets, gentle magnetism while firing/ADS, snap on ADS) ----
 const AIM = { slow: 1, t: null, tT: 0, adsWas: false };
 function aimAssist(dt) {
   AIM.slow = 1;
   if (!(IS_TOUCH && touchMode) || SETTINGS.aimAssist === false || !WEAPON.cur) return;
+  const P = PLAYER; // (v51 fix) module-level P is the viewmodel mesh helper, not the player: aim assist read yaw = undefined and never found a target
   const cp = camera.position, cyaw = P.yaw, cpit = P.pitch;
   AIM.tT -= dt;
   if (AIM.tT <= 0) { // re-pick a target ~7 times a second (LOS checks are not free)
@@ -4035,6 +4090,7 @@ function playerUpdate(dt) {
       P.yaw -= ddx; P.pitch -= ddy; P.lookDX += ddx; P.lookDY += ddy;
     }
   } else { P.lookDX = P.lookDY = 0; KLOOK.vx = KLOOK.vy = 0; }
+  gyroApply(adsK, !uiBlock && touchMode);
   INPUT.mdx = INPUT.mdy = 0; INPUT.tLookX = INPUT.tLookY = 0;
   if (!uiBlock) aimAssist(dt);
   P.pitch = clamp(P.pitch, -1.48, 1.48);
@@ -8382,6 +8438,27 @@ $('touch').addEventListener('touchstart', (e) => e.preventDefault(), { passive: 
 
 // ================= menus & settings =================
 $('btnDeploy').addEventListener('click', startRaid);
+// gyro settings (v51)
+function gyHint() {
+  const h = $('gyHint'); if (!h) return;
+  let t = '转动手机来微调准星（像手游那样）。左右转 = 左右看，前后仰 = 上下看。';
+  if (SETTINGS.gyro !== 'off') {
+    if (GYRO.perm === 'denied') t = '未获得动作传感器授权：iPhone 请在 设置 → Safari → 高级 → 网站数据 里清除本站后重新开启，或重新加载页面再选一次。';
+    else if (GYRO.perm === 'none') t = '这台设备没有陀螺仪。';
+    else if (GYRO.got > 0) t = (SETTINGS.gyro === 'ads' ? '开镜时' : '一直') + '跟随手机转动 · 已收到传感器数据 ✓';
+    else t = (SETTINGS.gyro === 'ads' ? '开镜时' : '一直') + '跟随手机转动 · 等待传感器数据…（一直没有的话，这台设备可能没有陀螺仪）';
+  }
+  h.textContent = t;
+}
+$('gySeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const v = b.dataset.v; SETTINGS.gyro = v; saveSettings(); segSet('gySeg', v); sfxUI();
+  if (v === 'off') { gyroSync(); gyHint(); return; }
+  gyroRequest().then((ok) => { if (!ok) { SETTINGS.gyro = 'off'; saveSettings(); segSet('gySeg', 'off'); } gyroSync(); gyHint(); setTimeout(gyHint, 600); });
+});
+// iOS forgets the grant between page loads; re-ask from the deploy tap (a user gesture) when gyro is on
+$('btnDeploy').addEventListener('click', () => { if (SETTINGS.gyro !== 'off' && GYRO.perm !== 'granted') gyroRequest().then(() => gyroSync()); }, true);
+if (SETTINGS.gyro !== 'off' && !(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function')) { GYRO.perm = window.DeviceMotionEvent ? 'granted' : 'none'; gyroSync(); }
 $('mapSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b || b.dataset.v === MAP_ID) return;
   if (NET.rm) { toast('请先离开房间，再切换地图（联机时由房主的地图决定）', 'var(--danger)'); return; }
@@ -8396,7 +8473,8 @@ function openSettings() {
   segSet('qualSeg', SETTINGS.quality); $('qualHint').textContent = QUALITY[SETTINGS.quality].hint;
   segSet('dynSeg', SETTINGS.dynRes ? 1 : 0); segSet('aaSeg', SETTINGS.aimAssist !== false ? 1 : 0); segSet('afSeg', SETTINGS.autoFire !== false ? 1 : 0); segSet('fpsSeg', SETTINGS.showFps ? 1 : 0); segSet('svSeg', SETTINGS.sndVis !== false ? 1 : 0);
   segSet('ctrlSeg', SETTINGS.ctrl); $('ctrlHint').textContent = CTRL_HINT[SETTINGS.ctrl] || '';
-  for (const [id, k, f] of [['sSens', 'sens', (v) => v.toFixed(2)], ['sTouch', 'touchSens', (v) => v.toFixed(2)], ['sFov', 'fov', (v) => v | 0], ['sVol', 'volume', (v) => Math.round(v * 100) + '%']]) {
+  segSet('gySeg', SETTINGS.gyro || 'off'); gyHint();
+  for (const [id, k, f] of [['sSens', 'sens', (v) => v.toFixed(2)], ['sTouch', 'touchSens', (v) => v.toFixed(2)], ['sGyro', 'gyroSens', (v) => v.toFixed(2)], ['sFov', 'fov', (v) => v | 0], ['sVol', 'volume', (v) => Math.round(v * 100) + '%']]) {
     $(id).value = SETTINGS[k]; $(id + 'V').textContent = f(SETTINGS[k]);
     $(id).oninput = () => { SETTINGS[k] = parseFloat($(id).value); $(id + 'V').textContent = f(SETTINGS[k]); if (k === 'volume') setVolume(SETTINGS[k]); saveSettings(); };
   }
@@ -9283,7 +9361,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
