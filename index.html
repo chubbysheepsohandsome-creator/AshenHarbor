@@ -104,7 +104,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #killTag.head{color:var(--amber)}
 #armorTag{position:absolute;left:50%;top:calc(50% + 34px);transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.16em;font-size:14px;color:#9fd6ff;text-shadow:0 0 5px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.95);opacity:0;pointer-events:none;white-space:nowrap}
 #armorTag.show{animation:armorTag .8s ease-out forwards}
-#armorTag.pen{color:#e8c48a}
+#armorTag.pen{color:#e8c48a}#armorTag.helm{color:#ffd27a}
 #bodyTag{position:absolute;left:50%;top:calc(50% + clamp(82px, 20vh + 10px, 96px));transform:translateX(-50%);font-family:var(--f-display);font-weight:700;letter-spacing:.14em;font-size:13px;color:#ffb23f;background:rgba(10,10,12,.55);padding:3px 10px;border-radius:4px;text-shadow:0 0 4px rgba(0,0,0,.9);opacity:0;pointer-events:none;white-space:nowrap}
 #bodyTag.show{animation:bodyTag 2.4s ease-out forwards}
 #bodyTag.pierce{color:#ff8a6b;top:calc(50% - 66px)}
@@ -3883,12 +3883,14 @@ function sfxStep(sprint, surface = 'concrete') {
   noiseBurst(t, AU.master, { f: surface === 'metal' ? 1500 : surface === 'wood' ? 500 : 700, q: surface === 'metal' ? 4 : 0.8, type: 'bandpass', a: 0.003, d: 0.07, g, rate: rnd(0.8, 1.2) });
   noiseBurst(t + 0.01, AU.master, { f: 3800, q: 1, a: 0.002, d: 0.03, g: g * 0.35 });
 }
-function sfxHit(head, kill, arm) {
+function sfxHit(head, kill, arm, helm) {
   if (!AU.ctx) return;
   const t = AU.ctx.currentTime;
   // armour: soft plate knock on hits it soaks, a short ceramic crack when it gives out
   if (arm === 'hit') tone(t, AU.master, { f0: 1150, f1: 900, type: 'triangle', a: 0.001, d: 0.05, g: 0.07 });
   if (arm === 'break' && !kill) { noiseBurst(t + 0.01, AU.master, { f: 2600, q: 1.4, a: 0.001, d: 0.09, g: 0.22 }); noiseBurst(t + 0.05, AU.master, { f: 1900, q: 1.2, a: 0.001, d: 0.12, g: 0.16 }); tone(t + 0.01, AU.master, { f0: 1400, f1: 700, type: 'triangle', a: 0.001, d: 0.14, g: 0.08 }); }
+  // helmet knocked off: a hollow steel 'tonk' under the head ring
+  if (helm && !kill) { tone(t, AU.master, { f0: 820, f1: 610, type: 'triangle', a: 0.001, d: 0.16, g: 0.11 }); noiseBurst(t + 0.006, AU.master, { f: 1500, q: 1.6, a: 0.001, d: 0.06, g: 0.12 }); }
   // crisp tick + body thud on every hit
   noiseBurst(t, AU.master, { f: 3400, q: 2.5, a: 0.0004, d: 0.025, g: 0.26 });
   tone(t, AU.master, { f0: 180, f1: 70, type: 'sine', a: 0.001, d: 0.07, g: 0.32 });
@@ -5570,7 +5572,8 @@ function buildEnemyAssets() {
     const LA = (prof, sx = 1, sz = 1, seg = IS_TOUCH ? 8 : 12) => { const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.scale(sx, 1, sz); return g; };
     const CAP = (r, L) => new THREE.CapsuleGeometry(r, Math.max(0.01, L - 2 * r), IS_TOUCH ? 2 : 4, IS_TOUCH ? 8 : 12);
     const strap = C(boss ? 0x0f1012 : fr ? 0x222831 : 0x5a4e36), bala = C(boss ? 0x1a1b1d : fr ? 0x2b2f35 : 0x34352f), steel = C(0x2a2c2e), ant = C(0x18191a);
-    ENEMY_GEO[k + 'body'] = partsGeo([
+    const H = (p) => { p.helm = true; return p; };
+    const BODY = [
       [LA([[0, 0.84], [0.15, 0.86], [0.168, 0.93], [0.16, 1.02], [0.152, 1.1], [0.168, 1.22], [0.188, 1.33], [0.186, 1.41], [0.15, 1.47], [0.08, 1.51], [0, 1.52]], 1.12, 0.66, 18), cloth, 0, 0, 0],
       [R2(0.39, 0.05, 0.25, 0.015), dark, 0, 1.01, 0],
       [R2(0.07, 0.14, 0.1, 0.02), pouch, 0.21, 0.93, 0.02], [R2(0.06, 0.1, 0.08, 0.02), pouch, -0.2, 0.95, 0.04],
@@ -5588,16 +5591,16 @@ function buildEnemyAssets() {
       [new THREE.SphereGeometry(0.112, 16, 12), boss ? skin : bala, 0, 1.64, 0],
       [R2(0.17, 0.045, 0.06, 0.015), skin, 0, 1.655, -0.085],
       [R2(0.19, 0.045, 0.035, 0.015), dark, 0, 1.658, -0.112],
-      [new THREE.SphereGeometry(0.138, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), helm, 0, 1.655, 0.005, 0, 0, 0, 1, 0.95, 1.06],
-      [R2(0.02, 0.03, 0.13, 0.006), dark, -0.135, 1.675, 0.0], [R2(0.02, 0.03, 0.13, 0.006), dark, 0.135, 1.675, 0.0],
+      H([new THREE.SphereGeometry(0.138, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), helm, 0, 1.655, 0.005, 0, 0, 0, 1, 0.95, 1.06]),
+      H([R2(0.02, 0.03, 0.13, 0.006), dark, -0.135, 1.675, 0.0]), H([R2(0.02, 0.03, 0.13, 0.006), dark, 0.135, 1.675, 0.0]),
       [new THREE.CylinderGeometry(0.046, 0.046, 0.04, 14), dark, -0.13, 1.625, 0.01, 0, 0, Math.PI / 2], [new THREE.CylinderGeometry(0.046, 0.046, 0.04, 14), dark, 0.13, 1.625, 0.01, 0, 0, Math.PI / 2],
-      [R2(0.05, 0.035, 0.03, 0.008), dark, 0, 1.73, -0.12],
-      ...(boss ? [[new THREE.CylinderGeometry(0.02, 0.022, 0.07, 10), dark, -0.025, 1.7, -0.155, Math.PI / 2], [new THREE.CylinderGeometry(0.02, 0.022, 0.07, 10), dark, 0.025, 1.7, -0.155, Math.PI / 2]] : []),
+      H([R2(0.05, 0.035, 0.03, 0.008), dark, 0, 1.73, -0.12]),
+      ...(boss ? [H([new THREE.CylinderGeometry(0.02, 0.022, 0.07, 10), dark, -0.025, 1.7, -0.155, Math.PI / 2]), H([new THREE.CylinderGeometry(0.02, 0.022, 0.07, 10), dark, 0.025, 1.7, -0.155, Math.PI / 2])] : []),
       ...(boss || fr ? [[R2(0.12, 0.06, 0.13, 0.02), band, -0.24, 1.38, 0], [R2(0.12, 0.06, 0.13, 0.02), band, 0.24, 1.38, 0]] : []),
       // v9 detail: helmet band + goggles, scarf, grenades, dump pouch, shoulder pads, kidney pouches
-      [new THREE.TorusGeometry(0.139, 0.011, 4, 20), dark, 0, 1.69, 0.005, Math.PI / 2, 0, 0, 1, 1.06, 1],
-      [R2(0.16, 0.048, 0.035, 0.014), dark, 0, 1.738, -0.128, -0.25],
-      [new THREE.CylinderGeometry(0.027, 0.027, 0.02, 14), lens, -0.042, 1.74, -0.148, Math.PI / 2 - 0.25], [new THREE.CylinderGeometry(0.027, 0.027, 0.02, 14), lens, 0.042, 1.74, -0.148, Math.PI / 2 - 0.25],
+      H([new THREE.TorusGeometry(0.139, 0.011, 4, 20), dark, 0, 1.69, 0.005, Math.PI / 2, 0, 0, 1, 1.06, 1]),
+      H([R2(0.16, 0.048, 0.035, 0.014), dark, 0, 1.738, -0.128, -0.25]),
+      H([new THREE.CylinderGeometry(0.027, 0.027, 0.02, 14), lens, -0.042, 1.74, -0.148, Math.PI / 2 - 0.25]), H([new THREE.CylinderGeometry(0.027, 0.027, 0.02, 14), lens, 0.042, 1.74, -0.148, Math.PI / 2 - 0.25]),
       [new THREE.TorusGeometry(0.082, 0.036, 6, 14), scarf, 0, 1.515, 0, Math.PI / 2],
       [R2(0.12, 0.09, 0.05, 0.03), scarf, 0, 1.47, -0.105, 0.3],
       [new THREE.SphereGeometry(0.034, 10, 8), od, -0.15, 1.19, -0.2], [new THREE.CylinderGeometry(0.012, 0.012, 0.03, 8), dark, -0.15, 1.235, -0.2],
@@ -5607,7 +5610,12 @@ function buildEnemyAssets() {
       [BX(0.3, 0.008, 0.012), dark, 0, 1.22, -0.2], [BX(0.3, 0.008, 0.012), dark, 0, 1.12, -0.2],
       [R2(0.05, 0.08, 0.035, 0.012), pouch, -0.2, 1.16, -0.14], [R2(0.05, 0.08, 0.035, 0.012), pouch, 0.2, 1.16, -0.14],
       ...(fr ? [[BX(0.05, 0.05, 0.05), band, 0, 1.79, 0.02]] : []),
-    ]);
+    ];
+    // helmet knock-off: the same body without the helmet (swapped in when it flies off) and the helmet on its own (the dropped prop);
+    // built from clones first, because partsGeo transforms the part geometries in place
+    if (!fr) { const cl = (a) => a.map((p) => [p[0].clone(), ...p.slice(1)]);
+      ENEMY_GEO[k + 'bodyNH'] = partsGeo(cl(BODY.filter((p) => !p.helm))); ENEMY_GEO[k + 'helm'] = partsGeo(cl(BODY.filter((p) => p.helm))); }
+    ENEMY_GEO[k + 'body'] = partsGeo(BODY);
     ENEMY_GEO[k + 'thigh'] = partsGeo([[LA([[0, 0.03], [0.07, 0.03], [0.089, -0.04], [0.094, -0.14], [0.088, -0.27], [0.076, -0.39], [0.066, -0.47], [0, -0.48]], 1, 1.12), cloth, 0, 0, 0], [R2(0.07, 0.13, 0.12, 0.02), pouch, 0.095, -0.2, 0], [R2(0.16, 0.035, 0.18, 0.012), strap, 0, -0.12, 0],
       [R2(0.165, 0.02, 0.185, 0.008), dark, 0, -0.3, 0], [R2(0.03, 0.12, 0.09, 0.01), pouch, -0.085, -0.28, -0.02], [R2(0.015, 0.06, 0.05, 0.005), dark, 0.135, -0.2, 0]]);
     const boot = C(boss ? 0x121212 : MAP_ID === 'desert' ? 0x8a7454 : 0x2a2622);
@@ -5666,7 +5674,7 @@ function buildSoldier(k, gk = 'gun') {
   const mkLeg = (sx) => { const th = new THREE.Mesh(ENEMY_GEO[k + 'thigh'], ENEMY_MAT); th.position.set(sx, 0.9, 0); const sh = new THREE.Mesh(ENEMY_GEO[k + 'shin'], ENEMY_MAT); sh.position.set(0, -0.46, 0); th.add(sh); root.add(th); return [th, sh]; };
   const [thL, shL] = mkLeg(-0.1), [thR, shR] = mkLeg(0.1);
   const upper = new THREE.Group(); root.add(upper);
-  upper.add(new THREE.Mesh(ENEMY_GEO[k + 'body'], ENEMY_MAT));
+  const body = new THREE.Mesh(ENEMY_GEO[k + 'body'], ENEMY_MAT); upper.add(body);
   const arms = new THREE.Group(); arms.position.set(0, 1.38, 0); upper.add(arms);
   arms.add(new THREE.Mesh(ENEMY_GEO[k + 'arms'], ENEMY_MAT));
   if (!ENEMY_GEO[gk]) gk = 'gun';
@@ -5674,7 +5682,7 @@ function buildSoldier(k, gk = 'gun') {
   const gunLo = new THREE.Mesh(ENEMY_GUN_LOS[gk] || (ENEMY_GUN_LOS[gk] = (() => { const g = new THREE.BoxGeometry(0.07, 0.12, 0.8); const b = new THREE.Box3().setFromBufferAttribute(ENEMY_GEO[gk].attributes.position); const c = b.getCenter(new V3()), sz = b.getSize(new V3()); g.scale(sz.x / 0.07 * 0.8, sz.y / 0.12 * 0.7, sz.z / 0.8); g.translate(c.x, c.y, c.z); return g; })()), ENEMY_HARD); gunLo.visible = false; arms.add(gunLo);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const far = new THREE.Mesh(farGeo(k), ENEMY_MAT); far.visible = false; root.add(far);
-  return { root, thL, shL, thR, shR, upper, arms, gunHi, gunLo, far, lod: 0 };
+  return { root, thL, shL, thR, shR, upper, arms, gunHi, gunLo, far, lod: 0, body, k };
 }
 function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw, limp = 0) {
   const vs = Math.hypot(vx, vz);
@@ -5789,8 +5797,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -5969,6 +5977,79 @@ function sfxGunDrop(pos, hard) {
   noiseBurst(t + 0.012, o.input, { f: 320, type: 'lowpass', a: 0.002, d: 0.07, g: hard ? 0.3 : 0.15 }); // polymer stock thud
 }
 
+// ---- helmets that fly off ----
+// Before: a non-lethal headshot (common with assault rifles on 困难, or at range) looked exactly like a body hit — the man
+// flinched and kept his helmet, and nothing told you that the next head hit would be different. Now the round knocks the
+// helmet off: it spins away from the shooter, bounces on the ground with a hollow clatter and stays there; the man ducks
+// for cover with his bare head showing, and a head hit on him now does full damage (no helmet reduction).
+// The boss' heavier helmet needs two head hits. Cost: no extra draw calls until a helmet is off (the body swaps to a
+// helmet-less copy of the same merged mesh, the helmet becomes one small mesh), hidden beyond 30 m on phones.
+const HELMET = { on: true, list: [], n: 0, freeze: false, visT: 0, minDmg: 8, bare: 1.15, bareBoss: 0.9, log: [] };
+const _hmQ = new THREE.Quaternion(), _hmQ2 = new THREE.Quaternion(), _hmV = new V3(), _hmS = new V3(), _hmA = new V3();
+function knockHelmet(e, from) {
+  const s = e.s; if (!s || s.helmOff || !s.body || !ENEMY_GEO[s.k + 'helm'] || !e.root.parent) return null;
+  const hg = ENEMY_GEO[s.k + 'helm'], ud = hg.userData;
+  if (!ud.c) { const b = new THREE.Box3().setFromBufferAttribute(hg.attributes.position); ud.c = b.getCenter(new V3()); ud.lo = ud.c.y - b.min.y; ud.hi = b.max.y - ud.c.y; }
+  s.helmOff = true; HELMET.n++;
+  e.root.updateMatrixWorld(true);
+  s.body.matrixWorld.decompose(_hmV, _hmQ, _hmS);
+  const piv = new THREE.Group(); piv.quaternion.copy(_hmQ);
+  piv.position.copy(ud.c).applyMatrix4(s.body.matrixWorld);
+  const m = new THREE.Mesh(hg, ENEMY_MAT); m.position.copy(ud.c).multiplyScalar(-1); m.castShadow = true; m.receiveShadow = true; piv.add(m); scene.add(piv);
+  s.body.geometry = ENEMY_GEO[s.k + 'bodyNH'];
+  // away from the shooter (horizontal), a little sideways, a good hop
+  let ax = e.pos.x - (from ? from.x : camera.position.x), az = e.pos.z - (from ? from.z : camera.position.z); const al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
+  const side = Math.random() < 0.5 ? -1 : 1, sp = rnd(1.6, 2.4), sd = rnd(0.3, 0.8) * side;
+  const v = new V3(ax * sp - az * sd, rnd(2.2, 3.0), az * sp + ax * sd);
+  // spin about an axis across the flight path
+  const w = new V3(az, 0, -ax).multiplyScalar(rnd(9, 14)); w.y = rnd(-4, 4);
+  const up = Math.random() < 0.7;   // 70% come to rest dome-up, the rest upside down
+  const qRest = new THREE.Quaternion().setFromEuler(new THREE.Euler(up ? rnd(-0.12, 0.12) : Math.PI + rnd(-0.15, 0.15), rnd(0, Math.PI * 2), rnd(-0.12, 0.12), 'YXZ'));
+  const D = { e, piv, m, v, w, qRest, up, t: 0, bounce: 0, done: false, settle: 0, q0: null, lo: ud.lo, hi: ud.hi };
+  HELMET.list.push(D);
+  if (HELMET.log.length < 40) HELMET.log.push({ idx: e.idx, t: TIME, p: piv.position.clone() });
+  return D;
+}
+function updateHelmets(dt) {
+  const L = HELMET.list; if (!L.length) return;
+  if (!HELMET.freeze) for (const D of L) {
+    if (D.done) continue;
+    D.t += dt; const p = D.piv.position;
+    if (D.settle > 0) {   // last bounce done: ease into the resting pose on the ground
+      D.settle = Math.min(1, D.settle + dt * 4); const k = D.settle * D.settle * (3 - 2 * D.settle);
+      D.piv.quaternion.copy(D.q0).slerp(D.qRest, k); p.y = D.gy + (D.up ? D.lo : D.hi) * 0.95;
+      if (D.settle >= 1) D.done = true;
+      continue;
+    }
+    D.v.y -= 9.8 * dt;
+    // walls / crates: bounce back off them instead of passing through
+    const nx = p.x + D.v.x * dt, nz = p.z + D.v.z * dt;
+    if (!losClear(p.x, p.y, p.z, nx + Math.sign(D.v.x) * 0.12, p.y, nz + Math.sign(D.v.z) * 0.12)) { D.v.x *= -0.35; D.v.z *= -0.35; }
+    else { p.x = nx; p.z = nz; }
+    p.y += D.v.y * dt;
+    const wl = D.w.length(); if (wl > 0.01) { _hmQ2.setFromAxisAngle(_hmA.copy(D.w).multiplyScalar(1 / wl), wl * dt); D.piv.quaternion.premultiply(_hmQ2); }
+    const gy = groundAt(p.x, p.z, p.y + 0.3), rest = gy + 0.1;
+    if (gy < -0.2) { if (p.y < 0.05) { D.done = true; D.piv.visible = false; D.sunk = true; } continue; }   // over the water: it sinks
+    if (p.y <= rest && D.v.y < 0) {
+      p.y = rest;
+      if (D.bounce < 2 && D.v.y < -1.2) { D.bounce++; D.v.y *= -0.32; D.v.x *= 0.5; D.v.z *= 0.5; D.w.multiplyScalar(0.45); sfxHelmDrop(p, 1); }
+      else { D.gy = gy; D.q0 = D.piv.quaternion.clone(); D.settle = 0.001; if (D.bounce === 0) sfxHelmDrop(p, 1); sfxHelmDrop(p, 0); }
+    }
+  }
+  HELMET.visT -= dt;
+  if (HELMET.visT <= 0) { HELMET.visT = 0.5; const far = IS_TOUCH ? 30 : 60; for (const D of L) if (!D.sunk) D.piv.visible = D.piv.position.distanceTo(camera.position) < far; }
+}
+function clearHelmets() { for (const D of HELMET.list) D.piv.removeFromParent(); HELMET.list.length = 0; }
+function sfxHelmDrop(pos, hard) {
+  if (!AU.ctx) return;
+  const { pan, dist } = panFor(pos); if (dist > 22) return;
+  const o = out(pan, dist); o.input.gain.value = clamp(1 / (1 + dist / 4), 0, 0.3) * (hard ? 1 : 0.5);
+  const t = AU.ctx.currentTime;
+  tone(t, o.input, { f0: rnd(430, 520), f1: rnd(330, 380), type: 'triangle', a: 0.001, d: 0.12, g: 0.09 });   // hollow shell
+  noiseBurst(t, o.input, { f: rnd(1100, 1500), q: 2, a: 0.001, d: 0.05, g: 0.12 });
+  noiseBurst(t + 0.01, o.input, { f: 260, type: 'lowpass', a: 0.002, d: 0.06, g: hard ? 0.22 : 0.1 });
+}
+
 // Targets the AI can hunt: the local player plus (on the host) remote teammates.
 let RAID_DIFF = SETTINGS.difficulty; // fixed at raid start; in co-op it is the host's
 const hostSimActive = () => !!(NET.rm && NET.hosting && NET.inRaid && NET.phase === 'raid' && STATE.mode !== 'playing');
@@ -6087,7 +6168,7 @@ class Enemy {
     if (this.dead) return;
     this.hurtT = TIME; this.suppress = Math.min(1, this.suppress + 0.4); this.coverT = Math.min(this.coverT, 0.15);
     let d = dmg, arm = '';
-    if (part === 'head') d *= this.boss ? (ap ? 0.8 : 0.55) : (ap ? 1 : 0.8); // helmet
+    if (part === 'head') d *= (this.s && this.s.helmOff) ? (this.boss ? HELMET.bareBoss : HELMET.bare) : this.boss ? (ap ? 0.8 : 0.55) : (ap ? 1 : 0.8); // helmet (or a bare head once it was knocked off)
     else if (part === 'body' && this.armor > 0) { const ab = Math.min(this.armor, d * (ap ? 0.12 : 0.45)); this.armor -= ab; d -= ab; arm = this.armor <= 0.01 ? 'break' : ab > 0.5 ? 'hit' : ''; if (arm === 'break') this.armor = 0; }
     this.hp -= d;
     if (this.healT > 0 && HEAL.on && this.hp > 0) { this.stopHeal('hit'); this.voxT = -99; enemyShout(this, 'hurt', 0.1); }
@@ -6097,7 +6178,13 @@ class Enemy {
     this.yawT = Math.atan2(-(from.x - this.pos.x), -(from.z - this.pos.z));
     this.aimT *= 0.5;
     const killed = this.hp <= 0;
-    if (shooter === LOCALT) { showHitmarker(part === 'head', killed, arm); sfxHit(part === 'head', killed, arm); }
+    // a head hit he survives knocks the helmet off (the boss' takes two)
+    let helm = false;
+    if (part === 'head' && !killed && HELMET.on && this.s && !this.s.helmOff && dmg >= HELMET.minDmg) {
+      this.helmHits = (this.helmHits || 0) + 1;
+      if (this.helmHits >= (this.boss ? 2 : 1) && knockHelmet(this, from)) { helm = true; this.suppress = 1; this.coverT = 0; enemyShout(this, 'helm', 0.2); }
+    }
+    if (shooter === LOCALT) { showHitmarker(part === 'head', killed, arm, helm); sfxHit(part === 'head', killed, arm, helm); }
     if (killed) this.die(part === 'head', shooter, from);
     else if (this.hp < this.maxHp * 0.4 && this.hp + d >= this.maxHp * 0.4) { this.woundT = TIME; enemyShout(this, 'hurt', 0.3); }
     if (!killed && Math.random() < 0.5) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = rnd(0.5, 1); }
@@ -6415,6 +6502,7 @@ class Enemy {
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw;
     animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, st === 2 ? 0 : 0.35, this.wound);
     this.applyHeal(dt, !!(this.ncode & 16));
+    if ((this.ncode & 32) && !this.s.helmOff) knockHelmet(this, null);
     this.applyFlinch(dt);
   }
   // sample spots around us whose crouched head is hidden from the target (and ideally can peek standing)
@@ -6682,7 +6770,7 @@ function noiseEvent(pos, radius) {
 // rng: seeded so every co-op client spawns the identical roster; players scales the squad
 function spawnEnemies(rng = Math.random, players = 1, puppet = false) {
   for (const e of ENEMIES) scene.remove(e.root);
-  ENEMIES.length = 0; clearDroppedGuns();
+  ENEMIES.length = 0; clearDroppedGuns(); clearHelmets();
   const D = RAID_DIFF;
   for (const g of PATROLS) {
     let n = g.n;
@@ -6894,9 +6982,10 @@ function toast(text, color) {
   while ($('toasts').children.length > 5) $('toasts').lastChild.remove();
 }
 function killfeed(text) { const d = document.createElement('div'); d.textContent = text; $('killfeed').prepend(d); setTimeout(() => d.remove(), 5100); }
-function showHitmarker(head, kill, arm) {
+function showHitmarker(head, kill, arm, helm) {
   const h = UI.hm; h.className = kill ? 'kill' : head ? 'head' : arm === 'break' ? 'brk' : arm === 'hit' ? 'armor' : '';
-  if (arm === 'break' && !kill) { const a = $('armorTag'); a.textContent = '◇  护甲击碎'; a.className = ''; void a.offsetWidth; a.classList.add('show'); }
+  if (helm && !kill) { const a = $('armorTag'); a.textContent = '◠  头盔击飞'; a.className = 'helm'; void a.offsetWidth; a.classList.add('show'); }
+  else if (arm === 'break' && !kill) { const a = $('armorTag'); a.textContent = '◇  护甲击碎'; a.className = ''; void a.offsetWidth; a.classList.add('show'); }
   else if (UI.penHit && !kill) { const a = $('armorTag'); a.textContent = '⟫  穿透命中'; a.className = 'pen'; void a.offsetWidth; a.classList.add('show'); }
   void h.offsetWidth; h.classList.add('pop');
   h.style.transition = 'none'; h.style.opacity = '1'; h.style.transform = kill ? 'scale(1.35)' : 'scale(1)';
@@ -9116,7 +9205,7 @@ function frame(now) {
   netUpdate(dt);
   if (!paused) {
     updateParticles(FX_ADD, dt); updateParticles(FX_SMOKE, dt);
-    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt);
+    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt); updateHelmets(dt);
   }
   syncDecals();
   // shader clocks
@@ -9194,7 +9283,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get TIME() { return TIME; }, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
@@ -9831,7 +9920,7 @@ function netSendPresence() {
   };
   if (NET.hosting) {
     Object.assign(pr, { ph: NET.phase, run: NET.run, seed: NET.seed, ex: NET.ex, diff: NET.diff, t0: NET.t0, np: NET.np });
-    if (NET.phase === 'raid') pr.en = ENEMIES.map((e) => [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), (e.dead ? 3 : e.state === 'combat' ? 2 : e.state === 'investigate' ? 1 : 0) | (e.crouch > 0.5 ? 4 : 0) | (e.wound > 0.5 ? 8 : 0) | (e.healT > 0 ? 16 : 0), r2(e.aimPitch)]);
+    if (NET.phase === 'raid') pr.en = ENEMIES.map((e) => [r2(e.pos.x), r2(e.pos.y), r2(e.pos.z), r2(e.yaw), (e.dead ? 3 : e.state === 'combat' ? 2 : e.state === 'investigate' ? 1 : 0) | (e.crouch > 0.5 ? 4 : 0) | (e.wound > 0.5 ? 8 : 0) | (e.healT > 0 ? 16 : 0) | (e.s && e.s.helmOff ? 32 : 0), r2(e.aimPitch)]);
   }
   // stay well inside the 4 KiB presence limit: shed the oldest events first
   let json = JSON.stringify(pr);
