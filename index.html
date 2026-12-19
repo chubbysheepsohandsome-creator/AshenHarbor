@@ -4542,12 +4542,12 @@ function lensMat() {
   if (SCOPE.mat) return SCOPE.mat;
   SCOPE.rt = new THREE.WebGLRenderTarget(256, 256, { type: THREE.HalfFloatType });
   SCOPE.mat = new THREE.ShaderMaterial({
-    uniforms: { tRT: { value: SCOPE.rt.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uKind: { value: 0 }, uOn: { value: 0 } },
+    uniforms: { tRT: { value: SCOPE.rt.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uKind: { value: 0 }, uOn: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tRT; uniform vec2 uRes; uniform float uKind, uOn; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tRT; uniform vec2 uRes; uniform vec4 uWin; uniform float uKind, uOn; varying vec2 vUv;
       void main(){
         float r = length(vUv - 0.5) * 2.0;
-        vec2 s = gl_FragCoord.xy / uRes;
+        vec2 s = (gl_FragCoord.xy - uWin.xy) / uWin.zw;
         vec3 c = texture2D(tRT, s).rgb;
         if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
         c = min(c, vec3(32.0));
@@ -4557,25 +4557,65 @@ function lensMat() {
         vec2 p = (gl_FragCoord.xy - uRes * 0.5) / uRes.y;
         float on = uOn;
         if (uKind < 0.5) {
+          p = p / 1.4;   // 4x prism: chevron + stadia 40% bigger so they read on a phone
           float tri = (p.y < 0.0 && p.y > -0.016 && abs(p.x) < -p.y * 0.62) ? 1.0 : 0.0;
           float inner = (p.y < -0.006 && p.y > -0.016 && abs(p.x) < (-p.y - 0.006) * 0.62 - 0.0015) ? 1.0 : 0.0;
           float chev = tri * (1.0 - inner);
-          float stad = (abs(p.x) < 0.0009 && p.y < -0.02 && p.y > -0.14) ? 1.0 : 0.0;
-          for (int i = 1; i < 5; i++) { float yy = -0.02 - float(i) * 0.028; float w = 0.03 - float(i) * 0.005; stad = max(stad, (abs(p.y - yy) < 0.0009 && abs(p.x) < w) ? 1.0 : 0.0); }
+          float stad = (abs(p.x) < max(0.0009, 0.65 / uRes.y) && p.y < -0.02 && p.y > -0.14) ? 1.0 : 0.0;
+          for (int i = 1; i < 5; i++) { float yy = -0.02 - float(i) * 0.028; float w = 0.03 - float(i) * 0.005; stad = max(stad, (abs(p.y - yy) < max(0.0009, 0.65 / uRes.y) && abs(p.x) < w) ? 1.0 : 0.0); }
           c = mix(c, vec3(0.0), stad * on * 0.85);
           c = mix(c, vec3(9.0, 0.6, 0.15), chev * on);
         } else {
-          float lin = (abs(p.x) < 0.0008 || abs(p.y) < 0.0008) ? 1.0 : 0.0;
-          float post = ((abs(p.x) < 0.0045 && abs(p.y) > 0.11) || (abs(p.y) < 0.0045 && abs(p.x) > 0.11)) ? 1.0 : 0.0;
-          float mil = 0.0;
-          for (int i = 1; i < 6; i++) { float d = float(i) * 0.018; mil = max(mil, max(step(length(vec2(abs(p.x) - d, p.y)), 0.0022), step(length(vec2(p.x, abs(p.y) - d)), 0.0022))); }
+          // phone-readable: on a low-res phone buffer the old 0.0008 half-width wire was a hard 1-px line that broke up
+          // when the browser upscaled the canvas; now the fine wire and the mil dots are anti-aliased with a minimum
+          // weight of ~1.7 device px, the outer posts at least 5 px, and the centre dot at least ~1.6 px.
+          float px = 1.0 / uRes.y;
+          float lw = max(0.0008, 0.9 * px), mr = max(0.0022, 1.9 * px), pw = max(0.0045, 2.5 * px);
+          float dl = min(abs(p.x), abs(p.y));
+          float lin = 1.0 - smoothstep(lw - 0.5 * px, lw + 0.5 * px, dl);
+          float post = ((abs(p.x) < pw && abs(p.y) > 0.11) || (abs(p.y) < pw && abs(p.x) > 0.11)) ? 1.0 : 0.0;
+          float md = 1.0;
+          for (int i = 1; i < 6; i++) { float d = float(i) * 0.018; md = min(md, min(length(vec2(abs(p.x) - d, p.y)), length(vec2(p.x, abs(p.y) - d)))); }
+          float mil = 1.0 - smoothstep(mr - 0.5 * px, mr + 0.5 * px, md);
           c = mix(c, vec3(0.0), max(max(lin, post), mil) * on);
-          c = mix(c, vec3(9.0, 0.4, 0.2), (1.0 - smoothstep(0.0012, 0.002, length(p))) * on);
+          float dr = max(0.0016, 1.6 * px);
+          c = mix(c, vec3(9.0, 0.4, 0.2), (1.0 - smoothstep(dr * 0.7, dr * 1.3, length(p))) * on);
         }
         gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
   return SCOPE.mat;
+}
+Object.assign(SCOPE, { full: false, kLow: 0.75, kHi: 0.85, win: [0, 0, 1, 1], rtPx: 0, n: 0 });
+const _sc0 = new V3(), _sc1 = new V3(), _scR = new V3();
+// the current gun's lens on screen, as [x, y, w, h] in drawing-buffer pixels (origin bottom-left, like gl_FragCoord),
+// padded by 3 px and clamped to the screen; the whole screen if the lens is not found
+function scopeWindow(W, H) {
+  const w = WEAPON.cur, full = [0, 0, W, H];
+  if (SCOPE.full || !w || !w.model) return (SCOPE.win = full);
+  let L = w._lens, attached = false;
+  if (L) for (let o = L; o; o = o.parent) if (o === w.model.g) { attached = true; break; }
+  if (!attached) { L = w._lens = null; w.model.g.traverse((o) => { if (!L && o.isMesh && o.material === SCOPE.mat) L = w._lens = o; }); }
+  if (!L) return (SCOPE.win = full);
+  for (let o = L; o; o = o.parent) if (!o.visible) return (SCOPE.win = full);
+  camera.updateMatrixWorld();
+  if (!L.geometry.boundingSphere) L.geometry.computeBoundingSphere();
+  L.updateWorldMatrix(true, false);
+  _sc0.copy(L.geometry.boundingSphere.center).applyMatrix4(L.matrixWorld);
+  const r = L.geometry.boundingSphere.radius * L.matrixWorld.getMaxScaleOnAxis();
+  _scR.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  _sc1.copy(_sc0).addScaledVector(_scR, r);
+  _sc0.project(camera); _sc1.project(camera);
+  if (!(_sc0.z < 1 && _sc0.z > -1)) return (SCOPE.win = full);
+  const cx = (_sc0.x * 0.5 + 0.5) * W, cy = (_sc0.y * 0.5 + 0.5) * H;
+  const rp = Math.hypot((_sc1.x - _sc0.x) * 0.5 * W, (_sc1.y - _sc0.y) * 0.5 * H) * 1.04 + 3;
+  if (!isFinite(rp) || rp < 4) return (SCOPE.win = full);
+  const x0 = Math.max(0, Math.floor(cx - rp)), y0 = Math.max(0, Math.floor(cy - rp));
+  const x1 = Math.min(W, Math.ceil(cx + rp)), y1 = Math.min(H, Math.ceil(cy + rp));
+  if (x1 - x0 < 8 || y1 - y0 < 8) return (SCOPE.win = full);
+  return (SCOPE.win = [x0, y0, x1 - x0, y1 - y0]);
 }
 function lensMesh(o, r, y, z) { const m = P(o, new THREE.CircleGeometry(r, 40), lensMat(), 0, y, z); m.renderOrder = 2; return m; }
 function updateScopeRT() {
@@ -4584,12 +4624,21 @@ function updateScopeRT() {
   const on = !!(def && def.scope && WEAPON.adsT > 0.04 && WEAPON.root.visible);
   SCOPE.mat.uniforms.uOn.value = on ? Math.min(1, WEAPON.adsT * 1.6) : 0;
   if (!on) return;
-  const rb = composer.readBuffer; SCOPE.mat.uniforms.uRes.value.set(rb.width, rb.height);
+  const rb = composer.readBuffer, W = rb.width, H = rb.height; SCOPE.mat.uniforms.uRes.value.set(W, H);
   SCOPE.mat.uniforms.uKind.value = def.scope === 'acog' ? 0 : 1;
-  const k = Q === QUALITY.low ? 0.45 : 0.65, w = Math.max(128, Math.round(rb.width * k)), h = Math.max(128, Math.round(rb.height * k));
+  // render only the screen square the lens covers (SCOPE.win), not the whole screen: about a quarter of the
+  // pixels at full ADS, so the picture can be sharper (k) and still cost less than the old full-screen pass.
+  const win = scopeWindow(W, H);
+  const k0 = Q === QUALITY.low ? 0.45 : 0.65;   // the old whole-screen scale; the window pass never costs more pixels than that did
+  const k = SCOPE.full ? k0 : Math.min(Q === QUALITY.low ? SCOPE.kLow : SCOPE.kHi, k0 * Math.sqrt((W * H) / (win[2] * win[3])));
+  const w = Math.max(64, Math.round(win[2] * k)), h = Math.max(64, Math.round(win[3] * k));
   if (SCOPE.rt.width !== w || SCOPE.rt.height !== h) SCOPE.rt.setSize(w, h);
+  SCOPE.mat.uniforms.uWin.value.set(win[0], win[1], win[2], win[3]);
   const c = SCOPE.cam; c.position.copy(camera.position); c.quaternion.copy(camera.quaternion); c.aspect = camera.aspect;
-  c.fov = def.lensFov || 20; c.updateProjectionMatrix(); c.updateMatrixWorld();
+  c.fov = def.lensFov || 20;
+  if (win[2] < W || win[3] < H) c.setViewOffset(W, H, win[0], H - win[1] - win[3], win[2], win[3]); else c.clearViewOffset();
+  c.updateProjectionMatrix(); c.updateMatrixWorld();
+  SCOPE.rtPx = w * h; SCOPE.n++;
   const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(SCOPE.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(null);
   renderer.shadowMap.autoUpdate = sa;
@@ -9461,7 +9510,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
