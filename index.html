@@ -511,6 +511,20 @@ body.lyed #touch .tbtn[data-ly].lyup::after{bottom:auto;top:-15px}
 body.lyed #touch .tbtn[data-ly].lysel{border-color:var(--amber);color:var(--amber);box-shadow:0 0 0 3px rgba(255,178,63,.35)}
 body.lyed #touch .tbtn[data-ly].lybad{border-color:#ff6a50;color:#ff9a80;box-shadow:0 0 0 3px rgba(255,90,64,.45);background:rgba(90,20,10,.55)}
 body.lyed #touch .tbtn[data-ly].lyback{border-color:#ff6a50;box-shadow:0 0 0 3px rgba(255,90,64,.35)}
+#tgEd{position:fixed;inset:0;z-index:30;background:rgba(5,6,6,.86);pointer-events:auto;touch-action:none}
+body.tguide #hud{z-index:31;opacity:.22}
+body.tguide #touch{z-index:32}
+body.tguide #stick,body.tguide #tTakedown,body.tguide #tNadeX{display:none!important}
+body.tguide #touch .zone{border:1.5px dashed rgba(255,178,63,.32);background:rgba(255,178,63,.035);box-sizing:border-box}
+body.tguide #touch .tbtn[data-tg]{display:flex!important;opacity:1;animation:none;background:rgb(18,20,19);border-color:rgba(255,178,63,.75);box-shadow:0 0 0 2px rgba(255,178,63,.18)}
+body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
+#tgLab{position:fixed;inset:0;z-index:33;pointer-events:none}
+#tgEd svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+#tgEd svg line{stroke:rgba(255,178,63,.85);stroke-width:1.5}#tgEd svg circle{fill:#ffb23f}
+#tgLab .tgl{position:absolute;padding:2px 7px 3px;background:rgba(12,14,13,.93);border:1px solid rgba(255,178,63,.5);border-radius:6px;font:600 12px/1.25 var(--f-body);color:#fff;white-space:nowrap;box-sizing:border-box;letter-spacing:.02em}
+#tgLab .tgl i{display:block;font-style:normal;font-weight:500;font-size:10.5px;color:rgba(255,255,255,.62);margin-top:1px}
+#tgLab .tgl.zn{border-color:rgba(255,178,63,.28);background:rgba(12,14,13,.82);text-align:center}
+#tgLab .tgl.ttl{border-color:var(--amber);color:var(--amber);font-size:14px;text-align:center;padding:5px 11px 6px}
 #lyBar{position:fixed;left:0;top:0;z-index:33;width:min(330px,calc(100vw - 16px));padding:7px 9px 8px;background:rgba(12,14,13,.9);border:1px solid var(--line);font-family:var(--f-body);color:var(--ink);pointer-events:auto;touch-action:manipulation}
 #lyBar .t{font-size:11.5px;color:var(--ink-dim);margin-bottom:2px;display:flex;justify-content:space-between;gap:8px}
 #lyBar .t b{color:var(--amber);font-weight:600}#lyBar .t .bad{color:#ff8a70}
@@ -745,6 +759,8 @@ body.lyed #touch .tbtn[data-ly].lyback{border-color:#ff6a50;box-shadow:0 0 0 3px
   </div>
 
   <div id="lyEd" hidden></div>
+  <div id="tgEd" hidden></div>
+  <div id="tgLab" hidden></div>
   <div id="lyBar" hidden>
     <div class="r"><div class="t" style="flex:1;flex-direction:column;gap:2px;margin:0"><span>拖动按键换位置</span><span>选中：<b id="lySel">开火</b> <span id="lyMsg"></span></span></div><button class="btn" id="lyReset">恢复默认</button><button class="btn primary" id="lyDone">完成</button></div>
     <div class="r"><label>大小 <input type="range" id="lySize" min="0.6" max="1.5" step="0.05" aria-label="选中按键大小"><span class="mono" id="lySizeV">100%</span></label></div>
@@ -753,6 +769,7 @@ body.lyed #touch .tbtn[data-ly].lyback{border-color:#ff6a50;box-shadow:0 0 0 3px
   <div id="help" class="screen overlayDim" hidden>
     <div class="dialog">
       <h2>操作说明</h2>
+      <div id="tgRow" hidden style="margin:0 0 10px"><button class="btn primary" id="btnTGuide">触屏按键图解 · 看看每个按键是做什么的 <em>TOUCH</em></button></div>
       <div class="row2">
         <div class="keys">
           <kbd>WASD</kbd><span>移动</span>
@@ -7707,7 +7724,7 @@ function openBag() {
 function renderBag() {
   $('bagCap').textContent = `${bagUsed()} / ${BAG.cap} 格`;
   $('bagTotal').textContent = `总价值 ${fmtMoney(bagValue())} · 医疗包 ×${PLAYER.meds}`;
-  $('bagGrid').innerHTML = BAG.items.map((id, i) => itemCard({ id, revealed: true, taken: false }, i)).join('') || '<div class="sub">背包是空的。搜索容器和敌人遗体来获取物资。</div>';
+  $('bagGrid').innerHTML = BAG.items.map((id, i) => itemCard({ id, revealed: true, taken: false }, i)).join('') || '<div class="sub" style="grid-column:1/-1">背包是空的。搜索容器和敌人遗体来获取物资。</div>';
 }
 $('bagGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.item'); if (!b) return;
@@ -7870,6 +7887,7 @@ function startRaid(opts = {}) {
   updateWeaponHUD();
   banner(MAPS[MAP_ID].name, `${MAP_ID === 'desert' ? '12:30' : '17:42'} · ${DIFF[RAID_DIFF].label}难度 · ${opts.players > 1 ? opts.players + ' 人小队 · ' : ''}撤离点：${ex.map((e) => e.name).join(' / ')}`, 5);
   NET.inRaid = !!NET.rm; NET.myState = 'play';
+  if (touchMode && !store.get('tgHint', 0)) { store.set('tgHint', 1); setTimeout(() => { if (STATE.mode === 'playing') toast('不熟悉按键？暂停 → 操作说明 → 触屏按键图解', '#ffc23a'); }, 6000); }
   if (!touchMode) lockPointer();
 }
 function pause() {
@@ -8101,6 +8119,7 @@ function menuNav(e) {
     if (e.code === 'Escape' || e.code === 'Enter') tgt.blur();
     if (!(tgt.type === 'range' && (e.code === 'ArrowUp' || e.code === 'ArrowDown'))) return false;
   }
+  if (TGUIDE.open) { if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); tgClose(); return true; } return false; }
   if (document.body.classList.contains('lyed')) { if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); $('lyDone').click(); return true; } return false; }
   const scope = menuScope(); if (!scope) return false;
   if (e.code === 'Escape') {
@@ -8129,6 +8148,7 @@ function menuNav(e) {
   return true;
 }
 addEventListener('keydown', (e) => {
+  if (TGUIDE.open) { menuNav(e); return; }
   if (e.code === 'Tab' && STATE.mode === 'playing') e.preventDefault();
   if ((STATE.mode === 'paused' || STATE.coopPause) && e.code === 'Escape' && [null, $('pause')].includes(menuScope())) { resume(); return; }
   if (STATE.mode !== 'playing' || STATE.coopPause || UI.modalOpen) { menuNav(e); return; }
@@ -8718,6 +8738,148 @@ $('lyReset').addEventListener('click', () => { LAYOUT.d = { v: 1, b: {}, op: 1 }
 $('lyDone').addEventListener('click', layoutClose);
 $('btnLayout').addEventListener('click', layoutOpen);
 addEventListener('resize', () => { if (LAYOUT.d) requestAnimationFrame(layoutApply); });
+
+// v53 touch controls guide (autopilot 2026-12-19): on a phone the 操作说明 panel led with keyboard keys and squeezed the
+// touch controls into one dense paragraph, so the 17 round icons were left to guesswork. Now (touch devices) the help panel
+// opens 触屏按键图解: the real touch layer (your custom layout included) over a dimmed screen, every button labelled right
+// beside it (placed so no label covers a button, another label or runs off the screen), contextual buttons (搜索/处决,
+// 插板) shown dashed with when they appear, the move / look halves outlined and captioned. Tap anywhere (or Esc) closes it.
+const TGUIDE = { open: false, prev: null, auto: false, last: null, m: 6 };
+const TG_TXT = {
+  tFire: ['开火', '按住拖动可同时瞄准'], tFire2: ['左手开火', ''], tAds: ['开镜瞄准', ''], tLeanL: ['左探头', '再点一下站直'], tLeanR: ['右探头', '再点一下站直'],
+  tJump: ['跳 · 攀爬', ''], tCrouch: ['蹲下', ''], tReload: ['换弹', ''], tSwap: ['切枪', ''], tHeal: ['医疗包', ''], tBand: ['绷带', ''],
+  tFrag: ['手雷', '按住看落点，松手投出'], tPlate: ['护甲板', '有板时出现'], tInteract: ['搜索 / 处决', '靠近时出现'],
+  tBag: ['背包', ''], tMap: ['地图', ''], tPause: ['暂停', ''],
+};
+const TG_CTX = { tPlate: 1, tInteract: 1 };
+function tgOv(a, b) { return a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t; }
+function tgInf(r, k) { return { l: r.left - k, t: r.top - k, r: r.right + k, b: r.bottom + k }; }
+// first candidate (x,y top-left) for a w×h box that stays on screen and clears every obstacle; else the least-overlapping one
+// does the segment (x1,y1)-(x2,y2) pass through box o? (Liang–Barsky)
+function tgSegHit(x1, y1, x2, y2, o) {
+  let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - o.l], [dx, o.r - x1], [-dy, y1 - o.t], [dy, o.b - y1]]) {
+    if (Math.abs(p) < 1e-9) { if (q < 0) return false; continue; }
+    const t = q / p; if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return t1 - t0 > 1e-3;
+}
+// first candidate (x,y top-left) for a w×h box that stays on screen, clears every obstacle and (for a button label: own =
+// that button's box) whose leader line does not cross another button or label; else the least bad one
+function tgPick(w, h, cands, obst, W, H, own) {
+  const m = TGUIDE.m; let best = null, bestA = 1e18; tgPick.ok = false;
+  const cx = own ? (own.left + own.right) / 2 : 0, cy = own ? (own.top + own.bottom) / 2 : 0, rad = own ? Math.min(own.width, own.height) / 2 : 0;
+  for (const [x0, y0] of cands) {
+    const x = clamp(x0, m, W - m - w), y = clamp(y0, m, H - m - h), r = { l: x, t: y, r: x + w, b: y + h };
+    let a = 0; for (const o of obst) if (tgOv(r, o)) a += (Math.min(r.r, o.r) - Math.max(r.l, o.l)) * (Math.min(r.b, o.b) - Math.max(r.t, o.t));
+    let cross = 0, lead = 0;
+    if (own && a === 0) {
+      const px = clamp(cx, r.l, r.r), py = clamp(cy, r.t, r.b), D = Math.hypot(px - cx, py - cy); lead = Math.max(0, D - rad);
+      if (D - rad > 3) { const sx = cx + (px - cx) / D * (rad + 1), sy = cy + (py - cy) / D * (rad + 1); for (const o of obst) if (!o.self && tgSegHit(sx, sy, px, py, o)) { cross = 1; break; } }
+    }
+    const sh = Math.abs(x - x0) + Math.abs(y - y0);
+    if (!own && a === 0 && sh < 0.5) { tgPick.ok = true; return r; }
+    // a label whose middle sits nearer another button than its own reads as that button's: count it as 30 px longer
+    let wrong = 0;
+    if (own && a === 0) { const mx = (r.l + r.r) / 2, my = (r.t + r.b) / 2, dOwn = Math.hypot(mx - cx, my - cy); for (const o of obst) if (o.btn && !o.self && Math.hypot(mx - (o.l + o.r) / 2, my - (o.t + o.b) / 2) < dOwn - 4) { wrong = 1; break; } }
+    // button labels: the shortest leader wins; one that has to pass behind another button counts as 45 px longer
+    const k = (a > 0 ? 1e6 + a : 0) + lead + cross * 45 + wrong * 30 + sh;
+    if (k < bestA) { bestA = k; best = r; tgPick.ok = a === 0 && !cross && sh < 0.5; }
+  }
+  return best;
+}
+function tgBtnCands(b, w, h) {
+  const cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2, out = [];
+  for (const g of [4, 10, 18, 28, 40, 54]) out.push(
+    [cx - w / 2, b.bottom + g], [cx - w / 2, b.top - g - h], [b.left - g - w, cy - h / 2], [b.right + g, cy - h / 2],
+    [b.right - w, b.bottom + g], [b.left, b.bottom + g], [b.right - w, b.top - g - h], [b.left, b.top - g - h],
+    [b.left - g - w, b.top - h], [b.right + g, b.top - h], [b.left - g - w, b.bottom], [b.right + g, b.bottom]);
+  // still nothing free: any spot on the screen, nearest first (the leader line shows which button it belongs to)
+  const grid = [];
+  for (let y = 0; y <= innerHeight - h; y += 6) for (let x = 0; x <= innerWidth - w; x += 8) grid.push([x, y, Math.hypot(x + w / 2 - cx, y + h / 2 - cy)]);
+  grid.sort((a, b) => a[2] - b[2]);
+  for (const q of grid) out.push([q[0], q[1]]);
+  return out;
+}
+function tgZoneCands(z, w, h, px, py) {
+  const out = [];
+  for (let y = z.top + 8; y + h <= z.bottom - 8; y += 10) for (let x = z.left + 8; x + w <= z.right - 8; x += 12) out.push([x, y]);
+  out.sort((a, b) => Math.hypot(a[0] + w / 2 - px, a[1] + h / 2 - py) - Math.hypot(b[0] + w / 2 - px, b[1] + h / 2 - py));
+  return out;
+}
+function tgLabel(html, cls) { const d = document.createElement('div'); d.className = 'tgl' + (cls ? ' ' + cls : ''); d.innerHTML = html; $('tgLab').appendChild(d); return d; }
+function tgLayout() {
+  const L = $('tgLab'); L.innerHTML = '';
+  const W = innerWidth, H = innerHeight, obst = [], out = { W, H, btn: [], lab: [], zone: [] };
+  const ids = LAYOUT.ids.filter((id) => { const r = $(id).getBoundingClientRect(); return r.width >= 2; });
+  for (const id of ids) { const r = $(id).getBoundingClientRect(); obst.push({ ...tgInf(r, 2), btn: true }); out.btn.push({ id, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
+  // label boxes first, then place the most hemmed-in button next (fewest clear spots close to it), so corner buttons are not starved
+  const todo = ids.map((id) => {
+    const [t, sub] = TG_TXT[id] || [$(id).getAttribute('aria-label') || id, ''];
+    const d = tgLabel(`${t}${sub ? `<i>${sub}</i>` : ''}`), b = $(id).getBoundingClientRect();
+    return { id, d, b, w: Math.ceil(d.offsetWidth), h: Math.ceil(d.offsetHeight), o: obst[ids.indexOf(id)] };
+  });
+  const clear = (q) => { q.o.self = true; let n = 0; const c = tgBtnCands(q.b, q.w, q.h).slice(0, 72); for (const p of c) { const r = tgPick(q.w, q.h, [p], obst, W, H, q.b); if (r && r.l === p[0] && r.t === p[1] && tgPick.ok) n++; } q.o.self = false; return n; };
+  while (todo.length) {
+    let bi = 0, bn = 1e9;
+    for (let i = 0; i < todo.length; i++) { const n = clear(todo[i]); if (n < bn) { bn = n; bi = i; } }
+    const q = todo.splice(bi, 1)[0];
+    q.o.self = true; const r = tgPick(q.w, q.h, tgBtnCands(q.b, q.w, q.h), obst, W, H, q.b); q.o.self = false;
+    q.d.style.left = r.l + 'px'; q.d.style.top = r.t + 'px'; q.d.dataset.for = q.id;
+    obst.push({ l: r.l - 3, t: r.t - 3, r: r.r + 3, b: r.b + 3 }); out.lab.push({ id: q.id, ...r });
+  }
+  // leader lines from each button's rim to its label (so a label sitting a little away still points at the right button)
+  let svg = '';
+  for (const l of out.lab) {
+    const b = out.btn.find((x) => x.id === l.id), cx = (b.l + b.r) / 2, cy = (b.t + b.b) / 2, rad = Math.min(b.r - b.l, b.b - b.t) / 2;
+    const px = clamp(cx, l.l, l.r), py = clamp(cy, l.t, l.b), dx = px - cx, dy = py - cy, D = Math.hypot(dx, dy);
+    if (D - rad > 3) { const sx = cx + dx / D * rad, sy = cy + dy / D * rad; svg += `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}"/><circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.2"/>`; l.lead = Math.round(D - rad); }
+  }
+  $('tgEd').innerHTML = svg ? `<svg>${svg}</svg>` : '';   // under the buttons: a line that has to pass a button goes behind it
+  // the two halves of the screen, then the title
+  const zs = [['moveZone', '<b>左半屏 · 移动</b><i>按下任意处出现摇杆 · 推到边缘自动冲刺</i>', 0.5, 0.7], ['lookZone', '<b>右半屏 · 转视角</b><i>手指滑动转动视角</i>', 0.42, 0.3]];
+  for (const [zid, html, fx, fy] of zs) {
+    const z = $(zid).getBoundingClientRect(); if (z.width < 2) continue;
+    const d = tgLabel(html, 'zn'), w = Math.ceil(d.offsetWidth), h = Math.ceil(d.offsetHeight);
+    const r = tgPick(w, h, tgZoneCands(z, w, h, z.left + z.width * fx, z.top + z.height * fy), obst, W, H) || { l: z.left + 8, t: z.top + 8, r: z.left + 8 + w, b: z.top + 8 + h };
+    d.style.left = r.l + 'px'; d.style.top = r.t + 'px';
+    obst.push({ l: r.l - 3, t: r.t - 3, r: r.r + 3, b: r.b + 3 }); out.zone.push({ id: zid, ...r });
+  }
+  const d = tgLabel('触屏按键图解<i>点任意处关闭</i>', 'ttl'), w = Math.ceil(d.offsetWidth), h = Math.ceil(d.offsetHeight);
+  const r = tgPick(w, h, tgZoneCands({ left: 0, top: 0, right: W, bottom: H }, w, h, W / 2, H * 0.42), obst, W, H);
+  d.style.left = r.l + 'px'; d.style.top = r.t + 'px'; out.title = r;
+  TGUIDE.last = out;
+  return out;
+}
+function tgOpen(auto = false) {
+  if (TGUIDE.open || document.body.classList.contains('lyed')) return;
+  if (!LAYOUT.d) layoutLoad();
+  TGUIDE.open = true; TGUIDE.auto = auto;
+  TGUIDE.prev = { touch: $('touch').hidden, hud: $('hud').hidden, help: $('help').hidden, plate: $('tPlate').hidden };
+  $('help').hidden = true; $('touch').hidden = false; $('hud').hidden = false; $('tPlate').hidden = false;
+  for (const id of LAYOUT.ids) { const el = $(id); el.dataset.tg = '1'; el.classList.toggle('tgctx', !!TG_CTX[id]); }
+  document.body.classList.add('tguide'); $('tgEd').hidden = false; $('tgLab').hidden = false;
+  layoutApply(); tgLayout(); sfxUI();
+}
+function tgClose() {
+  if (!TGUIDE.open) return;
+  TGUIDE.open = false;
+  document.body.classList.remove('tguide'); $('tgEd').hidden = true; $('tgLab').hidden = true; $('tgLab').innerHTML = ''; $('tgEd').innerHTML = '';
+  for (const id of LAYOUT.ids) { const el = $(id); delete el.dataset.tg; el.classList.remove('tgctx'); }
+  const p = TGUIDE.prev;
+  $('touch').hidden = p.touch; $('hud').hidden = p.hud; $('tPlate').hidden = p.plate; $('help').hidden = p.help;
+  layoutApply(); sfxUI();
+}
+// while open, every touch/click goes to the guide (nothing underneath fires); a tap closes it
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click']) addEventListener(ev, (e) => {
+  if (!TGUIDE.open) return;
+  e.preventDefault(); e.stopPropagation();
+  if (ev === 'pointerup') { tgClose(); TGUIDE.eat = performance.now(); }   // the click that follows this tap must not land on the screen underneath
+}, true);
+addEventListener('click', (e) => { if (performance.now() - (TGUIDE.eat || -1e9) < 700) { e.preventDefault(); e.stopPropagation(); TGUIDE.eat = 0; } }, true);
+$('tgEd').addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+addEventListener('resize', () => { if (TGUIDE.open) requestAnimationFrame(() => { layoutApply(); tgLayout(); }); });
+$('btnTGuide').addEventListener('click', () => tgOpen(false));
 layoutLoad(); layoutApply(); layoutHint();
 $('qualSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.quality = b.dataset.v; saveSettings(); segSet('qualSeg', b.dataset.v); $('qualHint').textContent = QUALITY[b.dataset.v].hint; applyQuality(); sfxUI(); });
 $('aaSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.aimAssist = b.dataset.v === '1'; saveSettings(); segSet('aaSeg', b.dataset.v); });
@@ -8727,7 +8889,7 @@ const CTRL_HINT = { mouse: '鼠标转视角，左键射击，右键瞄准。', k
 $('ctrlSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.ctrl = b.dataset.v; saveSettings(); segSet('ctrlSeg', b.dataset.v); $('ctrlHint').textContent = CTRL_HINT[b.dataset.v]; if (SETTINGS.ctrl === 'keys') releasePointer(); sfxUI(); });
 $('svSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.sndVis = b.dataset.v === '1'; saveSettings(); segSet('svSeg', b.dataset.v); if (!SETTINGS.sndVis) sndVisClear(); });
 $('fpsSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; SETTINGS.showFps = b.dataset.v === '1'; saveSettings(); segSet('fpsSeg', b.dataset.v); $('fps').hidden = !SETTINGS.showFps; });
-const openHelp = () => { $('help').hidden = false; sfxUI(); };
+const openHelp = () => { $('tgRow').hidden = !(IS_TOUCH || touchMode); $('help').hidden = false; sfxUI(); };
 $('btnHelp').addEventListener('click', openHelp); $('btnHelp2').addEventListener('click', openHelp);
 $('helpClose').addEventListener('click', () => { $('help').hidden = true; });
 $('btnResume').addEventListener('click', resume);
@@ -9461,7 +9623,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { TGUIDE, tgOpen, tgClose, tgLayout, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
