@@ -191,7 +191,7 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 #tNadeX.show{display:flex}#tNadeX svg{width:46%;height:46%;stroke-width:2.2}#tNadeX b{font-size:10px;font-weight:600;line-height:1;margin-top:1px}
 #tNadeX.over{background:rgba(200,60,40,.55);border-color:#ff9a80;box-shadow:0 0 0 3px rgba(255,110,80,.25)}
 #nadeHint{position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);padding:3px 10px;border-radius:8px;background:rgba(8,10,12,.5);color:#ffc277;font-family:var(--f-body);font-size:12.5px;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8)}
-#nadeHint.near{color:#ffb4a0;background:rgba(70,14,8,.6)}
+#nadeHint.near{color:#ffb4a0;background:rgba(70,14,8,.6)}#nadeHint.smk{color:#e8edf0}
 body.naim #prompt,body.naim #tInteract,body.naim #tTakedown{visibility:hidden}
 #tTakedown.show{display:flex;border-color:#ff8a5c;color:#ffc2a8;background:rgba(58,16,8,.55);box-shadow:0 0 0 3px rgba(255,138,92,.22)}
 #tTakedown svg{width:58%;height:58%;stroke-width:1.8}
@@ -602,6 +602,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
     <button aria-label="绷带" class="tbtn s" id="tBand" style="right:calc(326px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M5 15l10-10 4 4-10 10z"/><path d="M9 11l1 1M11 9l1 1M13 13l-1-1"/></svg></button>
     <button aria-label="取消投掷" class="tbtn m" id="tNadeX"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg><b>取消</b></button>
     <button aria-label="手雷" class="tbtn s" id="tFrag" style="right:calc(214px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M10 6h4v3h-4zM14 6l3-2"/></svg></button>
+    <button aria-label="烟雾弹" class="tbtn s" id="tSmoke" style="right:calc(158px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><rect x="5.5" y="11" width="6" height="10" rx="1"/><path d="M5.5 14h6"/><path d="M12.5 9.5a3 3 0 0 1 3.2-3.4 3.4 3.4 0 0 1 6 1.6 2.6 2.6 0 0 1-1.2 4.9h-5.6"/></svg></button>
     <button aria-label="插板" class="tbtn s" id="tPlate" style="right:calc(382px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.6-3.4 8.4-8 9.8-4.6-1.4-8-5.2-8-9.8V5.5z"/><path d="M8.5 12h7"/></svg></button>
     <button aria-label="背后处决" class="tbtn m" id="tTakedown" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><path d="M4.5 19.5l2.2-2.2"/><path d="M5.6 15.6l2.8 2.8"/><path d="M7.6 16.4L18.8 5.2l.9-2.4-2.4.9L6.1 14.9"/><path class="f" d="M3.2 20.8l1.1-2.6 1.5 1.5z"/></svg></button>
     <button aria-label="搜索" class="tbtn m" id="tInteract" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/></svg></button>
@@ -791,13 +792,14 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
           <kbd>H</kbd><span>使用医疗包（也能止血）</span>
           <kbd>V</kbd><span>绷带止血</span>
           <kbd>T</kbd><span>投掷手雷</span>
+          <kbd>Y</kbd><span>投掷烟雾弹</span>
           <kbd>G</kbd><span>使用护甲板</span>
           <kbd>Tab</kbd><span>背包</span>
           <kbd>M</kbd><span>地图</span>
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。买了烟雾弹（战备补给）时手雷键下方会出现烟雾弹键，按住看落点，松手扔出，落地后放出约 5 米的浓烟，双方都看不穿。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -948,6 +950,7 @@ const ARMORY_CATALOG = {
     { id: 'sup_intel', name: '战前情报包', price: 12000, tag: '单局情报', stats: ['标记 4 个高价值容器'], desc: '黑市线人提供的港区搜刮路线：开局在地图和指南针上标出最值钱的几个容器。' },
     { id: 'sup_band', name: '止血绷带 ×3', price: 2500, tag: '单局补给', stats: ['开局绷带 +3', '[V] 止血'], desc: '硬核模式下中弹会出血，不处理就会一直掉血。默认只带 2 卷。' },
     { id: 'sup_frag', name: '破片手雷 ×2', price: 7000, tag: '单局补给', stats: ['开局手雷 +2', '[T] 投掷', '杀伤半径 7 米'], desc: '把躲在掩体后的人逼出来。敌人也会这么对付你。' },
+    { id: 'sup_smoke', name: '烟雾弹 ×2', price: 4000, tag: '单局补给', stats: ['开局烟雾弹 +2', '[Y] 投掷', '烟幕约 5 米 · 20 秒'], desc: '落地后放出浓烟，双方都看不穿：转移、包扎、撤离时挡住敌人视线。子弹仍能穿过烟幕。' },
     { id: 'sup_insure', name: '黑市物资撤离保险', price: 15000, tag: '单局保险', stats: ['阵亡/超时赔付 50%'], desc: '若本局不幸阵亡或超时，黑市回收队将按背包物资总价值的 50% 进行现金理赔。' },
   ],
 };
@@ -959,7 +962,7 @@ function getGear() {
     armor: saved.armor || 'armor_1',
     bag: saved.bag || 'bag_1',
     perks: Array.isArray(saved.perks) ? saved.perks : [],
-    stock: Object.assign({ sup_med: 0, sup_armor: 0, sup_stim: 0, sup_insure: 0, sup_ap: 0, sup_intel: 0, sup_band: 0, sup_frag: 0 }, saved.stock || {}),
+    stock: Object.assign({ sup_med: 0, sup_armor: 0, sup_stim: 0, sup_insure: 0, sup_ap: 0, sup_intel: 0, sup_band: 0, sup_frag: 0, sup_smoke: 0 }, saved.stock || {}),
     att: saved.att || {}, attOwn: saved.attOwn || {}, dur: saved.dur || {},
   };
 }
@@ -3608,7 +3611,7 @@ function clearWaterFx() { WATERFX.R.length = 0; if (WATERFX.rings) { WATERFX.rin
 // One InstancedMesh of camera-facing soft puffs for every cloud (1 draw call while any cloud lives, 0 otherwise);
 // puffs fade out as the camera gets close so a phone never blends many full-screen quads; inside a cloud a cheap DOM
 // veil takes over. Canisters reuse the grenade physics (NADES, kind 'smoke'); nobody dodges them, no grenade warning.
-const SMOKE = { on: true, C: [], im: null, max: 3, per: 20, cd: 14, lastT: -99, n: 0, thrown: 0, blocks: 0, veil: 0, log: [] };
+const SMOKE = { on: true, C: [], im: null, max: 3, per: 20, cd: 14, lastT: -99, n: 0, thrown: 0, pThrown: 0, pFuse: 2.2, R0: 5, blocks: 0, veil: 0, log: [] };
 function smokeInit() {
   if (SMOKE.im) return SMOKE.im;
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -7925,8 +7928,9 @@ function updateHUD(dt) {
   hset('bag', bagValue(), (v) => { $('bagValue').querySelector('span').textContent = fmtMoney(v); });
   $('stamBar').style.width = (P.stam * 100).toFixed(0) + '%'; $('stamBar').parentNode.classList.toggle('ex', !!P.exhaust);
   hset('bleed', P.bleed ? '出血' + '●'.repeat(P.bleed) : '', (v) => { $('bleedNum').textContent = v; });
-  hset('meds', P.bandT > 0 ? `包扎中… ${P.bandT.toFixed(1)}s` : P.healT > 0 ? `治疗中… ${P.healT.toFixed(1)}s` : `医疗包 ×${P.meds}${IS_TOUCH ? '' : ' · [H]'} · 绷带 ×${P.bandages}${IS_TOUCH ? '' : ' [V]'}${P.frags ? ` · 手雷 ×${P.frags}${IS_TOUCH ? '' : ' [T]'}` : ''}${P.plates > 0 ? ` · 护甲板 ×${P.plates}${IS_TOUCH ? '' : ' [G]'}` : ''}`, (v) => { $('meds').textContent = v; });
+  hset('meds', P.bandT > 0 ? `包扎中… ${P.bandT.toFixed(1)}s` : P.healT > 0 ? `治疗中… ${P.healT.toFixed(1)}s` : `医疗包 ×${P.meds}${IS_TOUCH ? '' : ' · [H]'} · 绷带 ×${P.bandages}${IS_TOUCH ? '' : ' [V]'}${P.frags ? ` · 手雷 ×${P.frags}${IS_TOUCH ? '' : ' [T]'}` : ''}${P.smokes > 0 ? ` · 烟雾弹 ×${P.smokes}${IS_TOUCH ? '' : ' [Y]'}` : ''}${P.plates > 0 ? ` · 护甲板 ×${P.plates}${IS_TOUCH ? '' : ' [G]'}` : ''}`, (v) => { $('meds').textContent = v; });
   hset('plate', P.plates <= 0, (v) => { $('tPlate').hidden = v; });
+  hset('smokeBtn', !(P.smokes > 0), (v) => { if (!TGUIDE.open) $('tSmoke').hidden = v; });
   const tl = STATE.timeLeft;
   hset('timer', fmtTime(tl), (v) => { $('timer').textContent = v; $('timer').classList.toggle('warn', tl < 120); });
   hset('lowhp', P.hp < 40 ? ((1 - P.hp / 40) * 0.9).toFixed(2) : '0', (v) => { $('lowhp').style.opacity = v; });
@@ -8348,6 +8352,7 @@ addEventListener('keydown', (e) => {
       else if (e.code === 'KeyH') useMed();
       else if (e.code === 'KeyV') useBandage();
       else if (e.code === 'KeyT') nadeAimStart('key');
+      else if (e.code === 'KeyY') nadeAimStart('key', 'smoke');
       else if (e.code === 'KeyG') usePlate();
       else if (e.code === 'KeyB') cycleMode();
       else if (e.code === 'Digit1') equip(0);
@@ -8356,7 +8361,7 @@ addEventListener('keydown', (e) => {
       else if (e.code === 'KeyC') P.crouchWant = !P.crouchWant;
   }
 });
-addEventListener('keyup', (e) => { INPUT.keys.delete(e.code); if (e.code === 'KeyT' && NAIM.key) nadeAimEnd(true); });
+addEventListener('keyup', (e) => { INPUT.keys.delete(e.code); if ((e.code === 'KeyT' || e.code === 'KeyY') && NAIM.key) nadeAimEnd(true); });
 addEventListener('blur', () => { INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && STATE.mode === 'playing') pause(); });
 addEventListener('mousemove', (e) => {
@@ -8683,6 +8688,11 @@ $('tFrag').addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse') { if (STATE.mode === 'playing') playerThrowNade(); return; }
   tpDown(e, 'nade'); if (STATE.mode === 'playing') nadeAimStart(e.pointerId);
 });
+$('tSmoke').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); e.stopPropagation(); initAudio();
+  if (e.pointerType === 'mouse') { if (STATE.mode === 'playing') playerThrowNade('smoke'); return; }
+  tpDown(e, 'nade'); if (STATE.mode === 'playing') nadeAimStart(e.pointerId, 'smoke');
+});
 // touch lean (autopilot 2026-12-11): tap to lean, tap again to stand straight; the other side switches directly
 function setTLean(v) { INPUT.tLean = v; $('tLeanL').classList.toggle('on', v < 0); $('tLeanR').classList.toggle('on', v > 0); }
 tapBtn('tLeanL', () => setTLean(INPUT.tLean < 0 ? 0 : -1));
@@ -8768,7 +8778,7 @@ $('settingsClose').addEventListener('click', () => { $('settingsPanel').hidden =
 // ================= touch button layout (v47) =================
 // Every on-screen touch button can be moved (translate) and resized (scale) per button, plus one opacity for all.
 // Stored as px offsets from the button's own default anchor, so the default layout is {} and nothing changes for players who never open the editor.
-const LAYOUT = { on: true, ids: ['tFire', 'tFire2', 'tAds', 'tLeanL', 'tLeanR', 'tJump', 'tCrouch', 'tReload', 'tSwap', 'tHeal', 'tBand', 'tFrag', 'tPlate', 'tInteract', 'tBag', 'tMap', 'tPause'],
+const LAYOUT = { on: true, ids: ['tFire', 'tFire2', 'tAds', 'tLeanL', 'tLeanR', 'tJump', 'tCrouch', 'tReload', 'tSwap', 'tHeal', 'tBand', 'tFrag', 'tSmoke', 'tPlate', 'tInteract', 'tBag', 'tMap', 'tPause'],
   twin: { tInteract: 'tTakedown' }, d: null, sel: 'tFire', drag: null, prevTouch: true, prevHud: true, M: 4 };
 function layoutLoad() { const v = store.get('touchLayout', null); LAYOUT.d = v && typeof v === 'object' && v.b ? v : { v: 1, b: {}, op: 1 }; }
 function layoutSave() { store.set('touchLayout', LAYOUT.d); }
@@ -8926,10 +8936,10 @@ const TGUIDE = { open: false, prev: null, auto: false, last: null, m: 6 };
 const TG_TXT = {
   tFire: ['开火', '按住拖动可同时瞄准'], tFire2: ['左手开火', ''], tAds: ['开镜瞄准', ''], tLeanL: ['左探头', '再点一下站直'], tLeanR: ['右探头', '再点一下站直'],
   tJump: ['跳 · 攀爬', ''], tCrouch: ['蹲下', ''], tReload: ['换弹', ''], tSwap: ['切枪', ''], tHeal: ['医疗包', ''], tBand: ['绷带', ''],
-  tFrag: ['手雷', '按住看落点，松手投出'], tPlate: ['护甲板', '有板时出现'], tInteract: ['搜索 / 处决', '靠近时出现'],
+  tFrag: ['手雷', '按住看落点，松手投出'], tSmoke: ['烟雾弹', '有烟雾弹时出现'], tPlate: ['护甲板', '有板时出现'], tInteract: ['搜索 / 处决', '靠近时出现'],
   tBag: ['背包', ''], tMap: ['地图', ''], tPause: ['暂停', ''],
 };
-const TG_CTX = { tPlate: 1, tInteract: 1 };
+const TG_CTX = { tPlate: 1, tSmoke: 1, tInteract: 1 };
 function tgOv(a, b) { return a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t; }
 function tgInf(r, k) { return { l: r.left - k, t: r.top - k, r: r.right + k, b: r.bottom + k }; }
 // first candidate (x,y top-left) for a w×h box that stays on screen and clears every obstacle; else the least-overlapping one
@@ -9033,8 +9043,8 @@ function tgOpen(auto = false) {
   if (TGUIDE.open || document.body.classList.contains('lyed')) return;
   if (!LAYOUT.d) layoutLoad();
   TGUIDE.open = true; TGUIDE.auto = auto;
-  TGUIDE.prev = { touch: $('touch').hidden, hud: $('hud').hidden, help: $('help').hidden, plate: $('tPlate').hidden };
-  $('help').hidden = true; $('touch').hidden = false; $('hud').hidden = false; $('tPlate').hidden = false;
+  TGUIDE.prev = { touch: $('touch').hidden, hud: $('hud').hidden, help: $('help').hidden, plate: $('tPlate').hidden, smoke: $('tSmoke').hidden };
+  $('help').hidden = true; $('touch').hidden = false; $('hud').hidden = false; $('tPlate').hidden = false; $('tSmoke').hidden = false;
   for (const id of LAYOUT.ids) { const el = $(id); el.dataset.tg = '1'; el.classList.toggle('tgctx', !!TG_CTX[id]); }
   document.body.classList.add('tguide'); $('tgEd').hidden = false; $('tgLab').hidden = false;
   layoutApply(); tgLayout(); sfxUI();
@@ -9045,7 +9055,7 @@ function tgClose() {
   document.body.classList.remove('tguide'); $('tgEd').hidden = true; $('tgLab').hidden = true; $('tgLab').innerHTML = ''; $('tgEd').innerHTML = '';
   for (const id of LAYOUT.ids) { const el = $(id); delete el.dataset.tg; el.classList.remove('tgctx'); }
   const p = TGUIDE.prev;
-  $('touch').hidden = p.touch; $('hud').hidden = p.hud; $('tPlate').hidden = p.plate; $('help').hidden = p.help;
+  $('touch').hidden = p.touch; $('hud').hidden = p.hud; $('tPlate').hidden = p.plate; $('tSmoke').hidden = p.smoke; $('help').hidden = p.help;
   layoutApply(); sfxUI();
 }
 // while open, every touch/click goes to the guide (nothing underneath fires); a tap closes it
@@ -9085,7 +9095,7 @@ function applyGearToPlayer(P) {
   P.meds = 2 + (use('sup_med') ? 1 : 0);
   P.plates = use('sup_armor') ? 1 : 0;
   P.insured = use('sup_insure');
-  P.apAmmo = use('sup_ap'); P.intel = use('sup_intel'); P.bandages = 2 + (use('sup_band') ? 3 : 0); P.frags = use('sup_frag') ? 2 : 0; P.nadeCD = 0; P.bleed = 0; P.bandT = 0; P.stam = 1; P.exhaust = false;
+  P.apAmmo = use('sup_ap'); P.intel = use('sup_intel'); P.bandages = 2 + (use('sup_band') ? 3 : 0); P.frags = use('sup_frag') ? 2 : 0; P.smokes = use('sup_smoke') ? 2 : 0; P.nadeCD = 0; P.bleed = 0; P.bandT = 0; P.stam = 1; P.exhaust = false;
   { const mL = hideLv('med'); P.meds += [0, 1, 1, 2][mL]; P.maxHp += [0, 0, 10, 20][mL]; P.hp = P.maxHp; }
   P.healAmt = P.perks.has('perk_med') ? 65 : 45; P.healDur = P.perks.has('perk_med') ? 1.8 : 3.0;
   BAG.cap = bag.cap;
@@ -9388,7 +9398,7 @@ function smokeCanMesh() {
 }
 function throwNade(from, vel, owner, kind) {
   const smoke = kind === 'smoke', m = smoke ? smokeCanMesh() : nadeMesh(); m.position.copy(from);
-  const n = { m, p: from.clone(), v: vel.clone(), fuse: smoke ? 1.4 : owner === LOCALT ? 3.0 : 2.6, owner, spin: new V3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)), bounced: 0, kind: smoke ? 'smoke' : 'frag' };
+  const n = { m, p: from.clone(), v: vel.clone(), fuse: smoke ? (owner === LOCALT ? SMOKE.pFuse : 1.4) : owner === LOCALT ? 3.0 : 2.6, land: smoke && owner === LOCALT, owner, spin: new V3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)), bounced: 0, kind: smoke ? 'smoke' : 'frag' };
   NADES.push(n);
   if (AU.ctx) tone(AU.ctx.currentTime, AU.master, { f0: 2400, type: 'triangle', a: 0.001, d: 0.05, g: 0.05 });
   return n;
@@ -9398,13 +9408,14 @@ function nadeEnterWater(n) {
   WATERFX.nades++; fxSplash(n.p.x, n.p.z, 2.4); sfxSplash(n.p);
   WATERFX.log.push({ ev: 'plop', x: +n.p.x.toFixed(2), z: +n.p.z.toFixed(2), t: +TIME.toFixed(2) }); if (WATERFX.log.length > 20) WATERFX.log.shift();
 }
-function playerThrowNade() {
-  const P = PLAYER;
+function playerThrowNade(kind) {
+  const P = PLAYER, smoke = kind === 'smoke';
   if (!P.alive || STATE.mode !== 'playing' || UI.panelOpen || P.nadeCD > TIME) return;
-  if (!P.frags) { toast('没有手雷 · 可在战备补给购买', 'var(--danger)'); return; }
-  P.frags--; P.nadeCD = TIME + 1.0;
+  if (smoke ? !(P.smokes > 0) : !P.frags) { toast(smoke ? '没有烟雾弹 · 可在战备补给购买' : '没有手雷 · 可在战备补给购买', 'var(--danger)'); return; }
+  if (smoke) { P.smokes--; SMOKE.pThrown++; } else P.frags--;
+  P.nadeCD = TIME + 1.0;
   const from = new V3(), vel = new V3(); nadeLaunch(from, vel);
-  throwNade(from, vel, LOCALT);
+  throwNade(from, vel, LOCALT, smoke ? 'smoke' : 'frag');
   WEAPON.kickY -= 0.05; sfxClick(1200, 0.12);
 }
 // v45 grenade aim (autopilot 2026-12-17): on a phone a tap threw the frag blind — you never knew where it would land.
@@ -9416,8 +9427,8 @@ function nadeLaunch(from, vel) {
   from.copy(camera.position).addScaledVector(f, 0.45); from.y -= 0.1;
   vel.set(f.x * 15 + P.vel.x, f.y * 15 + 3.2 + P.vel.y * 0.5, f.z * 15 + P.vel.z);
 }
-const NAIM = { on: false, key: false, ptr: null, over: false, dots: null, ring: null, n: 0, end: new V3(), frame: 0, MAXD: 64, sims: 0 };
-function nadeCanAim() { const P = PLAYER; return P.alive && STATE.mode === 'playing' && !UI.panelOpen && !STATE.coopPause && P.nadeCD <= TIME && P.frags > 0; }
+const NAIM = { on: false, kind: 'frag', key: false, ptr: null, over: false, dots: null, ring: null, n: 0, end: new V3(), frame: 0, MAXD: 64, sims: 0 };
+function nadeCanAim(kind = NAIM.kind) { const P = PLAYER; return P.alive && STATE.mode === 'playing' && !UI.panelOpen && !STATE.coopPause && P.nadeCD <= TIME && (kind === 'smoke' ? P.smokes > 0 : P.frags > 0); }
 function nadeAimBuild() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NAIM.MAXD * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -9439,14 +9450,15 @@ function nadeAimBuild() {
   NAIM.dots = new THREE.Points(g, dm); NAIM.dots.frustumCulled = false; NAIM.dots.renderOrder = 9; NAIM.dots.visible = false; scene.add(NAIM.dots);
   const rg = new THREE.CircleGeometry(1, 48); rg.rotateX(-Math.PI / 2);
   const rm = new THREE.ShaderMaterial({
+    uniforms: { uA: { value: new THREE.Color(1.0, 0.36, 0.18) }, uB: { value: new THREE.Color(1.0, 0.55, 0.3) } },
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vP;
+    fragmentShader: `uniform vec3 uA; uniform vec3 uB; varying vec2 vP;
       void main(){ float r = length(vP), w = fwidth(r) * 1.5;
         float edge = smoothstep(0.93 - w, 0.95, r) * (1.0 - smoothstep(1.0 - w, 1.0, r));
         float core = smoothstep(0.27 - w, 0.29, r) * (1.0 - smoothstep(0.33, 0.33 + w, r));
         float a = edge * 0.75 + core * 0.9 + (r < 0.3 ? 0.26 : 0.09) * (1.0 - smoothstep(1.0 - w, 1.0, r));
         if (a < 0.01) discard;
-        gl_FragColor = vec4(mix(vec3(1.0, 0.36, 0.18), vec3(1.0, 0.55, 0.3), core), a);
+        gl_FragColor = vec4(mix(uA, uB, core), a);
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
@@ -9457,8 +9469,9 @@ const _ns = { p: new V3(), v: new V3(), d: new V3(), n: new V3(), lp: new V3() }
 function nadeSim() {
   const S = _ns, pos = NAIM.dots.geometry.attributes.position.array, H = 1 / 40, fr = Math.pow(0.82, H * 60);
   nadeLaunch(S.p, S.v); S.lp.copy(S.p);
+  const smoke = NAIM.kind === 'smoke', T0 = smoke ? SMOKE.pFuse : 3.0;
   let n = 0, acc = 0.3;
-  for (let t = 0; t < 3.0; t += H) {
+  for (let t = 0; t < T0 + (smoke ? 2 : 0); t += H) {
     S.v.y -= 9.8 * H;
     const sp = S.v.length(), step = sp * H;
     if (step > 1e-4) {
@@ -9475,25 +9488,39 @@ function nadeSim() {
     acc += S.lp.distanceTo(S.p); S.lp.copy(S.p);
     if (acc >= 0.55 && n < NAIM.MAXD) { acc = 0; pos[n * 3] = S.p.x; pos[n * 3 + 1] = S.p.y; pos[n * 3 + 2] = S.p.z; n++; }
     if (rest) break;
+    if (smoke && t >= T0 && S.p.y <= gy + 0.06 && S.v.y >= -0.6) break;   // same rule as nadeTick: pops once it is down
   }
   const k = NAIM.dots.geometry.attributes.aK.array; for (let i = 0; i < n; i++) k[i] = i / Math.max(1, n - 1);
   NAIM.n = n; NAIM.end.copy(S.p); NAIM.sims++;
   const g = NAIM.dots.geometry; g.setDrawRange(0, n); g.attributes.position.needsUpdate = true; g.attributes.aK.needsUpdate = true;
 }
-function nadeAimStart(ptr) {
+function nadeAimStart(ptr, kind = 'frag') {
   if (NAIM.on) return;
-  if (!nadeCanAim()) { playerThrowNade(); return; }   // the usual messages (no grenades / cooldown)
+  if (!nadeCanAim(kind)) { playerThrowNade(kind); return; }   // the usual messages (no grenades / cooldown)
   if (!NAIM.dots) nadeAimBuild();
+  const smoke = kind === 'smoke', btn = smoke ? 'tSmoke' : 'tFrag';
+  NAIM.kind = kind; NAIM.btn = btn; NAIM.ring.scale.setScalar(smoke ? SMOKE.R0 : 7);
+  if (smoke) NAIM.ring.material.uniforms.uA.value.setRGB(0.78, 0.82, 0.84); else NAIM.ring.material.uniforms.uA.value.setRGB(1.0, 0.36, 0.18);
+  if (smoke) NAIM.ring.material.uniforms.uB.value.setRGB(1.0, 1.0, 1.0); else NAIM.ring.material.uniforms.uB.value.setRGB(1.0, 0.55, 0.3);
   NAIM.on = true; NAIM.ptr = ptr; NAIM.key = ptr === 'key'; NAIM.over = false; NAIM.frame = 0;
   document.body.classList.add('naim');
   Object.assign($('nadeHint').style, { left: '', right: '', top: '', transform: '' });
   if (!NAIM.key) {
-    const b = $('tFrag').getBoundingClientRect(), x = $('tNadeX'), cs = 52;
-    const xl = b.left - 14 - cs >= 8 ? b.left - 14 - cs : b.right + 14;   // custom layout: frag button near the left edge → chip on its right
-    x.style.left = Math.round(xl) + 'px'; x.style.top = Math.round(clamp(b.top + b.height / 2 - cs / 2, 4, innerHeight - cs - 4)) + 'px';
-    x.classList.add('show'); x.classList.remove('over'); $('tFrag').classList.add('press');
-    // the hint sits left of the ✕ chip (off the arc and the ring); keyboard aiming keeps it under the crosshair
-    Object.assign($('nadeHint').style, xl < b.left ? { left: 'auto', right: Math.round(innerWidth - xl + 8) + 'px' } : { left: Math.round(xl + cs + 8) + 'px', right: 'auto' }, { top: Math.round(b.top + b.height / 2) + 'px', transform: 'translateY(-50%)' });
+    const b = $(btn).getBoundingClientRect(), x = $('tNadeX'), cs = 52, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    // the ✕ chip goes beside the button that was pressed: left (the old spot), else upper-left, right, above, upper-right —
+    // the first one that stays on screen and clears every visible touch button (and leaves room for the hint beside it)
+    const R = []; for (const e of document.querySelectorAll('#touch .tbtn')) { if (e === x) continue; const q = e.getBoundingClientRect(); if (q.width > 1 && getComputedStyle(e).display !== 'none') R.push(q); }
+    const W = innerWidth, H = innerHeight, hw = smoke ? 140 : 96, hh = 26;   // ≈ hint size ('烟雾弹 · 落点 22 m' / '落点 22 m')
+    const free = (l, t, r, bt) => l >= 4 && t >= 4 && r <= W - 4 && bt <= H - 4 && !R.some((q) => l < q.right + 4 && r > q.left - 4 && t < q.bottom + 4 && bt > q.top - 4);
+    const C = [[b.left - 14 - cs, cy - cs / 2], [b.left - 8 - cs, b.top - 8 - cs], [b.right + 14, cy - cs / 2], [cx - cs / 2, b.top - 14 - cs], [b.right + 8, b.top - 8 - cs]];
+    const hintBox = (l, t) => { const yc = t + cs / 2; return l < b.left ? [l - 8 - hw, yc - hh / 2, l - 8, yc + hh / 2] : [l + cs + 8, yc - hh / 2, l + cs + 8 + hw, yc + hh / 2]; };
+    let pick = C.find(([l, t]) => free(l, t, l + cs, t + cs) && free(...hintBox(l, t))) || C.find(([l, t]) => free(l, t, l + cs, t + cs));
+    if (!pick) pick = [b.left - 14 - cs >= 8 ? b.left - 14 - cs : b.right + 14, cy - cs / 2];   // nothing clear (crowded custom layout): the old rule
+    const xl = pick[0], yt = clamp(pick[1], 4, H - cs - 4);
+    x.style.left = Math.round(xl) + 'px'; x.style.top = Math.round(yt) + 'px';
+    x.classList.add('show'); x.classList.remove('over'); $(btn).classList.add('press');
+    // the hint sits beside the ✕ chip, away from the button (off the arc and the ring); keyboard aiming keeps it under the crosshair
+    Object.assign($('nadeHint').style, xl < b.left ? { left: 'auto', right: Math.round(W - xl + 8) + 'px' } : { left: Math.round(xl + cs + 8) + 'px', right: 'auto' }, { top: Math.round(yt + cs / 2) + 'px', transform: 'translateY(-50%)' });
   }
   nadeSim(); nadeAimShow();
 }
@@ -9505,23 +9532,23 @@ function nadeAimShow() {
   const h = $('nadeHint'); h.hidden = !vis;
   if (vis) {
     const d = Math.hypot(NAIM.end.x - PLAYER.pos.x, NAIM.end.z - PLAYER.pos.z), near = d < 7 && Math.abs(NAIM.end.y - PLAYER.pos.y) < 3;
-    const txt = near ? '⚠ 太近 · 会炸到自己' : `落点 ${Math.round(d)} m`;
+    const smoke = NAIM.kind === 'smoke', txt = smoke ? `烟雾弹 · 落点 ${Math.round(d)} m` : near ? '⚠ 太近 · 会炸到自己' : `落点 ${Math.round(d)} m`;
     if (h.textContent !== txt) h.textContent = txt;
-    h.classList.toggle('near', near);
+    h.classList.toggle('near', near && !smoke); h.classList.toggle('smk', smoke);
   }
 }
 function nadeOverX(x, y) { const r = $('tNadeX').getBoundingClientRect(); return x > r.left - 10 && x < r.right + 10 && y > r.top - 10 && y < r.bottom + 10; }
 function nadeAimHover(x, y) { if (!NAIM.on || NAIM.key) return; const o = nadeOverX(x, y); if (o !== NAIM.over) { NAIM.over = o; $('tNadeX').classList.toggle('over', o); nadeAimShow(); } }
 function nadeAimStop() {
   NAIM.on = false; NAIM.key = false; NAIM.ptr = null; NAIM.over = false;
-  document.body.classList.remove('naim'); $('tNadeX').classList.remove('show', 'over'); $('tFrag').classList.remove('press'); $('nadeHint').hidden = true;
+  document.body.classList.remove('naim'); $('tNadeX').classList.remove('show', 'over'); $('tFrag').classList.remove('press'); $('tSmoke').classList.remove('press'); $('nadeHint').hidden = true;
   if (NAIM.dots) { NAIM.dots.visible = false; NAIM.ring.visible = false; }
 }
 function nadeAimEnd(throwIt) {
   if (!NAIM.on) return;
-  const ok = throwIt && !NAIM.over && nadeCanAim();
+  const kind = NAIM.kind, ok = throwIt && !NAIM.over && nadeCanAim(kind);
   nadeAimStop();
-  if (ok) playerThrowNade(); else sfxClick(900, 0.05);
+  if (ok) playerThrowNade(kind); else sfxClick(900, 0.05);
 }
 function nadeAimUpdate() {
   if (!NAIM.on) return;
@@ -9554,6 +9581,8 @@ function nadeTick(dt) {
       if (n.p.y < WATER_Y - 2) { n.p.y = WATER_Y - 2; n.v.set(0, 0, 0); }
     } else if (n.p.y < gy) { n.p.y = gy; if (n.v.y < 0) n.v.y = -n.v.y * 0.3; const fr = Math.pow(0.82, dt * 60); n.v.x *= fr; n.v.z *= fr; }   // rolling friction per second (was per frame: frags rolled further at low fps)
     n.m.position.copy(n.p); n.m.rotation.x += n.spin.x * dt * (sp > 0.5 ? 1 : 0); n.m.rotation.z += n.spin.z * dt * (sp > 0.5 ? 1 : 0);
+    // the player's canister pops once it is down (so the aim ring is where the cloud will be), at the latest 2 s late
+    if (n.fuse <= 0 && n.land && !n.wet && n.fuse > -2 && (n.p.y > gy + 0.06 || n.v.y < -0.6)) continue;
     if (n.fuse <= 0) { if (n.kind === 'smoke') popSmoke(n.p, n.owner); else explode(n.p, n.owner, n.wet && n.p.y < WATER_Y - 0.15); scene.remove(n.m); NADES.splice(i, 1); }
   }
   // warning when one of theirs lands near you
@@ -9808,7 +9837,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
