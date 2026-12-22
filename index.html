@@ -162,6 +162,14 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 /* ---------- touch ---------- */
 #touch{position:absolute;inset:0;pointer-events:none}
 #touch .zone{position:absolute;pointer-events:auto}
+#wPad{position:absolute;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;border-radius:10px}
+#wPad.press{background:rgba(255,178,63,.1);box-shadow:inset 0 0 0 1px rgba(255,178,63,.28)}
+body.lyed #wPad,body.tguide #wPad{display:none}
+#wMode .mt{display:inline-flex;align-items:center;vertical-align:-2px;margin-left:3px;padding:1px 2px;letter-spacing:0;border:1px solid rgba(255,178,63,.6);border-radius:4px;background:rgba(40,28,6,.45)}
+#wMode .mt svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+body.tpad #weaponInfo .slots span{padding:3px 5px}
+#modeTag{position:absolute;left:50%;top:calc(50% - 74px);transform:translateX(-50%);padding:3px 12px;border-radius:8px;background:rgba(8,10,12,.55);font-family:var(--f-display);font-weight:700;letter-spacing:.16em;font-size:14px;color:var(--amber);text-shadow:0 1px 3px rgba(0,0,0,.9);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap}
+#modeTag.on{opacity:1}#modeTag.dim{color:rgba(240,235,224,.82)}
 #lookZone{right:0;top:0;bottom:0;left:42%}
 #moveZone{left:0;top:22%;bottom:0;width:42%}
 #stick{position:absolute;left:max(16%,calc(env(safe-area-inset-left) + 110px));top:68%;width:130px;height:130px;margin:-65px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.18);opacity:.32;pointer-events:none;transition:opacity .15s}
@@ -520,6 +528,7 @@ body.tguide #touch .zone{border:1.5px dashed rgba(255,178,63,.32);background:rgb
 body.tguide #touch .tbtn[data-tg]{display:flex!important;opacity:1;animation:none;background:rgb(18,20,19);border-color:rgba(255,178,63,.75);box-shadow:0 0 0 2px rgba(255,178,63,.18)}
 body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
 #tgLab{position:fixed;inset:0;z-index:33;pointer-events:none}
+#tgLab .tgbox{position:absolute;border:1.5px dashed rgba(255,178,63,.75);border-radius:10px;background:rgba(255,178,63,.06);box-sizing:border-box}
 #tgEd svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
 #tgEd svg line{stroke:rgba(255,178,63,.85);stroke-width:1.5}#tgEd svg circle{fill:#ffb23f}
 #tgLab .tgl{position:absolute;padding:2px 7px 3px;background:rgba(12,14,13,.93);border:1px solid rgba(255,178,63,.5);border-radius:6px;font:600 12px/1.25 var(--f-body);color:#fff;white-space:nowrap;box-sizing:border-box;letter-spacing:.02em}
@@ -557,7 +566,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <svg id="reloadRing" viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="24"/><circle class="fg" cx="28" cy="28" r="24"/></svg>
     <div id="hitmarker"></div>
-    <div id="killTag"></div><div id="armorTag"></div><div id="voxMk" aria-hidden="true"><b><span></span><em></em></b><b><span></span><em></em></b><b><span></span><em></em></b></div><div id="bodyTag">!  尸体被发现</div>
+    <div id="killTag"></div><div id="armorTag"></div><div id="modeTag"></div><div id="voxMk" aria-hidden="true"><b><span></span><em></em></b><b><span></span><em></em></b><b><span></span><em></em></b></div><div id="bodyTag">!  尸体被发现</div>
     <div id="dmgInd"></div>
     <div id="detInd" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div id="sndVis" aria-hidden="true"><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b><b><i></i><em></em></b></div>
@@ -588,6 +597,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
   <div id="touch" hidden>
     <div class="zone" id="moveZone"></div>
     <div class="zone" id="lookZone"></div>
+    <div id="wPad" aria-label="武器面板：点按切换射击模式，点枪位直接换枪" hidden></div>
     <div id="stick"><i></i></div>
     <button aria-label="开火" class="tbtn fire" id="tFire" style="right:calc(36px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px))"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
     <button aria-label="开火" class="tbtn m" id="tFire2" style="left:calc(26px + env(safe-area-inset-left,0px));top:calc(38% - 30px)"><svg viewBox="0 0 24 24"><path d="M12 2.5c2.2 2 3.2 4.6 3.2 7.2V18H8.8V9.7c0-2.6 1-5.2 3.2-7.2z"/><path d="M8.8 13h6.4"/><path d="M7.5 21.5h9"/></svg></button>
@@ -871,6 +881,8 @@ const store = {
 };
 
 const IS_TOUCH = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+const WPAD = { dirty: true, n: 0, sl: '', tapMs: 450, tapPx: 14, rect: null, taps: 0, last: null };
+if (IS_TOUCH && document.body) document.body.classList.add('tpad');
 const DPR = window.devicePixelRatio || 1;
 const SETTINGS = Object.assign({
   quality: IS_TOUCH ? (Math.min(screen.width, screen.height) < 600 ? 'low' : 'medium') : 'high', sens: 1, touchSens: 1, aimAssist: true, fov: 78, volume: 0.8, showFps: false, dynRes: true, difficulty: 'normal', ctrl: 'mouse', gyro: 'off', gyroSens: 1,
@@ -7526,14 +7538,50 @@ function reloadRingUpdate(w) {
   const q = Math.round(k * 60); if (q === RR.last) return; RR.last = q;
   RR.fg.style.strokeDashoffset = (150.8 * (1 - q / 60)).toFixed(1);
 }
+// v57 weapon panel on touch (autopilot 2026-12-23): phones had no way to switch 全自动/单发 (keyboard B only) and could only
+// cycle guns with 切枪. Now a transparent pad in the touch layer covers the weapon panel (#weaponInfo): a short tap on the
+// name / ammo / mode part switches fire mode, a tap on a slot chip equips that gun; a drag that starts there still turns the view.
+// Buttons sit above it in the touch layer, so a custom layout that moves a button onto the panel keeps the button working.
+function wpadPlace() {
+  const pad = $('wPad'), wi = $('weaponInfo'); if (!pad || !wi) return;
+  const r = wi.getBoundingClientRect();
+  if (r.width < 2 || $('hud').hidden || !WEAPON.cur) { if (!pad.hidden) pad.hidden = true; return; }
+  WPAD.dirty = false;
+  const l = Math.round(r.left - 2), t = Math.round(r.top - 4), w = Math.round(r.width + 6), h = Math.round(r.height + 6);
+  const k = l + ',' + t + ',' + w + ',' + h; if (WPAD.rect === k && !pad.hidden) return;
+  WPAD.rect = k; pad.hidden = false;
+  pad.style.left = l + 'px'; pad.style.top = t + 'px'; pad.style.width = w + 'px'; pad.style.height = h + 'px';
+}
+function wpadTap(x, y) {
+  if (STATE.mode !== 'playing' || UI.panelOpen || !PLAYER.alive || !WEAPON.cur) return;
+  const chips = [...$('wSlots').children], sr = $('wSlots').getBoundingClientRect();
+  WPAD.taps++;
+  if (chips.length > 1 && y >= sr.top - 4) {
+    let bi = -1, bd = 1e9;
+    chips.forEach((c, i) => { const q = c.getBoundingClientRect(), d = x < q.left ? q.left - x : x > q.right ? x - q.right : 0; if (d < bd) { bd = d; bi = i; } });
+    WPAD.last = { kind: 'slot', i: bi };
+    if (bi >= 0 && bi !== WEAPON.idx && bi < WEAPON.list.length) { equip(bi); modeTag(`${bi + 1} · ${WEAPON.list[bi].def.short}`, true); }
+    return;
+  }
+  WPAD.last = { kind: 'mode' };
+  cycleMode();
+}
+const MTAG = { t: 0 };
+function modeTag(txt, dim = false) {
+  const el = $('modeTag'); if (!el) return;
+  el.textContent = txt; el.classList.toggle('dim', !!dim); el.classList.add('on');
+  clearTimeout(MTAG.t); MTAG.t = setTimeout(() => el.classList.remove('on'), 900);
+}
 function updateWeaponHUD() {
   const w = WEAPON.cur; if (!w) return;
   $('wName').textContent = w.def.name;
   const a = $('wAmmo'); a.innerHTML = `${w.mag}<small> / ${w.reserve}</small>`;
   a.classList.toggle('low', w.mag <= Math.ceil(w.def.mag * 0.2));
   const tr = $('tReload'); if (tr) tr.classList.toggle('need', !!w.jam || (w.reloadT <= 0 && w.reserve > 0 && w.mag <= Math.ceil(w.def.mag * 0.2)));
-  $('wMode').innerHTML = (w.jam ? '<b style="color:#ff6b6b">卡壳 · [R]</b>' : w.reloadT > 0 ? (w.clearing ? '排除故障…' : '换弹中…') : w.def.modes[w.mode]) + ` · <span style="color:${w.dur < 60 ? '#ff8a6b' : 'inherit'}">耐久 ${Math.round(w.dur)}%</span>`;
-  $('wSlots').innerHTML = WEAPON.list.map((x, i) => `<span class="${i === WEAPON.idx ? 'on' : ''}">${i + 1} ${x.def.short}</span>`).join('');
+  $('wMode').innerHTML = (w.jam ? '<b style="color:#ff6b6b">卡壳 · [R]</b>' : w.reloadT > 0 ? (w.clearing ? '排除故障…' : '换弹中…') : w.def.modes[w.mode] + (IS_TOUCH && w.def.modes.length > 1 ? '<span class="mt" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/></svg></span>' : '')) + ` · <span style="color:${w.dur < 60 ? '#ff8a6b' : 'inherit'}">耐久 ${Math.round(w.dur)}%</span>`;
+  const sl = WEAPON.list.map((x, i) => `<span class="${i === WEAPON.idx ? 'on' : ''}">${i + 1} ${x.def.short}</span>`).join('');
+  if (sl !== WPAD.sl) { WPAD.sl = sl; $('wSlots').innerHTML = sl; }
+  WPAD.dirty = true;
 }
 // ----- map base (top-down render of colliders) -----
 const MAPE = 140;
@@ -7930,6 +7978,7 @@ function updateHUD(dt) {
   hset('bleed', P.bleed ? '出血' + '●'.repeat(P.bleed) : '', (v) => { $('bleedNum').textContent = v; });
   hset('meds', P.bandT > 0 ? `包扎中… ${P.bandT.toFixed(1)}s` : P.healT > 0 ? `治疗中… ${P.healT.toFixed(1)}s` : `医疗包 ×${P.meds}${IS_TOUCH ? '' : ' · [H]'} · 绷带 ×${P.bandages}${IS_TOUCH ? '' : ' [V]'}${P.frags ? ` · 手雷 ×${P.frags}${IS_TOUCH ? '' : ' [T]'}` : ''}${P.smokes > 0 ? ` · 烟雾弹 ×${P.smokes}${IS_TOUCH ? '' : ' [Y]'}` : ''}${P.plates > 0 ? ` · 护甲板 ×${P.plates}${IS_TOUCH ? '' : ' [G]'}` : ''}`, (v) => { $('meds').textContent = v; });
   hset('plate', P.plates <= 0, (v) => { $('tPlate').hidden = v; });
+  if (touchMode && (WPAD.dirty || ++WPAD.n % 60 === 0)) wpadPlace();
   hset('smokeBtn', !(P.smokes > 0), (v) => { if (!TGUIDE.open) $('tSmoke').hidden = v; });
   const tl = STATE.timeLeft;
   hset('timer', fmtTime(tl), (v) => { $('timer').textContent = v; $('timer').classList.toggle('warn', tl < 120); });
@@ -8404,7 +8453,7 @@ function usePlate() {
   if (P.armor >= P.maxArmor) { toast('护甲已满', 'var(--ink-dim)'); return; }
   P.plates--; P.armor = Math.min(P.maxArmor, P.armor + 60); toast('护甲修复 +60', '#7fb7ff'); sfxRummage();
 }
-function cycleMode() { const w = WEAPON.cur; if (w.def.modes.length < 2) return; w.mode = (w.mode + 1) % w.def.modes.length; sfxClick(2000, 0.1); updateWeaponHUD(); }
+function cycleMode() { const w = WEAPON.cur; if (w.def.modes.length < 2) { modeTag(`${w.def.short} · 仅${w.def.modes[0]}`, true); return; } w.mode = (w.mode + 1) % w.def.modes.length; sfxClick(2000, 0.1); updateWeaponHUD(); modeTag(w.def.modes[w.mode]); }
 function findInteract() {
   const fwd = _tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
   let best = null, bs = -1;
@@ -8671,6 +8720,10 @@ function tpDown(e, role) {
 }
 $('moveZone').addEventListener('pointerdown', (e) => { tpDown(e, 'move'); stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.classList.add('on'); });
 $('lookZone').addEventListener('pointerdown', (e) => tpDown(e, 'look'));
+$('wPad').addEventListener('pointerdown', (e) => {   // the weapon panel: a drag still turns the view, a short tap acts (wpadTap)
+  e.stopPropagation(); tpDown(e, 'look'); const t = TP.get(e.pointerId); if (!t) return;
+  t.pad = true; t.t0 = e.timeStamp;   // event time, not handler time: a slow frame must not turn a tap into a hold $('wPad').classList.add('press');
+});
 for (const id of ['tFire', 'tFire2']) {
   $(id).addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { tpDown(e, 'fire'); return; } tpDown(e, 'fire'); INPUT.tFire++; $(id).classList.add('press'); });
 }
@@ -8723,6 +8776,10 @@ function tpUp(e) {
   if (t.role === 'move') { INPUT.tMoveX = INPUT.tMoveY = 0; INPUT.tSprint = false; stickEl.classList.remove('on', 'sprint'); knob.style.transform = ''; stickEl.style.left = ''; stickEl.style.top = ''; }
   if (t.role === 'fire') { INPUT.tFire = Math.max(0, INPUT.tFire - 1); $('tFire').classList.remove('press'); $('tFire2').classList.remove('press'); }
   if (t.role === 'nade' && NAIM.ptr === e.pointerId) { if (e.type !== 'pointercancel') nadeAimHover(e.clientX, e.clientY); nadeAimEnd(e.type !== 'pointercancel'); }
+  if (t.pad) {
+    $('wPad').classList.remove('press');
+    if (e.type === 'pointerup' && e.timeStamp - t.t0 < WPAD.tapMs && Math.hypot(e.clientX - t.ox, e.clientY - t.oy) < WPAD.tapPx) wpadTap(t.ox, t.oy);
+  }
 }
 addEventListener('pointerup', tpUp); addEventListener('pointercancel', tpUp);
 addEventListener('touchstart', () => { if (!touchMode) { touchMode = true; if (STATE.mode === 'playing') { $('touch').hidden = false; releasePointer(); } } }, { passive: true });
@@ -8925,7 +8982,7 @@ $('lyOp').addEventListener('input', () => { const v = parseFloat($('lyOp').value
 $('lyReset').addEventListener('click', () => { LAYOUT.d = { v: 1, b: {}, op: 1 }; layoutSave(); layoutApply(); $('lyOp').value = 1; $('lyOpV').textContent = '100%'; layoutSelect(LAYOUT.sel); layoutMsg('已恢复默认'); layoutBarPlace(); sfxUI(); });
 $('lyDone').addEventListener('click', layoutClose);
 $('btnLayout').addEventListener('click', layoutOpen);
-addEventListener('resize', () => { if (LAYOUT.d) requestAnimationFrame(layoutApply); });
+addEventListener('resize', () => { WPAD.dirty = true; if (LAYOUT.d) requestAnimationFrame(layoutApply); });
 
 // v53 touch controls guide (autopilot 2026-12-19): on a phone the 操作说明 panel led with keyboard keys and squeezed the
 // touch controls into one dense paragraph, so the 17 round icons were left to guesswork. Now (touch devices) the help panel
@@ -9025,6 +9082,23 @@ function tgLayout() {
   }
   $('tgEd').innerHTML = svg ? `<svg>${svg}</svg>` : '';   // under the buttons: a line that has to pass a button goes behind it
   // the two halves of the screen, then the title
+  const wi = $('weaponInfo').getBoundingClientRect();
+  if (wi.width >= 2) {   // v57: the weapon panel is tappable on touch: its own caption stays off the panel
+    obst.push({ l: wi.left - 2, t: wi.top - 2, r: wi.right + 2, b: wi.bottom + 2 });
+    const d = tgLabel('<b>武器面板</b><i>点按切换 全自动/单发 · 点枪位直接换枪</i>', 'zn'), w = Math.ceil(d.offsetWidth), h = Math.ceil(d.offsetHeight);
+    const z = { left: Math.max(0, wi.left - w - 150), top: Math.max(0, wi.top - 60), right: wi.right, bottom: Math.min(H, wi.bottom + 70) };
+    const r = tgPick(w, h, tgZoneCands(z, w, h, wi.left - w / 2 - 8, (wi.top + wi.bottom) / 2), obst, W, H) || { l: wi.left - w - 8, t: wi.top, r: wi.left - 8, b: wi.top + h };
+    d.style.left = r.l + 'px'; d.style.top = r.t + 'px';
+    obst.push({ l: r.l - 3, t: r.t - 3, r: r.r + 3, b: r.b + 3 }); out.zone.push({ id: 'weaponInfo', ...r });
+    const bx = document.createElement('div'); bx.className = 'tgbox';
+    Object.assign(bx.style, { left: wi.left - 3 + 'px', top: wi.top - 3 + 'px', width: wi.width + 6 + 'px', height: wi.height + 6 + 'px' }); L.appendChild(bx);
+    const bl = wi.left - 3, bt = wi.top - 3, br = wi.right + 3, bb = wi.bottom + 3;   // leader from the label to the panel box
+    const lx = clamp((bl + br) / 2, r.l, r.r), ly = clamp((bt + bb) / 2, r.t, r.b), px = clamp(lx, bl, br), py = clamp(ly, bt, bb);
+    if (Math.hypot(px - lx, py - ly) > 6) {
+      const ln = `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.2"/>`;
+      const sv = $('tgEd').querySelector('svg'); if (sv) sv.insertAdjacentHTML('beforeend', ln); else $('tgEd').innerHTML = `<svg>${ln}</svg>`;
+    }
+  }
   const zs = [['moveZone', '<b>左半屏 · 移动</b><i>按下任意处出现摇杆 · 推到边缘自动冲刺</i>', 0.5, 0.7], ['lookZone', '<b>右半屏 · 转视角</b><i>手指滑动转动视角</i>', 0.42, 0.3]];
   for (const [zid, html, fx, fy] of zs) {
     const z = $(zid).getBoundingClientRect(); if (z.width < 2) continue;
@@ -9837,7 +9911,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
