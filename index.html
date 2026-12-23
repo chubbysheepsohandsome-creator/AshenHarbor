@@ -6559,8 +6559,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -6572,7 +6572,7 @@ function enemyShout(e, kind, delay = 0) {
 }
 function voxSay(e, kind) {
   if (e.dead || STATE.mode !== 'playing') return false;
-  if (TIME - VOX.lastT < 0.55 && kind !== 'nade' && kind !== 'fall') return false;
+  if (TIME - VOX.lastT < 0.55 && kind !== 'nade' && kind !== 'fall' && kind !== 'drum') return false;
   const lines = VOX.L[kind]; if (!lines) return false;
   // one line per shouter at a time; at most three on screen (oldest goes)
   for (let i = VOX.live.length - 1; i >= 0; i--) if (VOX.live[i].e === e) VOX.live.splice(i, 1);
@@ -7428,19 +7428,22 @@ class Enemy {
     } else {
       this.burstPause -= dt;
       // the marksman's next shot waits for shotCD (single deliberate shots); the others fire bursts
-      if (this.burstPause <= 0 && this.shotCD <= 0) { this.burst = K.burst[0] + Math.floor(Math.random() * (K.burst[1] - K.burst[0] + 1)); this.burstPause = rnd(K.pause[0], K.pause[1]) * (dist > 40 ? 1.4 : 1); }
+      if (this.burstPause <= 0 && this.shotCD <= 0) { this.burst = K.burst[0] + Math.floor(Math.random() * (K.burst[1] - K.burst[0] + 1)); this.burstPause = rnd(K.pause[0], K.pause[1]) * (dist > 40 ? 1.4 : 1); this.drumAim = this.supAim ? null : drumPick(this, D); if (this.drumAim) this.burst = Math.max(this.burst, K.id === 'dmr' ? 1 : 3); }
     }
+    if (this.burst <= 0) this.drumAim = null;
   }
   fire(dist, D) {
     const T = this.tgt; if (!T) return;
     this.root.updateMatrixWorld(true);
     const mz = this.arms.localToWorld(_mz.copy(this.muzzleLocal));
     const head = Math.random() < (this.boss ? 0.14 : 0.07);
-    if (this.supAim) { const j = this.supTight ? 0.85 : 1.2; if (this.supTight) EPEN.wb++; _tgt.set(this.supAim.x + rnd(-j, j), this.supAim.y + (this.supTight ? rnd(0.4, 1.5) : rnd(0.6, 1.6)), this.supAim.z + rnd(-j, j)); }
+    const DB = this.drumAim && this.drumAim.st === 0 ? this.drumAim : null; if (!DB) this.drumAim = null;
+    if (DB) _tgt.set(DB.x + rnd(-0.1, 0.1), rnd(0.3, 0.7), DB.z + rnd(-0.1, 0.1));   // the fuel drum next to his target
+    else if (this.supAim) { const j = this.supTight ? 0.85 : 1.2; if (this.supTight) EPEN.wb++; _tgt.set(this.supAim.x + rnd(-j, j), this.supAim.y + (this.supTight ? rnd(0.4, 1.5) : rnd(0.6, 1.6)), this.supAim.z + rnd(-j, j)); }
     else if (T === LOCALT && Math.abs(PLAYER.lean) > 0.3) _tgt.set(T.eye.x, T.eye.y - (head ? 0.02 : 0.3), T.eye.z);   // leaning out: shoot at what sticks out
     else _tgt.set(T.pos.x, head ? T.eye.y - 0.02 : T.pos.y + T.h * 0.62, T.pos.z);
     _ed.subVectors(_tgt, mz).normalize();
-    const sig = (0.03 + dist * 0.00055) * (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * this.kit.spr * (1 + Math.max(0, dist - (this.kit.farFrom || 0)) * this.kit.far) * (1 + (this.suppress || 0) * 0.9) * (1 + (this.wound || 0) * 0.3);
+    const sig = (0.03 + dist * 0.00055) * (DB ? 0.8 : (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1)) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * this.kit.spr * (1 + Math.max(0, dist - (this.kit.farFrom || 0)) * this.kit.far) * (1 + (this.suppress || 0) * 0.9) * (1 + (this.wound || 0) * 0.3);
     const g3 = () => (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.4;
     _ed.x += g3(); _ed.y += g3(); _ed.z += g3(); _ed.normalize();
     let tw = bulletcast(mz.x, mz.y, mz.z, _ed.x, _ed.y, _ed.z, 300);
@@ -7456,7 +7459,7 @@ class Enemy {
       if (disc > 0 && a > 1e-8) { const t = (-b - Math.sqrt(disc)) / (2 * a); const y = mz.y + _ed.y * t; if (t > 0 && t < tp && y > T.eye.y - 0.55 && y < T.eye.y + 0.14) { tp = t; leanHead = y > T.eye.y - 0.16; } }
     }
     // contractor rifles (5.56-class) punch through thin wood / sheet metal too — same rules as the player's rounds
-    if (tw < tp && tw !== Infinity && wc && !wc.water && D !== DIFF.easy) {
+    if (tw < tp && tw !== Infinity && wc && !wc.water && wc.barrel == null && D !== DIFF.easy) {
       const kind = surfKind(wc), pen = penetrate(this.kit.pen, mz, _ed, tw, kind);
       if (pen) {
         const show = STATE.mode === 'playing' && mz.distanceTo(camera.position) < 60;
@@ -7480,6 +7483,8 @@ class Enemy {
       if (T === LOCALT) { damagePlayer(amt, this.pos, 'bullet', isHead, this); if (keep < 1) coverPierceHUD(); }
       else netEvent('d', T.peer, Math.round(amt * 10) / 10, isHead ? 1 : 0, r2(this.pos.x), r2(this.pos.z));
     } else {
+      // a contractor round that hits a fuel drum punches it like yours (aimed at it or a stray one past someone using it as cover)
+      if (tw !== Infinity && wc && wc.barrel != null && tw <= end + 0.01) { BAR.eHits++; barrelHit(BAR.list[wc.barrel], rnd(this.kit.d[0], this.kit.d[1]) * 1.7 * keep, this, _hp.clone(), _ed); }
       if (STATE.mode !== 'playing') { /* background sim: no local fx */ }
       else if (tw !== Infinity && wc) { const kind = wc.water ? 'water' : surfKind(wc); if (_hp.distanceTo(camera.position) < 60) { fxImpact(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2], kind); if (!wc.water) { spawnDecal(_hp.x, _hp.y, _hp.z, wn[0], wn[1], wn[2]); ricochet(_hp.x, _hp.y, _hp.z, _ed.x, _ed.y, _ed.z, wn[0], wn[1], wn[2], kind, { src: 'e' }); } sfxImpact(_hp, kind); } }
       if (T === LOCALT) {
@@ -10181,7 +10186,33 @@ function explode(p, owner, under = false, xo = {}) {
 // lit it) and leaves a charred, burst stub that burns a little longer. Blasts set off drums nearby, so the row of five at
 // the fuel depot goes off as a chain. Contractors who see a burning drum near them run from it like from a frag.
 // One instanced draw call; state syncs in co-op (event 'b'); everything resets with the raid.
-const BAR = { on: true, list: [], mesh: null, burning: 0, hp: 55, R: 7.5, fuse: [1.6, 2.6], log: [], blown: 0, lit: 0, acc: 0 };
+const BAR = { on: true, list: [], mesh: null, burning: 0, hp: 55, R: 7.5, fuse: [1.6, 2.6], log: [], blown: 0, lit: 0, acc: 0,
+  // v61: contractors shoot a drum standing next to whoever they are fighting (not on 简单; one try every ~9 s raid-wide)
+  eShoot: true, eNext: 0, eGap: 9, eTries: 0, eHits: 0, eLook: 0, elog: [] };
+// a contractor e starting a burst at his target: is there an intact drum by the target he can see and is clear of?
+function drumPick(e, D) {
+  if (!BAR.eShoot || !BAR.list.length || D === DIFF.easy || TIME < BAR.eNext || TIME < (e.drumT || 0)) return null;
+  BAR.eLook++;
+  const T = e.tgt; if (!T || !T.pos || T.alive === false || Math.abs(T.pos.y) > 1.6) return null;
+  let best = null, bd = 3.3;
+  for (const b of BAR.list) {
+    if (b.st !== 0) continue;
+    const dT = Math.hypot(b.x - T.pos.x, b.z - T.pos.z); if (dT >= bd) continue;
+    const dx = b.x - e.pos.x, dz = b.z - e.pos.z, dE = Math.hypot(dx, dz);
+    if (dE < BAR.R + 3 || dE > 45) continue;   // never one he would be caught by himself
+    { const t = ((T.pos.x - e.pos.x) * dx + (T.pos.z - e.pos.z) * dz) / dE; if (t > 0 && t < dE && Math.abs((T.pos.x - e.pos.x) * dz - (T.pos.z - e.pos.z) * dx) / dE < 0.55) continue; }   // the target stands in the way
+    let mate = false; for (const o of ENEMIES) if (o !== e && !o.dead && !o.puppet && Math.hypot(o.pos.x - b.x, o.pos.z - b.z) < BAR.R) { mate = true; break; }
+    if (mate) continue;
+    if (!sightClear(e.pos.x, e.eyeY, e.pos.z, b.x - dx / dE * 0.42, 0.55, b.z - dz / dE * 0.42)) continue;
+    best = b; bd = dT;
+  }
+  e.drumT = TIME + 2.5;   // looks again on a later burst
+  if (!best || Math.random() > (D === DIFF.hard ? 0.75 : 0.5)) return null;
+  BAR.eNext = TIME + BAR.eGap; e.drumT = TIME + 20; BAR.eTries++;
+  BAR.elog.push({ e: e.idx, i: best.i, d: +bd.toFixed(2), t: +TIME.toFixed(2) }); if (BAR.elog.length > 20) BAR.elog.shift();
+  e.voxT = -99; enemyShout(e, 'drum');
+  return best;
+}
 const _bm4 = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new V3(), _bp = new V3(), _bcol = new THREE.Color();
 function barrelRegister(cx, cz) {
   const k = 0.264, i = BAR.list.length;
@@ -10217,7 +10248,7 @@ function barrelPose(b) {
 function barrelHissStop(b) { if (b.snd) { try { b.snd.g.gain.setTargetAtTime(0.0001, AU.ctx.currentTime, 0.05); b.snd.s.stop(AU.ctx.currentTime + 0.3); } catch (e) { /* already stopped */ } b.snd = null; } }
 function barrelsReset() {
   for (const b of BAR.list) { barrelHissStop(b); b.st = 0; b.hp = BAR.hp; b.fuse = 0; b.owner = null; b.fireT = 0; b.c.y1 = 0.9; if (BAR.mesh) barrelPose(b); }
-  BAR.burning = 0; BAR.blown = 0; BAR.lit = 0; BAR.log.length = 0;
+  BAR.burning = 0; BAR.blown = 0; BAR.lit = 0; BAR.log.length = 0; BAR.eNext = 0; BAR.eTries = 0; BAR.eHits = 0; BAR.elog.length = 0;
   if (BAR.mesh) BAR.mesh.computeBoundingSphere();
 }
 // a player round hit drum b at point h (world) travelling along dir
@@ -10472,7 +10503,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { BAR, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
