@@ -3953,6 +3953,251 @@ function sfxSplash(pos, big = 0) {
 // ricochets: a round that strikes steel or concrete at a shallow angle glances off instead of stopping —
 // a short, slower spark streak (shared tracer pool), a fan of sparks along the new path, a small puff where it lands
 // and a soft falling whine. Cosmetic only (no damage); rate-limited for phones; no new draw calls.
+// ---------- birds (ashen-v59): gulls on the harbour roofs, containers and quay; crows at the desert outpost ----------
+// Small flocks perch where they are safe and take off when something comes too close or a gun goes off nearby: a wing
+// clatter and (gulls) a soft cry, they climb away from the threat, circle and settle somewhere else 10-20 s later.
+// Birds care about people on their own level only (a roof flock ignores someone walking in the street below; a shot
+// still flushes it). So a flock that suddenly goes up tells you someone is there — and if YOU flush one, contractors
+// within ~18 m who are not fighting yet come to look. One instanced mesh for every bird (1 draw call, ~25 tris each),
+// wings flap in the vertex shader. Cosmetic + that one AI cue; seeded per raid (co-op squads see the same flocks).
+const BIRDS = { on: true, im: null, perch: null, F: [], max: 48, n: 0, flushes: 0, byPlayer: 0, alerted: 0, chk: 0, log: [], hearR: 18 };
+function birdGeo() {
+  // nose +Z, wings along X. attribute wa = (side, level): level 0 body/root, 1 mid wing, 2 tip
+  const P = [], C = [], W = [];
+  const W1 = [0.92, 0.92, 0.9], GR = [0.5, 0.53, 0.57], DK = [0.1, 0.1, 0.11], BK = [0.95, 0.72, 0.2];
+  const tri = (a, b, c, col, wa = [[0, 0], [0, 0], [0, 0]]) => { for (const [v, w] of [[a, wa[0]], [b, wa[1]], [c, wa[2]]]) { P.push(...v); C.push(...col); W.push(...w); } };
+  const N = [0, 0.07, 0.15], T = [0, 0.03, -0.17], U = [0, 0.11, -0.01], D = [0, -0.06, 0.01], L = [-0.068, 0.03, 0.0], R = [0.068, 0.03, 0.0];
+  tri(N, U, R, W1); tri(N, R, D, W1); tri(N, D, L, W1); tri(N, L, U, W1);
+  tri(T, R, U, GR); tri(T, D, R, W1); tri(T, L, D, W1); tri(T, U, L, GR);
+  tri(T, [0.065, 0.03, -0.27], [-0.065, 0.03, -0.27], W1);                         // tail fan
+  const Ht = [0, 0.15, 0.19], Hb = [0, 0.065, 0.18], Hf = [0, 0.11, 0.25], Hk = [0, 0.11, 0.135], Hl = [-0.036, 0.11, 0.19], Hr = [0.036, 0.11, 0.19];   // head
+  for (const [a, b] of [[Hf, Hr], [Hr, Hk], [Hk, Hl], [Hl, Hf]]) { tri(Ht, a, b, W1); tri(Hb, b, a, W1); }
+  tri(Hf, [0, 0.1, 0.32], [0.014, 0.1, 0.25], BK); tri(Hf, [-0.014, 0.1, 0.25], [0, 0.1, 0.32], BK);   // beak
+  for (const s of [-1, 1]) { const x = s * 0.028, LG = [0.85, 0.62, 0.5], l3 = [[0, 3], [0, 3], [0, 3]]; tri([x - 0.007, -0.04, 0.01], [x + 0.007, -0.04, 0.01], [x + 0.007, -0.19, 0.03], LG, l3); tri([x - 0.007, -0.04, 0.01], [x + 0.007, -0.19, 0.03], [x - 0.007, -0.19, 0.03], LG, l3); }   // legs (folded away in flight)
+  for (const s of [-1, 1]) {
+    const rf = [s * 0.045, 0.045, 0.07], rb = [s * 0.045, 0.045, -0.07], mf = [s * 0.3, 0.045, 0.06], mb = [s * 0.3, 0.045, -0.09], tp = [s * 0.56, 0.04, -0.08];
+    tri(rf, mf, rb, GR, [[s, 0], [s, 1], [s, 0]]); tri(rb, mf, mb, GR, [[s, 0], [s, 1], [s, 1]]); tri(mf, tp, mb, DK, [[s, 1], [s, 2], [s, 1]]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('wa', new THREE.Float32BufferAttribute(W, 2));
+  g.computeVertexNormals();
+  return g;
+}
+function birdsInit() {
+  if (BIRDS.im) return BIRDS.im;
+  const base = birdGeo(), geo = new THREE.InstancedBufferGeometry();
+  for (const k of ['position', 'color', 'wa', 'normal']) geo.setAttribute(k, base.attributes[k]);
+  const N = BIRDS.max;
+  geo.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('iR', new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage));   // yaw, pitch, roll, scale
+  geo.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));   // inner flap, tip flap, fold
+  geo.instanceCount = 0;
+  const desert = MAP_ID === 'desert';
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uSun: { value: sunDir.clone() }, uFog: { value: new THREE.Color(scene.fog ? scene.fog.color : 0x9a8a7c) }, uFogD: { value: scene.fog ? scene.fog.density : 0.0036 },
+      uDark: { value: desert ? 1 : 0 }, uDarkC: { value: new THREE.Color(0.075, 0.072, 0.075) }, uLit: { value: 1 } },
+    vertexShader: `attribute vec3 color; attribute vec2 wa; attribute vec3 iP; attribute vec4 iR; attribute vec3 iA; uniform vec3 uSun;
+      varying vec3 vC; varying float vL; varying float vD;
+      vec3 rot(vec3 p, float yaw, float pit, float rol){
+        p = vec3(p.x * cos(rol) - p.y * sin(rol), p.x * sin(rol) + p.y * cos(rol), p.z);
+        p = vec3(p.x, p.y * cos(pit) + p.z * sin(pit), -p.y * sin(pit) + p.z * cos(pit));
+        return vec3(p.x * cos(yaw) + p.z * sin(yaw), p.y, -p.x * sin(yaw) + p.z * cos(yaw)); }
+      void main(){
+        vec3 p = position; float s = wa.x, lv = wa.y, fold = iA.z;
+        if (lv > 2.5) p.y = mix(-0.04, p.y, fold);
+        else if (lv > 0.5) {
+          float ax = abs(p.x), r = ax - 0.045;
+          r *= 1.0 - fold * 0.86; p.z -= (ax - 0.045) * 0.6 * fold; p.y += 0.045 * fold;
+          float a1 = iA.x, a2 = iA.y;
+          if (lv < 1.5) { p.x = s * (0.045 + r * cos(a1)); p.y += r * sin(a1); }
+          else { float r1 = 0.255 * (1.0 - fold * 0.86), r2 = r - r1; p.x = s * (0.045 + r1 * cos(a1) + r2 * cos(a1 + a2)); p.y += r1 * sin(a1) + r2 * sin(a1 + a2); }
+        }
+        vec3 w = iP + rot(p * iR.w, iR.x, iR.y, iR.z);
+        vec3 n = rot(normal, iR.x, iR.y, iR.z);
+        vec4 mv = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
+        vL = 0.62 + 0.5 * abs(dot(n, uSun)) * (n.y > -0.2 ? 1.0 : 0.7) + 0.1 * n.y; vC = color; }`,
+    fragmentShader: `uniform vec3 uFog; uniform float uFogD; uniform float uDark; uniform vec3 uDarkC; uniform float uLit; varying vec3 vC; varying float vL; varying float vD;
+      void main(){ vec3 c = mix(vC, uDarkC * (0.8 + 0.5 * vC.r), uDark) * vL * uLit; float f = 1.0 - exp(-uFogD * uFogD * vD * vD); c = mix(c, uFog, f * 0.9);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.DoubleSide
+  });
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.visible = false; m.name = 'birds';
+  scene.add(m); NOAO.push(m); BIRDS.im = m;
+  return m;
+}
+// where birds may sit: flat roofs and container tops (from the roof map), the quay edge (harbour) or open ground (desert)
+function birdPerches() {
+  if (BIRDS.perch) return BIRDS.perch;
+  if (!WX.roof) wxRoofBake();
+  const out = [], rng = mulberry32(4242), desert = MAP_ID === 'desert';
+  for (let x = MAP_X0 + 4; x < MAP_X1 - 2; x += 3) for (let z = MAP_Z0 + 4; z < MAP_Z1 - 4; z += 3) {
+    const t = wxRoofAt(x, z); if (t < 2.4 || t > 22) continue;
+    let flat = true; for (const [dx, dz] of [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) if (Math.abs(wxRoofAt(x + dx, z + dz) - t) > 0.06) { flat = false; break; }
+    if (flat) out.push({ x, y: t, z, roof: true });
+  }
+  for (let i = 0; i < 260; i++) {
+    const x = desert ? rnd2(MAP_X0 + 8, MAP_X1 - 8, rng) : MAP_X1 - rnd2(1.6, 5, rng), z = rnd2(MAP_Z0 + 8, MAP_Z1 - 8, rng);
+    if (wxRoofAt(x, z) > 0.05 || wxRoofAt(x + 1.2, z) > 0.05 || wxRoofAt(x - 1.2, z) > 0.05 || !spotFree(x, z, 1.4, 0.05, 3)) continue;
+    out.push({ x, y: groundAt(x, z, 1), z, roof: false });
+  }
+  BIRDS.perch = out; return out;
+}
+function rnd2(a, b, r) { return a + (b - a) * r(); }
+// a fresh set of flocks for the raid (seeded); keeps clear of the player's start
+function birdsReset(seed = 1) {
+  if (!BIRDS.on) return;
+  const m = birdsInit(), PP = birdPerches(), r = mulberry32(((seed | 0) ^ 0x51ed27) | 1), desert = MAP_ID === 'desert';
+  BIRDS.F.length = 0; BIRDS.log.length = 0;
+  const want = Q === QUALITY.low ? 6 : 8, ground = PP.filter((p) => !p.roof), roofs = PP.filter((p) => p.roof);
+  let total = 0;
+  for (let k = 0; k < 60 && BIRDS.F.length < want; k++) {
+    const src = (k % 5 < 2 && ground.length) || !roofs.length ? ground : roofs; if (!src.length) break;
+    const p = src[Math.floor(r() * src.length)];
+    if (Math.hypot(p.x - PLAYER.pos.x, p.z - PLAYER.pos.z) < 20) continue;
+    if (BIRDS.F.some((f) => Math.hypot(f.px - p.x, f.pz - p.z) < 24)) continue;
+    const n = Math.min(desert ? 2 + Math.floor(r() * 3) : 3 + Math.floor(r() * 5), BIRDS.max - total); if (n < 2) break;
+    const f = { px: p.x, py: p.y, pz: p.z, roof: p.roof, st: 'sit', t: 0, cx: 0, cy: 0, cz: 0, rad: 15, ang: 0, angV: 0.5, dur: 15, ax: 0, az: 0, B: [], spd: desert ? 10 : 8.5, crow: desert };
+    for (let i = 0; i < n; i++) {
+      let ox = 0, oz = 0;
+      for (let tr = 0; tr < 6; tr++) { const a = r() * 6.283, d = 0.35 + r() * (p.roof ? 1.3 : 1.8); ox = Math.cos(a) * d; oz = Math.sin(a) * d; if (p.roof ? Math.abs(wxRoofAt(p.x + ox, p.z + oz) - p.y) < 0.05 : wxRoofAt(p.x + ox, p.z + oz) < 0.05) break; ox = oz = 0; }
+      f.B.push({ ox, oz, p: new V3(p.x + ox, p.y, p.z + oz), v: new V3(), yaw: r() * 6.283, yawT: 0, pit: 0, rol: 0, ph: r() * 6.283, fold: 1, amp: 0, s: (desert ? 0.95 : 1.25) * rnd2(0.9, 1.1, r), seed: r(), turnT: r() * 4, stretch: 0 });
+    }
+    f.B.forEach((b) => (b.yawT = b.yaw));
+    BIRDS.F.push(f); total += n;
+  }
+  m.material.uniforms.uDark.value = desert ? 1 : 0;
+  BIRDS.n = total; birdsWrite();
+}
+// disturbance at pos within radius r: every sitting / landing flock in range goes up (away from pos)
+function birdsDisturb(pos, r, why = 'shot', who = null) {
+  if (!BIRDS.on) return 0; let n = 0;
+  for (const f of BIRDS.F) {
+    if (f.st !== 'sit' && f.st !== 'land') continue;
+    const fx = f.st === 'land' ? f.dx : f.px, fz = f.st === 'land' ? f.dz : f.pz;
+    if (Math.hypot(fx - pos.x, fz - pos.z) < r) { birdsFlush(f, pos, why, who); n++; }
+  }
+  return n;
+}
+function birdsFlush(f, from, why, who) {
+  const c = f.st === 'land' ? birdCentre(f) : { x: f.px, y: f.py, z: f.pz };
+  let ax = c.x - from.x, az = c.z - from.z; const L = Math.hypot(ax, az) || 1; ax /= L; az /= L;
+  if (L < 0.2) { const a = Math.random() * 6.283; ax = Math.cos(a); az = Math.sin(a); }
+  f.px = c.x; f.py = c.y; f.pz = c.z; f.st = 'up'; f.t = 0; f.ax = ax; f.az = az; f.fx = from.x; f.fz = from.z;
+  f.cx = clamp(c.x + ax * rnd(16, 26), MAP_X0, MAP_X1 + 20); f.cz = clamp(c.z + az * rnd(16, 26), MAP_Z0, MAP_Z1);
+  f.cy = Math.min(32, Math.max(c.y, 0) + rnd(12, 19)); f.rad = rnd(13, 21); f.angV = (Math.random() < 0.5 ? -1 : 1) * f.spd / f.rad; f.ang = Math.atan2(c.z - f.cz, c.x - f.cx); f.dur = rnd(10, 19);
+  for (const b of f.B) { b.v.set(ax * 2.4 + rnd(-0.8, 0.8), rnd(3.4, 4.2), az * 2.4 + rnd(-0.8, 0.8)); b.ph = Math.random() * 6.283; }
+  BIRDS.flushes++; BIRDS.log.push({ why, who: who === LOCALT ? 'you' : who && who.idx != null ? 'e' + who.idx : who ? 'mate' : '-', x: +c.x.toFixed(1), z: +c.z.toFixed(1), t: +TIME.toFixed(2) }); if (BIRDS.log.length > 20) BIRDS.log.shift();
+  sfxBirds(c, f.crow);
+  // you walked into them: the clatter carries — contractors close by who aren't fighting yet come and look
+  if (who === LOCALT && why === 'near') {
+    BIRDS.byPlayer++;
+    for (const e of ENEMIES) {
+      if (e.dead || e.puppet || e.state === 'combat') continue;
+      if (Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < BIRDS.hearR) { e.hear(_tmpV3s.set(c.x, Math.max(0, c.y), c.z), 3); BIRDS.alerted++; }
+    }
+  }
+}
+function birdCentre(f) { let x = 0, y = 0, z = 0; for (const b of f.B) { x += b.p.x; y += b.p.y; z += b.p.z; } const n = f.B.length || 1; return { x: x / n, y: y / n, z: z / n }; }
+// somewhere new to land: away from what scared them and from people on that level, not on another flock
+function birdsDest(f) {
+  const PP = birdPerches(); let best = null, bs = -1e9;
+  for (let i = 0; i < 28; i++) {
+    const p = PP[Math.floor(Math.random() * PP.length)]; if (!p) break;
+    const dFrom = Math.hypot(p.x - f.fx, p.z - f.fz), dHere = Math.hypot(p.x - f.cx, p.z - f.cz);
+    if (dFrom < 30 || dHere > 110) continue;
+    if (BIRDS.F.some((o) => o !== f && Math.hypot((o.st === 'land' ? o.dx : o.px) - p.x, (o.st === 'land' ? o.dz : o.pz) - p.z) < 10)) continue;
+    let near = 99; for (const q of birdMovers()) if (Math.abs(q.y - p.y) < 3.5) near = Math.min(near, Math.hypot(q.x - p.x, q.z - p.z));
+    if (near < 14) continue;
+    const sc = -dHere * 0.4 + Math.random() * 20 + (p.roof ? 6 : 0);
+    if (sc > bs) { bs = sc; best = p; }
+  }
+  return best;
+}
+const _bm = [];
+// everyone who can scare a bird: you, teammates, contractors (pos, foot height, how close they may come)
+function birdMovers() {
+  _bm.length = 0; const P = PLAYER;
+  if (P.alive && STATE.mode === 'playing') { const sp = P.speed || 0; _bm.push({ x: P.pos.x, y: P.pos.y, z: P.pos.z, r: sp < 0.4 ? 1.6 : P.crouch > 0.5 ? 2.6 : P.sprinting ? 9 : 6, who: LOCALT }); }
+  if (typeof NET !== 'undefined' && NET.remotes) for (const m of NET.remotes.values()) if (m.alive && m.pos) { const sp = m.speed || 0; _bm.push({ x: m.pos.x, y: m.pos.y, z: m.pos.z, r: sp < 0.4 ? 1.6 : m.ncrouch > 0.5 ? 2.6 : m.sprint ? 9 : 6, who: m }); }
+  for (const e of ENEMIES) if (!e.dead && e.root && e.root.visible !== false) { const sp = Math.hypot(e.vel.x, e.vel.z); _bm.push({ x: e.pos.x, y: e.pos.y, z: e.pos.z, r: sp < 0.4 ? 1.8 : sp > 4 ? 9 : 6.5, who: e }); }
+  return _bm;
+}
+function updateBirds(dt) {
+  if (!BIRDS.on || !BIRDS.im || !BIRDS.F.length) return;
+  const live = STATE.mode === 'playing';
+  // people on the birds' level (within 3.5 m height) coming too close, checked 5x a second
+  if (live && (BIRDS.chk -= dt) <= 0) {
+    BIRDS.chk = 0.2; const M = birdMovers();
+    for (const f of BIRDS.F) {
+      if (f.st !== 'sit') continue;
+      for (const q of M) if (Math.abs(q.y - f.py) < 3.5 && Math.hypot(q.x - f.px, q.z - f.pz) < q.r + 1.2) { birdsFlush(f, q, 'near', q.who); break; }
+    }
+  }
+  for (const f of BIRDS.F) {
+    f.t += dt;
+    if (f.st === 'up' && f.t > 1.4) { f.st = 'circle'; f.t = 0; }
+    else if (f.st === 'circle') { f.ang += f.angV * dt; if (f.t > f.dur) { const d = birdsDest(f); if (d) { f.st = 'land'; f.t = 0; f.dx = d.x; f.dy = d.y; f.dz = d.z; f.droof = d.roof; } else f.t = f.dur - 4; } }
+    let landed = 0;
+    for (const b of f.B) {
+      const p = b.p, v = b.v;
+      if (f.st === 'sit') {
+        b.fold = damp(b.fold, 1, 6, dt); b.amp = damp(b.amp, 0, 8, dt); v.set(0, 0, 0);
+        if ((b.turnT -= dt) <= 0) { b.turnT = rnd(1.8, 6); b.yawT = b.yaw + rnd(-1.6, 1.6); if (Math.random() < 0.18) b.stretch = 0.6; }
+        b.yaw += angDiff(b.yaw, b.yawT) * Math.min(1, dt * 5); b.pit = damp(b.pit, 0, 6, dt); b.rol = damp(b.rol, 0, 6, dt);
+        if (b.stretch > 0) { b.stretch -= dt; b.fold = 1 - Math.sin(Math.max(0, b.stretch) / 0.6 * Math.PI) * 0.55; }
+        b.ph += dt * 3; p.y = f.py + (b.stretch > 0 ? 0.01 : 0);
+        continue;
+      }
+      let tx, ty, tz, spd = f.spd, k = 2.6;
+      if (f.st === 'up') { tx = f.px + b.ox * 2 + f.ax * 9; ty = Math.max(f.py, 0) + 9 + b.seed * 2; tz = f.pz + b.oz * 2 + f.az * 9; spd = f.spd * 0.95; k = 2.4; }
+      else if (f.st === 'circle') { const a = f.ang + (b.seed - 0.5) * 0.5; tx = f.cx + Math.cos(a) * (f.rad + b.ox * 2.5); ty = f.cy + (b.seed - 0.5) * 3 + Math.sin(TIME * 0.4 + b.seed * 9) * 1.2; tz = f.cz + Math.sin(a) * (f.rad + b.oz * 2.5); }
+      else { const hx = f.dx + b.ox - p.x, hz = f.dz + b.oz - p.z, hd = Math.hypot(hx, hz); tx = f.dx + b.ox; tz = f.dz + b.oz; ty = f.dy + Math.min(hd * 0.38, 9); spd = clamp(hd * 0.8 + 1.4, 1.6, f.spd); k = hd < 6 ? 4.5 : 2.6;
+        if (hd < 0.3 && Math.abs(p.y - f.dy) < 0.3) { p.set(tx, f.dy, tz); v.set(0, 0, 0); landed++; b.fold = damp(b.fold, 1, 5, dt); b.amp = damp(b.amp, 0, 8, dt); b.pit = damp(b.pit, 0, 6, dt); b.rol = damp(b.rol, 0, 6, dt); continue; } }
+      const dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, dl = Math.hypot(dx, dy, dz) || 1, sp = Math.min(spd, f.st === 'land' ? dl * 3 : spd);
+      v.x = damp(v.x, dx / dl * sp, k, dt); v.y = damp(v.y, dy / dl * sp, k, dt); v.z = damp(v.z, dz / dl * sp, k, dt);
+      v.y = clamp(v.y, -4.5, 4.2);   // a gull climbs at a few m/s, it does not shoot up
+      p.addScaledVector(v, dt);
+      if (f.st !== 'land') p.y = Math.max(p.y, wxRoofAt(p.x, p.z) + 0.6);
+      const hs = Math.hypot(v.x, v.z);
+      if (hs > 0.4) { const ny = Math.atan2(v.x, v.z), turn = angDiff(b.yaw, ny); b.yaw += turn * Math.min(1, dt * 6); b.rol = damp(b.rol, clamp(-turn * 2.2, -0.75, 0.75), 4, dt); }
+      b.pit = damp(b.pit, clamp(Math.atan2(v.y, Math.max(hs, 0.5)) * 0.6, -0.5, 0.65), 5, dt);
+      b.fold = damp(b.fold, 0, f.st === 'up' ? 14 : 6, dt);
+      // flapping: hard on take-off and the landing flare, gulls glide on long stretches of the circle
+      const climb = f.st === 'up' || (f.st === 'land' && dl < 5) || v.y > 1.5;
+      const glide = f.st === 'circle' && !climb && Math.sin(TIME * 0.55 + b.seed * 11) > 0.15;
+      const hz = (f.crow ? 5.2 : 3.4) * (climb ? 1.35 : 1);
+      b.amp = damp(b.amp, glide ? 0 : climb ? 1.0 : 0.7, 3, dt); b.ph += dt * hz * 6.283;
+    }
+    if (f.st === 'land' && landed === f.B.length) { f.st = 'sit'; f.t = 0; f.px = f.dx; f.py = f.dy; f.pz = f.dz; f.roof = f.droof; for (const b of f.B) b.yawT = b.yaw; }
+  }
+  birdsWrite();
+}
+function birdsWrite() {
+  const m = BIRDS.im; if (!m) return;
+  const g = m.geometry, aP = g.attributes.iP, aR = g.attributes.iR, aA = g.attributes.iA, u = m.material.uniforms;
+  let n = 0;
+  for (const f of BIRDS.F) for (const b of f.B) {
+    aP.setXYZ(n, b.p.x, b.p.y + 0.19 * b.s * b.fold, b.p.z); aR.setXYZW(n, b.yaw, b.pit, b.rol, b.s);
+    const a = b.amp * Math.sin(b.ph), gl = b.amp < 0.05 ? 0.09 * (1 - b.fold) : 0;   // gliding: wings held slightly up
+    aA.setXYZ(n, a * 0.85 + gl, b.amp * 0.55 * Math.sin(b.ph - 0.9), b.fold); n++;
+  }
+  g.instanceCount = n; m.visible = n > 0; aP.needsUpdate = aR.needsUpdate = aA.needsUpdate = true;
+  if (scene.fog) { u.uFog.value.copy(scene.fog.color); u.uFogD.value = scene.fog.density; }
+  u.uLit.value = WX.on ? 0.72 : 1;
+}
+// wing clatter + a soft gull cry (or a crow's caw), panned, quiet with distance
+function sfxBirds(c, crow) {
+  if (!AU.ctx || STATE.mode !== 'playing') return;
+  const pos = _tmpV3s.set(c.x, c.y, c.z), { pan, dist } = panFor(pos); if (dist > 75) return;
+  const o = out(pan, dist), t = AU.ctx.currentTime + dist / 343;
+  o.input.gain.value = clamp(1.1 / (1 + dist / 10), 0.03, 0.75);
+  for (let i = 0; i < 11; i++) noiseBurst(t + i * rnd(0.045, 0.075), o.input, { f: rnd(700, 1500), q: 0.9, a: 0.004, d: rnd(0.03, 0.06), g: 0.2 * (1 - i / 14) });
+  if (crow) { for (let i = 0; i < 2; i++) if (Math.random() < 0.8) { const s = t + 0.15 + i * 0.32; tone(s, o.input, { f0: 620, f1: 480, type: 'sawtooth', a: 0.02, d: 0.16, g: 0.035 }); noiseBurst(s, o.input, { f: 1100, q: 2, a: 0.02, d: 0.14, g: 0.05 }); } }
+  else if (Math.random() < 0.7) { const s = t + rnd(0.2, 0.5); tone(s, o.input, { f0: 1350, f1: 1750, a: 0.05, d: 0.12, g: 0.04 }); tone(s + 0.17, o.input, { f0: 1700, f1: 1050, a: 0.02, d: 0.32, g: 0.035 }); }
+}
 const RICO = { on: true, n: 0, tries: 0, max: 0.3, spd: 260, last: null, log: [], win: [], cap: 6 };
 const _ricD = new V3(), _ricO = new V3(), _ricE = new V3();
 function ricochet(x, y, z, dx, dy, dz, nx, ny, nz, kind, o = {}) {
@@ -7230,7 +7475,7 @@ class Enemy {
         if (md < 1.6 && PLAYER.alive) { const right = _tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion); sfxWhiz((px * right.x + pz * right.z) / Math.max(md, 0.1)); STATE.suppress = Math.min(1, STATE.suppress + 0.35); addMissIndicator(mz, 'e' + this.idx); }
       }
     }
-    if (STATE.mode === 'playing') { spawnTracer(mz, _hp, 380, 0.02); enemyFlash(mz, this.kit.id === 'smg' ? 0.75 : this.kit.id === 'dmr' ? 1.25 : 1); sfxGun(this.kit.snd, mz); soundPing('g' + this.idx, 'gun', mz, mz.distanceTo(camera.position), SNDVIS.gunR); }
+    if (STATE.mode === 'playing') { spawnTracer(mz, _hp, 380, 0.02); enemyFlash(mz, this.kit.id === 'smg' ? 0.75 : this.kit.id === 'dmr' ? 1.25 : 1); birdsDisturb(mz, 30, 'shot', this); sfxGun(this.kit.snd, mz); soundPing('g' + this.idx, 'gun', mz, mz.distanceTo(camera.position), SNDVIS.gunR); }
     this.lastFireT = TIME;
     if (NET.hosting && NET.inRaid) netEvent('e', this.idx, r2(mz.x), r2(mz.y), r2(mz.z), r2(_hp.x), r2(_hp.y), r2(_hp.z));
   }
@@ -7282,6 +7527,7 @@ function noiseEvent(pos, radius) {
     const d = e.pos.distanceTo(pos);
     if (d < radius) { if (e.state === 'combat') { e.lastKnown.copy(pos); } else e.hear(pos, 2 + d * 0.08); }
   }
+  birdsDisturb(pos, radius * 0.4, 'shot');
 }
 // rng: seeded so every co-op client spawns the identical roster; players scales the squad
 function spawnEnemies(rng = Math.random, players = 1, puppet = false) {
@@ -8258,7 +8504,7 @@ function startRaid(opts = {}) {
   resetWeapons(); WEAPON.root.visible = true;
   spawnEnemies(mulberry32((seed ^ 0x9e3779b9) | 0), opts.players || 1, !!opts.puppet);
   placeContainers(seed); pcullRebuild();
-  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99; clearWaterFx(); clearSmoke();
+  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99; clearWaterFx(); clearSmoke(); birdsReset(seed);
   for (const b of STATE.intelMarks || []) scene.remove(b);
   STATE.intelMarks = [];
   if (P.intel) {
@@ -10001,7 +10247,7 @@ function frame(now) {
   netUpdate(dt);
   if (!paused) {
     updateParticles(FX_ADD, dt); updateParticles(FX_SMOKE, dt);
-    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt); updateHelmets(dt); updateWaterRings(dt); updateSmoke(dt);
+    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt); updateHelmets(dt); updateWaterRings(dt); updateSmoke(dt); updateBirds(dt);
   }
   syncDecals();
   // shader clocks
@@ -10059,7 +10305,7 @@ async function init() {
   mergeStatic(); pcullRebuild(); buildHitset(); buildSky(); buildLamps(); buildShafts(); if (MAP_ID !== 'desert') buildPuddles();
   { let mp = 160; try { const gl = renderer.getContext(); mp = clamp(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 160, 64, 320); } catch (e) { /* keep 160 */ }
     FX_ADD = makeParticleSystem(500, true, mp); FX_SMOKE = makeParticleSystem(420, false, mp); }
-  buildAtmos(); wxInit();
+  buildAtmos(); wxInit(); birdsReset(1);
   buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildGlints(); buildWeapons(); buildMapBase();
   for (const e of EXTRACTS) { const b = makeBeacon(e.x, e.z, e.y); b.visible = false; STATE.beacons[e.id] = b; }
   WEAPON.root.visible = false;
@@ -10079,7 +10325,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
