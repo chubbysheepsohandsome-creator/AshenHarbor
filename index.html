@@ -1766,6 +1766,7 @@ function pallet(cx, cz, y0 = 0) {
   if (sacks) addCollider(cx - 0.6, y0, cz - 0.5, cx + 0.6, y0 + 0.14 + sacks * 0.3, cz + 0.5);
 }
 function barrel(cx, cz, color = [0.2, 0.32, 0.5]) {
+  if (BAR.on && color[0] === 0.62 && color[1] === 0.15) { barrelRegister(cx, cz); return; }
   addCyl(cx, cz, 0.3, 0.9, 0, 'paint', { color, seg: 18 });
   const ring = { color: color.map((v) => v * 0.7), seg: 18, collide: false, bake: false };
   for (const y of [0.02, 0.3, 0.58, 0.86]) addCyl(cx, cz, 0.312, 0.035, y, 'paint', ring);
@@ -6067,7 +6068,8 @@ function shotRay(def, spread, o, tracer) {
     if (wc.water && WATERFX.on) fxSplash(_hp.x, _hp.z, def.pellets ? 0.55 : 1); else fxImpact(_hp.x, _hp.y, _hp.z, wnx, wny, wnz, kind);
     if (!wc.water) spawnDecal(_hp.x, _hp.y, _hp.z, wnx, wny, wnz);
     if (tracer || !def.pellets) sfxImpact(_hp, kind);
-    if (!wc.water) ricochet(_hp.x, _hp.y, _hp.z, _dir.x, _dir.y, _dir.z, wnx, wny, wnz, kind, { pellet: !!def.pellets, src: 'p' });
+    if (wc.barrel != null) barrelHit(BAR.list[wc.barrel], def.dmg * (PLAYER.apAmmo ? 1.12 : 1) * keep, LOCALT, _hp, _dir);
+    else if (!wc.water) ricochet(_hp.x, _hp.y, _hp.z, _dir.x, _dir.y, _dir.z, wnx, wny, wnz, kind, { pellet: !!def.pellets, src: 'p' });
   }
   suppressAlong(o, _dir, dist, be);
   if (tracer) spawnTracer(_mz, _hp, 520, def.big ? 0.024 : 0.018);
@@ -6557,8 +6559,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -7026,7 +7028,7 @@ class Enemy {
       if (heard && this.state !== 'combat') this.hear(heard.pos, 2.5);
       // just lost sight of the target behind thin wood/sheet metal? then the spot is worth shooting through
       this.wbOK = !best && this.state === 'combat' && D !== DIFF.easy && TIME - this.spotT < 3 && this.wbCheck();
-      if (NADES.length && !this.nade) this.spotNade(D);
+      if ((NADES.length || BAR.burning) && !this.nade) this.spotNade(D);
       if (this.state !== 'combat' && !this.nade && !best) this.spotBody();
     }
     const T = this.tgt;
@@ -7322,17 +7324,30 @@ class Enemy {
       this.evadeReact = (rnd(0.55, 1.05) + (heard ? 0.35 : 0) + (this.healT > 0 || this.reloadT > 0 ? 0.3 : 0)) * D.react;
       return;
     }
+    // a burning fuel drum: loud and bright, so seen in a wide arc (or heard hissing close by), and run from further out
+    if (BAR.burning) for (const b of BAR.list) {
+      if (b.st !== 1 || b.fuse < 0.25) continue;
+      const dx = b.x - this.pos.x, dz = b.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d > BAR.R + 0.5 || Math.abs(this.pos.y) > 3) continue;
+      const ang = Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz)));
+      const seen = ang < 2.2 && sightClear(this.pos.x, this.eyeY, this.pos.z, b.x, 0.7, b.z);
+      if (!seen && d > 4) continue;
+      this.nade = b; this.evadeT = 0; this.evadeDir = null; this.evadeRe = 0;
+      this.evadeReact = (rnd(0.3, 0.7) + (this.healT > 0 || this.reloadT > 0 ? 0.25 : 0)) * D.react;
+      if (Math.random() < 0.7) enemyShout(this, 'fuel');
+      return;
+    }
   }
   // returns true while the grenade drives movement; result in _evx/_evz/_evs
   evade(dt) {
     const n = this.nade;
-    if (!NADES.includes(n) || this.evadeT > 4.5) { this.nade = null; this.evadeDir = null; this.burst = 0; return false; }
+    if (!(n.bar ? n.st === 1 : NADES.includes(n)) || this.evadeT > 4.5) { this.nade = null; this.evadeDir = null; this.burst = 0; return false; }
     this.evadeT += dt; this.burst = 0; this.stopHeal('nade');
     const dx = n.p.x - this.pos.x, dz = n.p.z - this.pos.z, d = Math.hypot(dx, dz);
     this._evx = this._evz = this._evs = 0;
     if (this.evadeT < this.evadeReact) { this.yawT = Math.atan2(-dx, -dz); return true; }   // freeze and stare at it for a beat
     const by = this.pos.y;
-    if (d > 7.6 || (d > 3.5 && !losClear(n.p.x, n.p.y + 0.3, n.p.z, this.pos.x, by + 1.2, this.pos.z))) { this.crouchWant = true; return true; }  // safe: hunker down until it goes off
+    if (d > (n.bar ? BAR.R + 0.7 : 7.6) || (d > 3.5 && !losClear(n.p.x, n.p.y + 0.3, n.p.z, this.pos.x, by + 1.2, this.pos.z))) { this.crouchWant = true; return true; }  // safe: hunker down until it goes off
     this.evadeRe -= dt;
     if (!this.evadeDir || this.evadeRe <= 0) {
       this.evadeRe = 0.5;
@@ -8504,7 +8519,7 @@ function startRaid(opts = {}) {
   resetWeapons(); WEAPON.root.visible = true;
   spawnEnemies(mulberry32((seed ^ 0x9e3779b9) | 0), opts.players || 1, !!opts.puppet);
   placeContainers(seed); pcullRebuild();
-  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99; clearWaterFx(); clearSmoke(); birdsReset(seed);
+  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99; clearWaterFx(); clearSmoke(); birdsReset(seed); barrelsReset();
   for (const b of STATE.intelMarks || []) scene.remove(b);
   STATE.intelMarks = [];
   if (P.intel) {
@@ -10121,8 +10136,8 @@ function fxExplosion(p) {
   // light: bright and wide, fades over ~0.4 s instead of 0.1 s
   flashLight.position.set(p.x, y0 + 0.9, p.z); flashLight.intensity = IS_TOUCH ? 90 : 160; flashLight.distance = 26; BOOM.t = TIME;
 }
-function explode(p, owner, under = false) {
-  const R = under ? 4.5 : 7, K = under ? 0.45 : 1;
+function explode(p, owner, under = false, xo = {}) {
+  const R = xo.R || (under ? 4.5 : 7), K = under ? 0.45 : 1;
   if (under) { WATERFX.log.push({ ev: 'boom', x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), t: +TIME.toFixed(2) }); if (WATERFX.log.length > 20) WATERFX.log.shift(); }
   if (under) { fxWaterBlast(p); flashLight.position.set(p.x, WATER_Y + 0.4, p.z); flashLight.intensity = IS_TOUCH ? 6 : 10; flashLight.distance = 10; BOOM.t = TIME; }
   else fxExplosion(p);
@@ -10143,7 +10158,7 @@ function explode(p, owner, under = false) {
   if (P.alive && STATE.mode === 'playing') {
     const d = P.pos.distanceTo(p);
     const lp = under ? _tmpV.set(p.x, WATER_Y + 0.3, p.z) : p;
-    if (d < R && losClear(lp.x, lp.y + 0.3, lp.z, camera.position.x, camera.position.y - 0.4, camera.position.z)) damagePlayer((130 * Math.pow(1 - d / R, 1.4) + 8) * K, p, 'blast', false, owner || null);
+    if (d < R && losClear(lp.x, lp.y + 0.3, lp.z, camera.position.x, camera.position.y - 0.4, camera.position.z)) damagePlayer((130 * Math.pow(1 - d / R, 1.4) + 8) * K, p, 'blast', false, owner && owner.peer ? null : owner || null);
   }
   // contractors (host-simulated only)
   for (const e of ENEMIES) {
@@ -10152,7 +10167,139 @@ function explode(p, owner, under = false) {
     const ly = under ? WATER_Y + 0.3 : p.y;
     if (d < R && losClear(p.x, ly + 0.3, p.z, e.pos.x, e.pos.y + 1.2, e.pos.z)) {
       const dmg = (170 * Math.pow(1 - d / R, 1.3) + 10) * K;
-      if (owner === LOCALT) e.damage(dmg, 'body', p, LOCALT, true); else e.damage(dmg * 0.6, 'body', p, { pos: p.clone(), nm: '手雷' });
+      if (owner === LOCALT) e.damage(dmg, 'body', p, LOCALT, true);
+      else if (owner && owner.peer && xo.bar) e.damage(dmg, 'body', p, owner);   // a teammate's barrel: their kill
+      else e.damage(dmg * 0.6, 'body', p, { pos: p.clone(), nm: xo.bar ? '油桶' : '手雷' });
+    }
+  }
+  if (!under) barrelChain(p, R, owner);
+}
+
+// ---- explosive fuel drums (v60): the red drums on the quay / in the outpost are full of fuel. Rifle rounds punch them
+// (about 55 damage: two K7 hits, one DMR / sniper hit, a close shotgun blast); a punctured drum spits a jet of burning fuel
+// from the hole with a rising hiss for 1.6-2.6 s, then goes up (7.5 m blast, same falloff as a frag, credited to whoever
+// lit it) and leaves a charred, burst stub that burns a little longer. Blasts set off drums nearby, so the row of five at
+// the fuel depot goes off as a chain. Contractors who see a burning drum near them run from it like from a frag.
+// One instanced draw call; state syncs in co-op (event 'b'); everything resets with the raid.
+const BAR = { on: true, list: [], mesh: null, burning: 0, hp: 55, R: 7.5, fuse: [1.6, 2.6], log: [], blown: 0, lit: 0, acc: 0 };
+const _bm4 = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new V3(), _bp = new V3(), _bcol = new THREE.Color();
+function barrelRegister(cx, cz) {
+  const k = 0.264, i = BAR.list.length;
+  const c = addCollider(cx - k, 0, cz - k, cx + k, 0.9, cz + k, { mat: 'paint', dyn: true, barrel: i });
+  BAR.list.push({ i, x: cx, z: cz, c, st: 0, hp: BAR.hp, fuse: 0, owner: null, p: new V3(cx, 1.0, cz), bar: true, bounced: 1, jx: 0, jy: 0.5, jz: 0, nx: 1, nz: 0, fireT: 0, snd: null });
+}
+function barrelGeo() {
+  const parts = [], add = (g, col, y, ox = 0, oz = 0) => {
+    g.translate(ox, y, oz); const n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let j = 0; j < n; j++) { a[j * 3] = col[0]; a[j * 3 + 1] = col[1]; a[j * 3 + 2] = col[2]; }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g);
+  };
+  const red = [0.62, 0.13, 0.08], dark = [0.4, 0.08, 0.05];
+  add(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 18, 1, false), red, 0.45);
+  for (const y of [0.03, 0.3, 0.6, 0.87]) add(new THREE.CylinderGeometry(0.313, 0.313, 0.035, 18, 1, true), dark, y);
+  add(new THREE.CylinderGeometry(0.302, 0.302, 0.13, 18, 1, true), [0.86, 0.66, 0.12], 0.45);   // hazard band: reads as "fuel" at a glance
+  add(new THREE.CylinderGeometry(0.04, 0.04, 0.025, 8), [0.35, 0.35, 0.33], 0.912, 0.12, -0.08);
+  return mergeGeometries(parts);
+}
+function barrelsBuild() {
+  if (!BAR.list.length) return;
+  const m = new THREE.InstancedMesh(barrelGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, metalness: 0.35 }), BAR.list.length);
+  m.name = 'fuelDrums'; m.castShadow = true; m.receiveShadow = true;
+  BAR.mesh = m; scene.add(m); barrelsReset();
+}
+function barrelPose(b) {
+  const blown = b.st === 2;
+  _bq.setFromAxisAngle(_bs.set(0, 1, 0), b.i * 1.7);
+  _bm4.compose(_bp.set(b.x, 0, b.z), _bq, _bs.set(blown ? 1.08 : 1, blown ? 0.36 : 1, blown ? 1.08 : 1));
+  BAR.mesh.setMatrixAt(b.i, _bm4); BAR.mesh.setColorAt(b.i, blown ? _bcol.setRGB(0.09, 0.08, 0.075) : _bcol.setRGB(1, 1, 1));
+  BAR.mesh.instanceMatrix.needsUpdate = true; if (BAR.mesh.instanceColor) BAR.mesh.instanceColor.needsUpdate = true;
+}
+function barrelHissStop(b) { if (b.snd) { try { b.snd.g.gain.setTargetAtTime(0.0001, AU.ctx.currentTime, 0.05); b.snd.s.stop(AU.ctx.currentTime + 0.3); } catch (e) { /* already stopped */ } b.snd = null; } }
+function barrelsReset() {
+  for (const b of BAR.list) { barrelHissStop(b); b.st = 0; b.hp = BAR.hp; b.fuse = 0; b.owner = null; b.fireT = 0; b.c.y1 = 0.9; if (BAR.mesh) barrelPose(b); }
+  BAR.burning = 0; BAR.blown = 0; BAR.lit = 0; BAR.log.length = 0;
+  if (BAR.mesh) BAR.mesh.computeBoundingSphere();
+}
+// a player round hit drum b at point h (world) travelling along dir
+function barrelHit(b, dmg, owner, h, dir) {
+  if (!b || b.st === 2) return;
+  if (AU.ctx) { const { pan, dist } = panFor(h); if (dist < 45) { const o = out(pan, dist); o.input.gain.value = clamp(1.2 / (1 + dist / 10), 0.05, 0.8); tone(AU.ctx.currentTime + dist / 343, o.input, { f0: 240, f1: 150, type: 'triangle', a: 0.002, d: 0.16, g: 0.35 }); } }
+  if (b.st === 1) { b.fuse = Math.min(b.fuse, 0.3); return; }
+  b.hp -= dmg;
+  // the hole the fuel comes out of: where it was hit, facing out from the drum's axis
+  let nx = h.x - b.x, nz = h.z - b.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
+  b.jx = b.x + nx * 0.3; b.jz = b.z + nz * 0.3; b.jy = clamp(h.y, 0.12, 0.84); b.nx = nx; b.nz = nz;
+  if (b.hp <= 0) barrelIgnite(b, owner, rnd(BAR.fuse[0], BAR.fuse[1]), true);
+  else for (let k = 0; k < 5; k++) emit(FX_SMOKE, { life: rnd(0.5, 0.9), x: b.jx, y: b.jy, z: b.jz, vx: nx * rnd(0.6, 1.4), vy: rnd(-0.4, 0.2), vz: nz * rnd(0.6, 1.4), s0: 0.05, s1: 0.03, r: 0.12, g: 0.1, b: 0.06, a: 0.9, grav: 9.8 });   // a squirt of fuel
+}
+function barrelIgnite(b, owner, fuse, send) {
+  if (!b || b.st !== 0) return;
+  b.st = 1; b.fuse = fuse; b.owner = owner; BAR.burning++; BAR.lit++;
+  if (b.jy === 0.5 && b.nx === 1) { const a = b.i * 2.3; b.nx = Math.sin(a); b.nz = Math.cos(a); b.jx = b.x + b.nx * 0.3; b.jz = b.z + b.nz * 0.3; b.jy = 0.6; }
+  BAR.log.push({ ev: 'lit', i: b.i, fuse: +fuse.toFixed(2), who: owner === LOCALT ? 'you' : owner && owner.peer ? 'mate' : owner ? 'e' : '-', t: +TIME.toFixed(2) }); if (BAR.log.length > 30) BAR.log.shift();
+  if (AU.ctx) {   // hiss of burning fuel: a looped noise that brightens and swells as the drum heats up
+    const { pan, dist } = panFor(b.p);
+    if (dist < 60) {
+      const ctx = AU.ctx, t = ctx.currentTime, o = out(pan, dist), s = ctx.createBufferSource(); s.buffer = AU.noise; s.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(2200, t + fuse);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32 * clamp(1.6 / (1 + dist / 12), 0.08, 1), t + 0.08); g.gain.linearRampToValueAtTime(0.5 * clamp(1.6 / (1 + dist / 12), 0.08, 1), t + fuse);
+      s.connect(f); f.connect(g); g.connect(o.input); s.start(t, Math.random()); s.stop(t + fuse + 1.5);
+      tone(t, o.input, { f0: 160, f1: 70, a: 0.01, d: 0.35, g: 0.5 });   // the 'whump' of it catching
+      b.snd = { s, g };
+    }
+  }
+  if (send && NET.rm && NET.inRaid) netEvent('b', b.i, Math.round(fuse * 100) / 100);
+}
+function barrelBlow(b) {
+  if (b.st !== 1) return;
+  b.st = 2; BAR.burning = Math.max(0, BAR.burning - 1); BAR.blown++; barrelHissStop(b);
+  b.c.y1 = 0.33; barrelPose(b); b.fireT = rnd(6, 9);
+  BAR.log.push({ ev: 'boom', i: b.i, t: +TIME.toFixed(2) }); if (BAR.log.length > 30) BAR.log.shift();
+  _bp.set(b.x, 0.45, b.z);
+  // a fuel drum burns bigger than a frag: a tall rolling fireball and a black smoke column
+  for (let k = 0; k < 14; k++) { const a = rnd(0, 6.283), h = rnd(0.5, 2.4); emit(FX_ADD, { life: rnd(0.5, 0.9), x: b.x + rnd(-0.3, 0.3), y: 0.6, z: b.z + rnd(-0.3, 0.3), vx: Math.sin(a) * h, vy: rnd(3, 7), vz: Math.cos(a) * h, s0: rnd(0.9, 1.3), s1: rnd(2.2, 3.2), r: 1.8, g: rnd(0.55, 0.8), b: 0.15, a: 0.55, drag: 2.4 }); }
+  for (let k = 0; k < 10; k++) emit(FX_SMOKE, { life: rnd(3.5, 5.5), x: b.x + rnd(-0.5, 0.5), y: rnd(1.5, 3), z: b.z + rnd(-0.5, 0.5), vx: rnd(-0.5, 0.5), vy: rnd(1.4, 2.8), vz: rnd(-0.5, 0.5), s0: rnd(1.2, 1.7), s1: rnd(3.2, 4.6), r: 0.05, g: 0.045, b: 0.04, a: 0.8, drag: 0.7 });
+  if (AU.ctx) { const { pan, dist } = panFor(_bp), o = out(pan, dist); o.input.gain.value = clamp(2 / (1 + dist / 14), 0.05, 1.3); tone(AU.ctx.currentTime + dist / 343, o.input, { f0: 70, f1: 30, a: 0.004, d: 1.1, g: 1 }); noiseBurst(AU.ctx.currentTime + dist / 343 + 0.05, o.input, { f: 220, q: 0.5, type: 'lowpass', a: 0.05, d: 1.4, g: 0.7 }); }
+  explode(_bp.clone(), b.owner, false, { R: BAR.R, bar: true });
+}
+// a blast at p (radius R) sets off drums it reaches: intact ones catch at once (short fuse), burning ones go now
+function barrelChain(p, R, owner) {
+  for (const b of BAR.list) b.c.pass = true;   // drums do not shield each other from a blast (the line would start / end inside one)
+  try { barrelChainRun(p, R, owner); } finally { for (const b of BAR.list) b.c.pass = false; }
+}
+function barrelChainRun(p, R, owner) {
+  for (const b of BAR.list) {
+    if (b.st === 2) continue;
+    const d = Math.hypot(b.x - p.x, b.z - p.z); if (d > R * 0.75 || Math.abs(p.y - 0.5) > 4) continue;
+    if (d > 0.5 && !losClear(p.x, p.y + 0.2, p.z, b.x, 0.6, b.z)) continue;
+    if (b.st === 1) b.fuse = Math.min(b.fuse, rnd(0.1, 0.25));
+    else barrelIgnite(b, owner, rnd(0.18, 0.5) + d * 0.04, true);
+  }
+}
+function barrelsTick(dt) {
+  if (!BAR.list.length) return;
+  BAR.acc += dt; const step = 1 / 30; let n = 0;
+  while (BAR.acc >= step && n < 3) { BAR.acc -= step; n++; }
+  if (BAR.acc > step) BAR.acc = 0;
+  for (const b of BAR.list) {
+    if (b.st === 1) {
+      b.fuse -= dt;
+      const heat = clamp(1 - b.fuse / 2.2, 0.2, 1), cd = Math.hypot(b.x - camera.position.x, b.z - camera.position.z);
+      for (let k = 0; k < n; k++) {
+        if (cd > 120) break;
+        // the jet: burning fuel spat sideways from the hole, curling up
+        for (let j = 0; j < 2; j++) emit(FX_ADD, { life: rnd(0.3, 0.5), x: b.jx, y: b.jy, z: b.jz, vx: b.nx * rnd(1.8, 3.4) * (0.6 + heat * 0.5) + rnd(-0.35, 0.35), vy: rnd(1.0, 2.4), vz: b.nz * rnd(1.8, 3.4) * (0.6 + heat * 0.5) + rnd(-0.35, 0.35), s0: rnd(0.3, 0.42), s1: rnd(0.8, 1.2) * (0.7 + heat * 0.5), r: 2.4, g: rnd(0.8, 1.1), b: 0.18, a: 0.75, drag: 2.4 });
+        // flames licking up the drum from the hole and off the lid (the tall, readable part at range)
+        emit(FX_ADD, { life: rnd(0.45, 0.75), x: lerp(b.x, b.jx, 0.6) + rnd(-0.12, 0.12), y: Math.max(b.jy, 0.7), z: lerp(b.z, b.jz, 0.6) + rnd(-0.12, 0.12), vx: rnd(-0.25, 0.25), vy: rnd(1.6, 2.8) * (0.7 + heat * 0.4), vz: rnd(-0.25, 0.25), s0: rnd(0.4, 0.55), s1: rnd(0.15, 0.3), r: 2.3, g: rnd(0.75, 1.0), b: 0.16, a: 0.7, drag: 1.2 });
+        if (cd < 70 && Math.random() < 0.5) emit(FX_SMOKE, { life: rnd(1.4, 2.4), x: b.jx + b.nx * 0.5, y: b.jy + 0.6, z: b.jz + b.nz * 0.5, vx: rnd(-0.25, 0.25) + b.nx * 0.4, vy: rnd(1, 1.8), vz: rnd(-0.25, 0.25) + b.nz * 0.4, s0: 0.3, s1: rnd(1.0, 1.6), r: 0.06, g: 0.055, b: 0.05, a: 0.6, drag: 0.6 });
+      }
+      if (b.fuse <= 0) barrelBlow(b);
+    } else if (b.st === 2 && b.fireT > 0) {
+      b.fireT -= dt; const k2 = clamp(b.fireT / 6, 0, 1), cd = Math.hypot(b.x - camera.position.x, b.z - camera.position.z);
+      if (cd < 90) for (let k = 0; k < n; k++) {
+        if (Math.random() < 0.75 * k2 + 0.2) emit(FX_ADD, { life: rnd(0.4, 0.7), x: b.x + rnd(-0.25, 0.25), y: 0.36, z: b.z + rnd(-0.25, 0.25), vx: rnd(-0.15, 0.15), vy: rnd(1.0, 1.9), vz: rnd(-0.15, 0.15), s0: rnd(0.3, 0.45) * (0.5 + k2 * 0.6), s1: 0.12, r: 2.3, g: rnd(0.75, 1.0), b: 0.16, a: 0.7, drag: 1.2 });
+        if (cd < 70 && Math.random() < 0.25 * k2) emit(FX_SMOKE, { life: rnd(1.6, 2.6), x: b.x + rnd(-0.2, 0.2), y: 1.0, z: b.z + rnd(-0.2, 0.2), vx: rnd(-0.2, 0.2), vy: rnd(0.9, 1.5), vz: rnd(-0.2, 0.2), s0: 0.35, s1: rnd(1.1, 1.6), r: 0.07, g: 0.065, b: 0.06, a: 0.5, drag: 0.6 });
+      }
     }
   }
 }
@@ -10161,7 +10308,7 @@ function explode(p, owner, under = false) {
 const perf = { acc: 0, n: 0, t: 0, fpsAcc: 0, fpsN: 0, lastAdj: 0 };
 let heartT = 0;
 function gameUpdate(dt) {
-  intelTick(); nadeTick(dt);
+  intelTick(); nadeTick(dt); barrelsTick(dt);
   const P = PLAYER;
   STATE.timeLeft -= dt;
   if (STATE.timeLeft <= 0 && P.alive) { endRaid('mia'); return; }
@@ -10305,7 +10452,7 @@ async function init() {
   mergeStatic(); pcullRebuild(); buildHitset(); buildSky(); buildLamps(); buildShafts(); if (MAP_ID !== 'desert') buildPuddles();
   { let mp = 160; try { const gl = renderer.getContext(); mp = clamp(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 160, 64, 320); } catch (e) { /* keep 160 */ }
     FX_ADD = makeParticleSystem(500, true, mp); FX_SMOKE = makeParticleSystem(420, false, mp); }
-  buildAtmos(); wxInit(); birdsReset(1);
+  buildAtmos(); wxInit(); birdsReset(1); barrelsBuild();
   buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildGlints(); buildWeapons(); buildMapBase();
   for (const e of EXTRACTS) { const b = makeBeacon(e.x, e.z, e.y); b.visible = false; STATE.beacons[e.id] = b; }
   WEAPON.root.visible = false;
@@ -10325,7 +10472,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { BAR, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
@@ -10939,6 +11086,13 @@ function handleEvent(peer, r, e) {
       const md = Math.hypot(px, py, pz);
       if (md < 1.6 && md > 0.35 && PLAYER.alive && STATE.mode === 'playing') { const right = _tmpV2.set(1, 0, 0).applyQuaternion(camera.quaternion); sfxWhiz((px * right.x + pz * right.z) / md); STATE.suppress = Math.min(1, STATE.suppress + 0.3); addMissIndicator(_na, 'e' + (n(2) | 0)); }
       if (_nb.distanceTo(camera.position) < 50) fxImpact(_nb.x, _nb.y, _nb.z, -dir.x, -dir.y, -dir.z, 'concrete');
+      break;
+    }
+    case 'b': { // a teammate lit a fuel drum (or one went off in their world): light it here too
+      if (!NET.inRaid) break;
+      const b = BAR.list[n(2) | 0]; if (!b) break;
+      const fz = clamp(n(3), 0.05, 3);
+      if (b.st === 0) barrelIgnite(b, r || null, fz, false); else if (b.st === 1) b.fuse = Math.min(b.fuse, fz);
       break;
     }
     case 't': { // someone took an item
