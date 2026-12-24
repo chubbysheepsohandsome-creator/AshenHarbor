@@ -3380,6 +3380,55 @@ function wxRoofAt(x, z) {
   if (ix < 0 || iz < 0 || ix >= N || iz >= N) return 0;
   return WX.roof[iz * N + ix];
 }
+// v62 indoor gunshot acoustics (autopilot 2026-12-25): every shot used to go into the same 2.4 s outdoor slap-back, so a
+// burst inside a warehouse sounded like one on the open quay, and a fight behind walls sounded like it was next to you.
+// acouAt(): how enclosed a spot is = something solid overhead (the v58 roof-height map) + walls on most of 8 horizontal
+// rays (≤ 16 m); cached per 1 m cell (static geometry). acouRoute(): same room → tight room / hall reverb and a low boom;
+// through walls (one side in, other out, or two different rooms) → muffled (low-pass) and quieter.
+const ACOU = { on: true, cache: new Map(), n: 0, rooms: 0, muffled: 0, log: [], last: null, lis: null, lisT: -9 };
+function acouAt(x, y, z) {
+  const k = Math.round(x) + ',' + Math.round(y * 2) + ',' + Math.round(z);
+  let r = ACOU.cache.get(k); if (r) return r;
+  const top = wxRoofAt(x, z), roof = top > y + 0.35 && top - y < 14;
+  let hits = 0, sum = 0;
+  if (roof) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = raycast(x, y, z, Math.sin(a), 0, Math.cos(a), 16); if (d < 16) hits++; sum += Math.min(d, 16); }
+  const inn = roof ? (hits >= 6 ? 1 : hits >= 4 ? 0.6 : hits >= 2 ? 0.2 : 0) : 0;
+  r = { in: inn, size: roof ? +(sum / 8).toFixed(2) : 16, top: +top.toFixed(2), hits };
+  if (ACOU.cache.size > 6000) ACOU.cache.clear();
+  ACOU.cache.set(k, r); return r;
+}
+function acouListener() {
+  if (!ACOU.lis || TIME - ACOU.lisT > 0.2 || TIME < ACOU.lisT) { const c = camera.position; ACOU.lis = acouAt(c.x, c.y, c.z); ACOU.lisT = TIME; }
+  return ACOU.lis;
+}
+// pos null = the listener's own shot. Returns send / filter factors for a sound made at pos.
+function acouRoute(pos, dist, kind) {
+  const R = { muf: 1, gain: 1, verb: 1, room: 0, hall: 0, boom: 0, mode: 'out' };
+  if (!ACOU.on) return R;
+  const L = acouListener(), S = pos ? acouAt(pos.x, pos.y, pos.z) : L;
+  const sameRoom = !pos || (S.in >= 0.6 && L.in >= 0.6 && dist < Math.max(S.size, L.size) * 1.6 + 4 && losClear(pos.x, pos.y, pos.z, camera.position.x, camera.position.y, camera.position.z));
+  if (sameRoom && S.in > 0) {
+    const k = S.in, hk = clamp((S.size - 5) / 6, 0, 1);
+    R.mode = 'room'; R.room = k * (1 - hk) * 0.9; R.hall = k * hk * 0.8; R.verb = 1 - 0.8 * k; R.boom = k * (pos ? 0.4 : 0.5);
+  } else if (pos && dist > 2.5 && Math.abs(S.in - L.in) + (S.in >= 0.6 && L.in >= 0.6 ? 1 : 0) >= 0.6) {
+    // through walls: the far side of a wall or roof takes the crack off; a shot inside leaks out boomy and dull
+    const w = clamp(Math.max(S.in, L.in), 0, 1);
+    R.mode = 'wall'; R.muf = 0.32 - 0.12 * w; R.gain = 0.7 - 0.15 * w; R.verb = L.in >= 0.6 ? 0.3 : 0.7;
+    if (L.in >= 0.6) { const hk = clamp((L.size - 5) / 6, 0, 1); R.room = 0.3 * (1 - hk); R.hall = 0.3 * hk; }
+  }
+  if (R.mode === 'room') ACOU.rooms++; else if (R.mode === 'wall') ACOU.muffled++;
+  ACOU.n++; ACOU.last = { kind, own: !pos, mode: R.mode, s: S.in, l: L.in, size: S.size, dist: +(dist || 0).toFixed(1), t: +TIME.toFixed(2) };
+  ACOU.log.push(ACOU.last); if (ACOU.log.length > 30) ACOU.log.shift();
+  return R;
+}
+// apply a route to a sound's output node o (from out()): reverb sends + the low room boom at time t
+function acouSend(o, R, vol, verbG, t, big) {
+  const ctx = AU.ctx;
+  if (verbG * R.verb > 0.004) { const s = ctx.createGain(); s.gain.value = verbG * R.verb * vol; o.input.connect(s); s.connect(AU.verb); }
+  if (AU.room && R.room > 0.02) { const s = ctx.createGain(); s.gain.value = R.room * vol * 0.9; o.input.connect(s); s.connect(AU.room); }
+  if (AU.hall && R.hall > 0.02) { const s = ctx.createGain(); s.gain.value = R.hall * vol * 0.9; o.input.connect(s); s.connect(AU.hall); }
+  if (R.boom > 0.02) tone(t + 0.012, o.input, { f0: big ? 78 : 92, f1: 36, a: 0.004, d: big ? 0.34 : 0.24, g: R.boom * (big ? 0.7 : 0.55) });
+}
 function wxInit() {
   if (MAP_ID === 'desert') return;
   wxRoofBake();
@@ -4498,6 +4547,17 @@ function initAudio() {
   for (let c = 0; c < 2; c++) { const ch = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / ctx.sampleRate; let v = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * 0.6; if (Math.abs(t - 0.19 - c * 0.03) < 0.012) v += (Math.random() * 2 - 1) * 0.9; if (Math.abs(t - 0.47 - c * 0.05) < 0.02) v += (Math.random() * 2 - 1) * 0.45; ch[i] = v; } }
   AU.verb = ctx.createConvolver(); AU.verb.buffer = ir;
   const vg = ctx.createGain(); vg.gain.value = 0.5; AU.verb.connect(vg); vg.connect(AU.master);
+  // v62 room (0.55 s, dense early reflections, dull) and hall (1.4 s, warehouse) reverbs for indoor shots
+  const mkIR = (sec, er, pw, lpK) => { const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const ch = b.getChannelData(c); let lp = 0;
+      for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate; lp += ((Math.random() * 2 - 1) - lp) * lpK; let v = lp * Math.pow(1 - i / n, pw); if (t < er && Math.random() < 0.012) v += (Math.random() * 2 - 1) * 0.8 * (1 - t / er); ch[i] = v; } }
+    return b; };
+  try {
+    AU.room = ctx.createConvolver(); AU.room.buffer = mkIR(0.55, 0.05, 2.6, 0.35);
+    AU.hall = ctx.createConvolver(); AU.hall.buffer = mkIR(1.4, 0.09, 2.2, 0.22);
+    const rg = ctx.createGain(); rg.gain.value = 0.36; AU.room.connect(rg); rg.connect(AU.master);
+    const hg = ctx.createGain(); hg.gain.value = 0.34; AU.hall.connect(hg); hg.connect(AU.master);
+  } catch (e) { AU.room = AU.hall = null; }
   // ambient wind
   const ws = ctx.createBufferSource(); ws.buffer = nb; ws.loop = true;
   const wf = ctx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 380; wf.Q.value = 0.6;
@@ -4515,13 +4575,13 @@ function initAudio() {
   ss.connect(sf); sf.connect(swell); swell.connect(AU.waterG); AU.waterG.connect(AU.master); ss.start();
 }
 function setVolume(v) { if (AU.master) AU.master.gain.value = v; }
-function out(pan, dist) {
+function out(pan, dist, muf = 1) {
   // returns node to connect into: handles stereo pan + distance lowpass
   const ctx = AU.ctx;
   const g = ctx.createGain();
   let node = g;
-  if (dist > 3) {
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = clamp(16000 / (1 + dist / 18), 500, 16000);
+  if (dist > 3 || muf < 1) {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(320, clamp(16000 / (1 + dist / 18), 500, 16000) * muf);
     g.connect(lp); node = lp;
   }
   if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1) * 0.85; node.connect(p); node = p; }
@@ -4553,8 +4613,9 @@ function sfxGun(kind, pos = null) {
   let pan = 0, dist = 0;
   if (pos) ({ pan, dist } = panFor(pos));
   const t = ctx.currentTime + dist / 343;
-  const vol = (pos ? clamp(1.4 / (1 + dist / 12), 0.03, 0.9) : 1) * (kind === 'sup' ? 0.4 : 1);
-  const o = out(pan, dist);
+  const AR = acouRoute(pos, dist, kind);
+  const vol = (pos ? clamp(1.4 / (1 + dist / 12), 0.03, 0.9) : 1) * (kind === 'sup' ? 0.4 : 1) * AR.gain;
+  const o = out(pan, dist, AR.muf);
   o.input.gain.value = vol;
   const big = kind === 'dmr' || kind === 'akm' || kind === 'sup' || kind === 'sg' || kind === 'mg';
   if (kind === 'sg') { noiseBurst(t, o.input, { f: 500, q: 0.4, type: 'lowpass', a: 0.002, d: 0.45, g: 1.0 }); tone(t, o.input, { f0: 70, f1: 30, a: 0.001, d: 0.3, g: 1 }); }
@@ -4564,7 +4625,7 @@ function sfxGun(kind, pos = null) {
   noiseBurst(t, o.input, { f: big ? 700 : 900, q: 0.5, type: 'lowpass', a: 0.002, d: big ? 0.3 : sm ? 0.12 : 0.18, g: sm ? 0.55 : 0.7 });
   tone(t, o.input, { f0: big ? 110 : sm ? 175 : 140, f1: 38, a: 0.001, d: big ? 0.2 : sm ? 0.08 : 0.12, g: big ? 0.9 : sm ? 0.45 : 0.6 });
   if (!pos) { noiseBurst(t + 0.005, o.input, { f: 5200, q: 2, a: 0.0005, d: 0.02, g: 0.25 }); tone(t, o.input, { f0: big ? 70 : 85, f1: 32, a: 0.0008, d: big ? 0.16 : 0.09, g: kind === 'sup' ? 0.5 : big ? 0.85 : 0.55 }); } // mechanism + chest thump
-  const send = ctx.createGain(); send.gain.value = (pos ? 0.55 : 0.32) * vol; o.input.connect(send); send.connect(AU.verb);
+  acouSend(o, AR, vol, pos ? 0.55 : 0.32, t, big);
 }
 function sfxClick(f = 2600, g = 0.12, delay = 0) { if (!AU.ctx) return; const t = AU.ctx.currentTime + delay; noiseBurst(t, AU.master, { f, q: 6, a: 0.0005, d: 0.025, g }); tone(t, AU.master, { f0: f * 0.6, type: 'triangle', a: 0.0005, d: 0.03, g: g * 0.5 }); }
 function sfxReload(def, T = def.reload, kind = 'old', empty = false) {
@@ -10149,11 +10210,11 @@ function explode(p, owner, under = false, xo = {}) {
   const dc = camera.position.distanceTo(p);
   if (under) sfxSplash(p, 1);
   else if (AU.ctx) {
-    const { pan, dist } = panFor(p), t = AU.ctx.currentTime + dist / 343, o = out(pan, dist), vol = clamp(2.2 / (1 + dist / 14), 0.05, 1.4);
+    const { pan, dist } = panFor(p), AR = acouRoute(p, dist, 'boom'), t = AU.ctx.currentTime + dist / 343, o = out(pan, dist, AR.muf), vol = clamp(2.2 / (1 + dist / 14), 0.05, 1.4) * AR.gain;
     o.input.gain.value = vol;
     noiseBurst(t, o.input, { f: 300, q: 0.4, type: 'lowpass', a: 0.002, d: 0.9, g: 1.2 }); noiseBurst(t, o.input, { f: 1500, q: 0.5, a: 0.001, d: 0.25, g: 0.8 });
     tone(t, o.input, { f0: 55, f1: 24, a: 0.002, d: 0.7, g: 1.2 });
-    const send = AU.ctx.createGain(); send.gain.value = 0.7 * vol; o.input.connect(send); send.connect(AU.verb);
+    acouSend(o, AR, vol, 0.7, t, true);
     if (dc < 9) tone(AU.ctx.currentTime + 0.05, AU.master, { f0: 3900, a: 0.05, d: 2.4, g: 0.04 * (1 - dc / 9) });   // ringing ears
   }
   FEEL.shake = Math.min(1.6, FEEL.shake + clamp(2.2 - dc / 10, 0, 1.6) * (under ? 0.4 : 1));
@@ -10503,7 +10564,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { sfxGun, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
