@@ -4647,12 +4647,35 @@ function sfxReload(def, T = def.reload, kind = 'old', empty = false) {
   else if (empty) { sfxClick(3000, 0.17, T * 0.77); sfxClick(1600, 0.14, T * 0.785); }
   else sfxClick(900, 0.07, T * 0.86);
 }
+// v63 indoor footsteps (autopilot 2026-12-25, the idea left by v62): steps used to sound the same on the open quay and inside
+// a shed. Now a step inside a room (acouAt in ≥ 0.6) gets a soft send into the v62 room / hall reverb, sized by the room, and
+// on concrete a touch more heel; a contractor walking in YOUR room (line of sight) gets the same send, so you can hear he is
+// in here with you; steps through walls stay dull and dry (v32). Levels kept soft: a short tail, no louder peak.
+function stepRoom(pos) {
+  const L = acouListener();
+  if (!ACOU.on || L.in < 0.6) return null;
+  const S = pos ? acouAt(pos.x, pos.y + 1.2, pos.z) : L;
+  if (S.in < 0.6) return null;
+  const hk = clamp((S.size - 5) / 6, 0, 1), k = Math.min(S.in, L.in);
+  return { room: k * (1 - hk) * 0.75, hall: k * hk * 0.65 };
+}
+function stepSend(o, sr, vol) {
+  const ctx = AU.ctx;
+  if (AU.room && sr.room > 0.02) { const s = ctx.createGain(); s.gain.value = sr.room * vol; o.input.connect(s); s.connect(AU.room); }
+  if (AU.hall && sr.hall > 0.02) { const s = ctx.createGain(); s.gain.value = sr.hall * vol; o.input.connect(s); s.connect(AU.hall); }
+  STEPS.room++;
+}
 function sfxStep(sprint, surface = 'concrete') {
   if (!AU.ctx) return;
   const t = AU.ctx.currentTime;
   const g = sprint ? 0.16 : 0.09;
-  noiseBurst(t, AU.master, { f: surface === 'metal' ? 1500 : surface === 'wood' ? 500 : 700, q: surface === 'metal' ? 4 : 0.8, type: 'bandpass', a: 0.003, d: 0.07, g, rate: rnd(0.8, 1.2) });
-  noiseBurst(t + 0.01, AU.master, { f: 3800, q: 1, a: 0.002, d: 0.03, g: g * 0.35 });
+  const sr = stepRoom(null), o = out(0, 0); o.input.gain.value = 1;
+  noiseBurst(t, o.input, { f: surface === 'metal' ? 1500 : surface === 'wood' ? 500 : 700, q: surface === 'metal' ? 4 : 0.8, type: 'bandpass', a: 0.003, d: 0.07, g, rate: rnd(0.8, 1.2) });
+  noiseBurst(t + 0.01, o.input, { f: 3800, q: 1, a: 0.002, d: 0.03, g: g * 0.35 });
+  if (sr) {
+    if (surface === 'concrete') noiseBurst(t + 0.006, o.input, { f: 240, type: 'lowpass', a: 0.002, d: 0.05, g: g * 0.6 });   // heel on a hard floor
+    stepSend(o, sr, 1.1);
+  }
 }
 function sfxHit(head, kill, arm, helm) {
   if (!AU.ctx) return;
@@ -6590,7 +6613,7 @@ function animateCrumple(e, dt) {
   if (!F.thud && t >= F.t1) { F.thud = true; sfxBodyFall(e.pos, F.slump); }
 }
 // enemy / teammate footsteps. Loudness from speed (sprint carries ~25 m, walk ~10 m, crouch-walk ~4 m), muffled through walls
-const STEPS = { on: true, n: 0, muff: 0, last: 0 };
+const STEPS = { on: true, n: 0, muff: 0, room: 0, last: 0 };
 function sfxSoldierStep(pos, vs, crouch, key) {
   if (!STEPS.on || STATE.mode !== 'playing' || !PLAYER.alive) return;
   const loud = clamp((vs - 0.3) / 3.6, 0.12, 1) * (1 - crouch * 0.7);
@@ -6610,6 +6633,7 @@ function sfxSoldierStep(pos, vs, crouch, key) {
   let dest = o.input;
   if (!clear) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(o.input); dest = lp; g *= 0.6; STEPS.muff++; }
   o.input.gain.value = Math.min(0.2, g); STEPS.n++;
+  if (clear && dist > 1) { const sr = stepRoom(pos); if (sr && (dist < 2 || losClear(camera.position.x, camera.position.y, camera.position.z, pos.x, pos.y + 1.4, pos.z))) stepSend(o, sr, 1.1); }
   const surf = surfaceUnder(pos);
   noiseBurst(t, dest, { f: surf === 'metal' ? 1350 : surf === 'wood' ? 480 : 650, q: surf === 'metal' ? 3.5 : 0.8, a: 0.003, d: 0.065 + loud * 0.03, g: 1, rate: rnd(0.8, 1.15) });
   noiseBurst(t + 0.012, dest, { f: 260, type: 'lowpass', a: 0.002, d: 0.06, g: 0.5 * (0.4 + loud) }); // heel weight
@@ -10564,7 +10588,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { sfxGun, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
