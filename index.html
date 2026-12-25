@@ -4301,8 +4301,35 @@ function woundDrip(e, dt) {
   emit(FX_SMOKE, { life: tf, x: e.pos.x + sx, y, z: e.pos.z + sz, vx: e.vel.x * 0.5, vy: -0.4, vz: e.vel.z * 0.5, s0: 0.05, s1: 0.035, r: 0.3, g: 0.015, b: 0.015, a: 0.95, grav: 9.8, drag: 0.3 });
   if (Math.random() < 0.6) emit(FX_SMOKE, { life: rnd(3.5, 4.5), x: e.pos.x + sx, y: e.pos.y + 0.03, z: e.pos.z + sz, s0: 0.17, s1: 0.21, r: 0.22, g: 0.012, b: 0.012, a: 0.85 });
 }
-function fxMuzzleSmoke(x, y, z) {
-  if (Math.random() < 0.4) emit(FX_SMOKE, { life: rnd(0.4, 0.8), x, y, z, vx: rnd(-0.2, 0.2), vy: rnd(0.2, 0.6), vz: rnd(-0.2, 0.2), s0: 0.02, s1: 0.12, r: 0.7, g: 0.7, b: 0.7, a: 0.12, drag: 2 });
+function fxMuzzleSmoke(x, y, z, heat = 0) {
+  if (Math.random() < 0.4 + Math.min(0.5, heat * 0.5)) emit(FX_SMOKE, { life: rnd(0.4, 0.8) * (1 + heat * 0.5), x, y, z, vx: rnd(-0.2, 0.2), vy: rnd(0.2, 0.6), vz: rnd(-0.2, 0.2), s0: 0.02, s1: 0.12 + heat * 0.06, r: 0.7, g: 0.7, b: 0.7, a: 0.12 + Math.min(0.1, heat * 0.1), drag: 2 });
+}
+// v67 barrel heat (autopilot 2026-12-26): before, a gun looked exactly the same after a 100-round MG-4 belt as after one
+// shot — the only smoke was a faint puff per shot. Now every carried gun has a barrel heat that builds per round (more
+// for big cartridges and shotguns, less for pistols, more smoke with a suppressor) and cools over ~7–12 s (faster in
+// rain). When you stop firing with a hot barrel, thin grey wisps curl up from the muzzle for a few seconds (stronger
+// the hotter it is, also through a reload); the per-shot puff gets a little denser as the barrel heats. World-space
+// particles in the existing smoke pool: no draw calls, no render change. Debug: __ashfall.HEAT, heatAdd.
+const HEAT = { on: true, min: 0.22, n: 0, peak: 0, emitN: 0, last: null };
+function heatAdd(def) {
+  const f = def.pellets ? 2.6 : Math.pow(clamp((def.dmg || 30) / 34, 0.6, 3), 0.7);
+  return 0.032 * f * (def.pistol ? 0.6 : 1) * (def.snd === 'sup' ? 1.35 : 1);
+}
+function heatShot(w, def) {
+  w.heat = Math.min(1.3, (w.heat || 0) + heatAdd(def)); HEAT.n++; HEAT.peak = Math.max(HEAT.peak, w.heat);
+}
+function heatUpdate(w, def, dt) {
+  const rain = WX && WX.on ? 1.5 : 1;
+  for (const o of WEAPON.list) if (o && o.heat > 0) o.heat = Math.max(0, o.heat - dt * (0.07 + 0.05 * o.heat) * rain);
+  if (!HEAT.on || !w.model || !w.model.muzzle || !WEAPON.root.visible || WEAPON.firingT < 0.3) return;
+  const h = w.heat || 0; if (h < HEAT.min) return;
+  w.wispT = (w.wispT || 0) - dt * Math.min(18, 6 + 18 * (h - HEAT.min)) * (def.snd === 'sup' ? 1.4 : 1);
+  if (w.wispT > 0) return;
+  w.wispT += 1;
+  camera.updateMatrixWorld(); w.model.muzzle.getWorldPosition(_mz);
+  const k = Math.min(1, h), g = rnd(0.74, 0.84);
+  emit(FX_SMOKE, { life: rnd(1.5, 2.3), x: _mz.x + rnd(-0.01, 0.01), y: _mz.y + 0.01, z: _mz.z + rnd(-0.01, 0.01), vx: rnd(-0.07, 0.07), vy: rnd(0.22, 0.42) + k * 0.12, vz: rnd(-0.07, 0.07), s0: 0.02, s1: rnd(0.11, 0.16) + k * 0.06, r: g, g, b: g * 1.03, a: 0.28 + 0.24 * k, drag: 0.4 });
+  HEAT.emitN++; HEAT.last = { x: _mz.x, y: _mz.y, z: _mz.z, h };
 }
 
 // pooled effects (tracers, bullet holes, shells) draw as one InstancedMesh each: a firefight used to add one draw
@@ -6187,7 +6214,7 @@ function fireShot() {
   WEAPON.flashT = def.snd === 'sup' ? 0.0 : 0.045;
   vmFlash.rotation.z = Math.random() * 6.28; const fs = rnd(0.8, 1.25) * (def.pellets ? 1.5 : 1); vmFlash.scale.set(fs, fs, fs);
   flashLight.position.copy(_mz); flashLight.intensity = Math.max(flashLight.intensity, def.snd === 'sup' ? 0 : IS_TOUCH ? 7 : 16);
-  fxMuzzleSmoke(_mz.x, _mz.y, _mz.z);
+  heatShot(w, def); fxMuzzleSmoke(_mz.x, _mz.y, _mz.z, w.heat);
   sfxGun(def.snd || def.id);
   noiseEvent(o, def.noiseR || 95);
   if (NET.rm && NET.inRaid) netEvent('s', r2(_mz.x), r2(_mz.y), r2(_mz.z), r2(_hp.x), r2(_hp.y), r2(_hp.z), WEAPON.idx, def.snd || def.id);
@@ -6373,6 +6400,7 @@ function weaponUpdate(dt) {
   WEAPON.root.visible = P.alive;
   UI.scope.hidden = true;
   UI.cross.classList.toggle('hide', WEAPON.adsT > 0.5 || P.sprinting);
+  heatUpdate(w, def, dt);
 }
 
 // ================= enemies =================
@@ -10722,7 +10750,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { HEAT, heatAdd, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
