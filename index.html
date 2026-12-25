@@ -3946,16 +3946,16 @@ function sfxSmoke(pos) {
   noiseBurst(t + 0.05, o.input, { f: 700, q: 0.4, type: 'lowpass', a: 0.4, d: 2.0, g: 0.12 });
 }
 // an enemy throws a canister so it lands between him and the threat (dist m from him)
-function enemyThrowSmoke(e, tx, tz, why) {
+function enemyThrowSmoke(e, tx, tz, why, at, quiet) {   // at: land exactly this far toward (tx, tz) (v66 push smoke)
   if (!SMOKE.on || e.dead || e.puppet || !(e.smokes > 0) || TIME - SMOKE.lastT < SMOKE.cd || SMOKE.C.length >= SMOKE.max) return false;
   const vx = tx - e.pos.x, vz = tz - e.pos.z, L = Math.hypot(vx, vz); if (L < 3) return false;
-  const want = clamp(L * 0.38, 3.5, 8.5), ux = vx / L, uz = vz / L;
+  const want = at ? clamp(at, 3, 15) : clamp(L * 0.38, 3.5, 8.5), ux = vx / L, uz = vz / L;
   const from = new V3(e.pos.x, e.pos.y + 1.5, e.pos.z);
   let px = e.pos.x + ux * want, pz = e.pos.z + uz * want;
   if (!losClear(from.x, from.y, from.z, px, e.pos.y + 1.0, pz)) { px = e.pos.x + ux * 2.6; pz = e.pos.z + uz * 2.6; }   // a wall in the way: drop it close
   const ty = groundAt(px, pz, e.pos.y + 1) + 0.1, tf = clamp(want / 10, 0.5, 0.95);
   const n = throwNade(from, new V3((px - from.x) / tf, (ty - from.y) / tf + 0.5 * 9.8 * tf, (pz - from.z) / tf), e, 'smoke');
-  e.smokes--; SMOKE.lastT = TIME; SMOKE.thrown++; enemyShout(e, 'smoke');
+  e.smokes--; SMOKE.lastT = TIME; SMOKE.thrown++; if (!quiet) enemyShout(e, 'smoke');
   SMOKE.log.push({ ev: 'throw', why, idx: e.idx, t: +TIME.toFixed(2) }); if (SMOKE.log.length > 20) SMOKE.log.shift();
   return n;
 }
@@ -6645,8 +6645,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -6658,7 +6658,7 @@ function enemyShout(e, kind, delay = 0) {
 }
 function voxSay(e, kind) {
   if (e.dead || STATE.mode !== 'playing') return false;
-  if (TIME - VOX.lastT < 0.55 && kind !== 'nade' && kind !== 'fall' && kind !== 'drum' && kind !== 'push' && kind !== 'cover') return false;
+  if (TIME - VOX.lastT < 0.55 && kind !== 'nade' && kind !== 'fall' && kind !== 'drum' && kind !== 'push' && kind !== 'cover' && kind !== 'spush' && kind !== 'csmoke') return false;
   const lines = VOX.L[kind]; if (!lines) return false;
   // one line per shouter at a time; at most three on screen (oldest goes)
   for (let i = VOX.live.length - 1; i >= 0; i--) if (VOX.live[i].e === e) VOX.live.splice(i, 1);
@@ -6708,6 +6708,7 @@ function voxUpdate() {
     // the free strip between the vitals panel (left) and the weapon panel (right)
     VOX.bandT = now; const a = $('vitals').getBoundingClientRect(), b = $('weaponInfo').getBoundingClientRect();
     VOX.band = [a.width > 2 ? a.right + 8 : 12, b.width > 2 ? b.left - 8 : W - 12];
+    VOX.rows = [a.width > 2 ? [a.top, a.bottom] : null, b.width > 2 ? [b.top, b.bottom] : null];
   }
   for (let i = 0; i < VOX.els.length; i++) {
     const E = VOX.els[i], L = show ? VOX.live[i] : null;
@@ -6729,7 +6730,12 @@ function voxUpdate() {
       // two shouters close together on screen: stack the second one above instead of overlapping
       const hw = (txt.length * 14 + 52) / 2;
       for (let g = 0; g < 4 && boxes.some((q) => x - hw < q[1] && q[0] < x + hw && y - 24 < q[3] && q[2] < y); g++) y -= 25;
-      y = Math.max(y, 28); boxes.push([x - hw, x + hw, y - 24, y]);
+      y = Math.max(y, 28);
+      // (v66) a shouter standing behind the vitals or weapon panel: slide his line into the free strip so the panel never covers it
+      const R0 = VOX.rows && VOX.rows[0], R1 = VOX.rows && VOX.rows[1];
+      if (R1 && y > R1[0] && y - 24 < R1[1] && x + hw > VOX.band[1]) x = Math.max(VOX.band[1] - hw, W * 0.5);
+      if (R0 && y > R0[0] && y - 24 < R0[1] && x - hw < VOX.band[0]) x = Math.min(VOX.band[0] + hw, W * 0.5);
+      boxes.push([x - hw, x + hw, y - 24, y]);
     }
     const k = ax + Math.round(x) + '|' + Math.round(y) + '|' + txt + dtx + Math.round(op * 20);
     if (k === E.k) continue;
@@ -7512,6 +7518,10 @@ class Enemy {
     if (!why && !(w && w.reloadT > 0) && !this.pushDone) { this.pushDone = true; this.pushT = Math.min(this.pushT, TIME + 0.5); }
     if (why) { this.pushEnd(why); return false; }
     if (!this.canSee) this.lastKnown.copy(PLAYER.pos);   // he heard the mag go in: he knows where you are
+    if (TIME < (this.pushWait || 0)) {   // (v66) pulling the pin on his smoke: a beat on the spot, crouched, before the run
+      this._pvx = 0; this._pvz = 0; this._pvs = 0; this.crouchWant = true; this.peeking = false; this.cover = null; this.lostT = 0;
+      this.yawT = Math.atan2(-(PLAYER.pos.x - this.pos.x), -(PLAYER.pos.z - this.pos.z)); return true;
+    }
     const tx = this.canSee ? T.pos.x : this.lastKnown.x, tz = this.canSee ? T.pos.z : this.lastKnown.z;
     const dx = tx - this.pos.x, dz = tz - this.pos.z, L = Math.hypot(dx, dz) || 1;
     this._pvx = dx / L; this._pvz = dz / L; this._pvs = RPUSH.speed;
@@ -8663,7 +8673,7 @@ function startRaid(opts = {}) {
   resetWeapons(); WEAPON.root.visible = true;
   spawnEnemies(mulberry32((seed ^ 0x9e3779b9) | 0), opts.players || 1, !!opts.puppet);
   placeContainers(seed); pcullRebuild();
-  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99; clearWaterFx(); clearSmoke(); birdsReset(seed); barrelsReset(); RPUSH.next = 0; RPUSH.n = 0; RPUSH.log.length = 0; RPUSH.covN = 0; RPUSH.covHold = 0; RPUSH.covShots = 0; RPUSH.clog.length = 0;
+  for (const n of NADES) scene.remove(n.m); NADES.length = 0; STATE.nadeT = -99; clearWaterFx(); clearSmoke(); birdsReset(seed); barrelsReset(); RPUSH.next = 0; RPUSH.n = 0; RPUSH.log.length = 0; RPUSH.covN = 0; RPUSH.covHold = 0; RPUSH.covShots = 0; RPUSH.clog.length = 0; RPUSH.smN = 0; RPUSH.slog.length = 0;
   for (const b of STATE.intelMarks || []) scene.remove(b);
   STATE.intelMarks = [];
   if (P.intel) {
@@ -10334,7 +10344,10 @@ const BAR = { on: true, list: [], mesh: null, burning: 0, hp: 55, R: 7.5, fuse: 
 // a few seconds instead of hiding, firing on the move (wider spread). He stops when close, hit, or when your reload is done.
 const RPUSH = { on: true, next: 0, gap: 12, n: 0, log: [], near: 5.5, minD: 7, maxD: 30, hearD: 18, speed: 4.2, spr: 1.3,
   // (v65) cover fire: a second contractor holds his spot and lays fire on you (or where you were) while his mate rushes in
-  cov: true, covN: 0, covMaxD: 55, covSpr: 1.2, covPause: 0.35, covHold: 0, covShots: 0, clog: [] };
+  cov: true, covN: 0, covMaxD: 55, covSpr: 1.2, covPause: 0.35, covHold: 0, covShots: 0, clog: [],
+  // (v66) smoke for the push: across an open lane (≥ 12 m, nothing between him and you) the pusher, or else his coverer,
+  // lobs a smoke onto the middle of the run first; the pusher waits 0.6 s for it, then runs in through the cloud
+  sm: true, smN: 0, smMinD: 12, smAt: 0.5, smMax: 14, smWait: 0.6, smCovR: 16, slog: [] };
 // pick the mate who covers the pusher: the nearest other contractor fighting you who sees you (or saw you < 2.5 s ago), within 55 m
 function coverPick(pusher) {
   if (!RPUSH.cov || !pusher) return null;
@@ -10353,6 +10366,27 @@ function coverPick(pusher) {
   RPUSH.clog.push({ idx: best.idx, t: TIME, ev: 'start', p: pusher.idx, d: +best.pos.distanceTo(PLAYER.pos).toFixed(1) }); if (RPUSH.clog.length > 30) RPUSH.clog.shift();
   return best;
 }
+// (v66) smoke for the push: who throws (the pusher if he carries one, else the coverer if he can reach the spot), or null
+function pushSmoke(P, C, D) {
+  if (!RPUSH.sm || !SMOKE.on || !P || D === DIFF.easy || TIME - SMOKE.lastT < SMOKE.cd || SMOKE.C.length >= SMOKE.max) return null;
+  const E = LOCALT.eye, ey = P.pos.y + 1.5, d = Math.hypot(PLAYER.pos.x - P.pos.x, PLAYER.pos.z - P.pos.z);
+  if (d < RPUSH.smMinD) return null;
+  if (!losClear(P.pos.x, ey, P.pos.z, E.x, E.y, E.z)) return null;   // he has cover on the way: no need
+  if (smokeBlocks(P.pos.x, ey, P.pos.z, E.x, E.y, E.z)) return null;   // already screened
+  const at = Math.min(d * RPUSH.smAt, RPUSH.smMax), k = at / d, sx = P.pos.x + (PLAYER.pos.x - P.pos.x) * k, sz = P.pos.z + (PLAYER.pos.z - P.pos.z) * k;
+  let who = null;
+  if (P.smokes > 0) who = P;
+  else if (C && C.smokes > 0 && !C.dead) {
+    const cd = Math.hypot(sx - C.pos.x, sz - C.pos.z);
+    if (cd >= 3 && cd <= RPUSH.smCovR && losClear(C.pos.x, C.pos.y + 1.5, C.pos.z, sx, C.pos.y + 1.0, sz)) who = C;
+  }
+  if (!who) return null;
+  const at2 = who === P ? at : Math.hypot(sx - who.pos.x, sz - who.pos.z);
+  if (!enemyThrowSmoke(who, sx, sz, 'push', at2, true)) return null;
+  if (who === P) { P.pushWait = TIME + RPUSH.smWait; P.pushT += RPUSH.smWait; if (C && C.covT > 0) C.covT += RPUSH.smWait; }
+  RPUSH.smN++; RPUSH.slog.push({ idx: who.idx, p: P.idx, self: who === P, t: TIME, x: +sx.toFixed(1), z: +sz.toFixed(1), d: +d.toFixed(1) }); if (RPUSH.slog.length > 20) RPUSH.slog.shift();
+  return who;
+}
 function reloadHeard(dur, Dov) {   // Dov: tests only
   if (!RPUSH.on || STATE.mode !== 'playing' || !PLAYER.alive || TIME < RPUSH.next) return null;
   const D = Dov || DIFF[RAID_DIFF] || DIFF.normal; if (D === DIFF.easy) return null;
@@ -10367,10 +10401,12 @@ function reloadHeard(dur, Dov) {   // Dov: tests only
   if (!best) return null;
   if (Math.random() > (D === DIFF.hard ? 0.8 : 0.55)) { RPUSH.next = TIME + 4; return null; }
   best.pushT = TIME + clamp(dur + 1, 2.5, 4.5); best.pushHp = best.hp; best.pushDone = false;
-  best.cover = null; best.burst = 0; best.voxT = -99; enemyShout(best, 'push');
+  best.cover = null; best.burst = 0; best.voxT = -99; best.pushWait = 0;
+  const cov = coverPick(best), sm = pushSmoke(best, cov, D);
+  enemyShout(best, sm === best ? 'spush' : 'push');
+  if (sm && sm === cov) for (const q of VOX.q) if (q.e === cov && q.kind === 'cover') q.kind = 'csmoke';
   RPUSH.next = TIME + RPUSH.gap; RPUSH.n++;
-  RPUSH.log.push({ idx: best.idx, t: TIME, ev: 'start', d: +bd.toFixed(1) }); if (RPUSH.log.length > 30) RPUSH.log.shift();
-  coverPick(best);
+  RPUSH.log.push({ idx: best.idx, t: TIME, ev: 'start', d: +bd.toFixed(1), sm: sm ? (sm === best ? 'self' : 'cov') : '' }); if (RPUSH.log.length > 30) RPUSH.log.shift();
   return best;
 }
 function drumPick(e, D) {
@@ -10686,7 +10722,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { RPUSH, reloadHeard, coverPick, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
