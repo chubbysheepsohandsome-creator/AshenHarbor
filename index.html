@@ -3816,9 +3816,9 @@ function waterRingsInit() {
   im.setColorAt(0, new THREE.Color(0, 0, 0)); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(im); NOAO.push(im); WATERFX.rings = im; return im;
 }
-function waterRing(x, z, r0, r1, life, a) {
+function waterRing(x, z, r0, r1, life, a, y = WATER_Y) {
   if (WATERFX.R.length >= WATERFX.max) WATERFX.R.shift();
-  WATERFX.R.push({ x, z, r0, r1, life, t: 0, a });
+  WATERFX.R.push({ x, z, r0, r1, life, t: 0, a, y });
 }
 const _wrM = new THREE.Matrix4(), _wrC = new THREE.Color();
 function updateWaterRings(dt) {
@@ -3827,7 +3827,7 @@ function updateWaterRings(dt) {
   for (let i = R.length - 1; i >= 0; i--) { R[i].t += dt; if (R[i].t >= R[i].life) R.splice(i, 1); }
   for (const r of R) {
     const k = r.t / r.life, e = 1 - (1 - k) * (1 - k), sc = (r.r0 + (r.r1 - r.r0) * e) * 2;
-    _wrM.makeScale(sc, 1, sc); _wrM.setPosition(r.x, WATER_Y + 0.025, r.z); im.setMatrixAt(n, _wrM);
+    _wrM.makeScale(sc, 1, sc); _wrM.setPosition(r.x, (r.y ?? WATER_Y) + 0.025, r.z); im.setMatrixAt(n, _wrM);
     const f = r.a * Math.pow(1 - k, 1.6) * Math.min(1, k * 12); _wrC.setRGB(f * 0.8, f * 0.86, f * 0.9); im.setColorAt(n, _wrC); n++;
   }
   im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -4733,6 +4733,51 @@ function sfxStep(sprint, surface = 'concrete') {
     if (surface === 'concrete') noiseBurst(t + 0.006, o.input, { f: 240, type: 'lowpass', a: 0.002, d: 0.05, g: g * 0.6 });   // heel on a hard floor
     stepSend(o, sr, 1.1);
   }
+  const P = PLAYER;
+  if (P && P.pos && stepWet(P.pos.x, P.pos.y, P.pos.z)) { wetSplashSnd(t, o.input, g, sprint, surface); RSTEP.pl++; }
+}
+// v69 wet footsteps in rain (autopilot 2026-12-27, the idea left by v68): in a rainy harbour raid every step used to sound and
+// look as dry as at sunset. Now a step out in the open (no roof over it on the v58 roof map) gets a soft wet slap + a few
+// thin drop ticks on top of the surface sound (yours and contractors'), and a contractor running on the quay or pier within
+// 45 m in front of you kicks up a small puddle splash at his foot: a few drops, a low mist puff and a ring on the ground,
+// so on a phone in the rain you can see where someone is running, not only hear it. Under a roof, on a container top, in the
+// dry and at 赤砂前哨: unchanged. Particles go into the existing FX_SMOKE pool / water-ring instancing (no new draw calls).
+const RSTEP = { on: true, pl: 0, en: 0, kick: 0, win: [], cap: 10, last: null, log: [] };
+function stepWet(x, y, z) {
+  if (!RSTEP.on || !WX || !WX.on || MAP_ID === 'desert') return false;
+  return !(wxRoofAt(x, z) > y + 0.3);
+}
+function wetSplashSnd(t, dest, g, run, surface) {
+  const k = surface === 'metal' ? 0.55 : 1;
+  noiseBurst(t + 0.004, dest, { f: rnd(1700, 2500), q: 0.9, a: 0.002, d: run ? 0.1 : 0.075, g: g * 0.75 * k, rate: rnd(0.85, 1.15) });   // the slap
+  noiseBurst(t + rnd(0.025, 0.045), dest, { f: rnd(3600, 4800), q: 1.6, a: 0.001, d: 0.045, g: g * 0.32 * k });                         // drops falling back
+  if (run && Math.random() < 0.6) noiseBurst(t + rnd(0.06, 0.09), dest, { f: rnd(4200, 5600), q: 2, a: 0.001, d: 0.03, g: g * 0.18 * k });
+}
+const _rkF = new THREE.Vector3();
+function stepKick(s, vs, crouch) {
+  if (!RSTEP.on || !WX.on || vs < 1.0 || crouch > 0.7 || !FX_SMOKE || !FX_ADD) return false;
+  const r = s.root.position, cam = camera.position;
+  const dx = r.x - cam.x, dz = r.z - cam.z, d = Math.hypot(dx, dz);
+  if (d > 45 || d < 0.8) return false;
+  camera.getWorldDirection(_rkF);
+  if ((dx * _rkF.x + dz * _rkF.z) / d < 0.25) return false;                     // behind you / far off to the side: nobody sees it
+  if (!stepWet(r.x, r.y, r.z) || surfaceUnder(r) === 'metal') return false;   // no puddles on a container roof
+  const now = TIME; RSTEP.win = RSTEP.win.filter((q) => now - q < 0.25);
+  if (RSTEP.win.length >= RSTEP.cap) return false;
+  RSTEP.win.push(now); RSTEP.kick++;
+  const yaw = s.root.rotation.y, side = (Math.floor(s.walkPh / Math.PI) & 1) ? 1 : -1;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), lx = -fz, lz = fx;           // forward / left of the runner
+  const x = r.x + lx * side * 0.13 + fx * 0.1, z = r.z + lz * side * 0.13 + fz * 0.1, y = r.y + 0.03;
+  const run = clamp((vs - 1) / 3, 0, 1), lod = IS_TOUCH && d > 25 ? 0.6 : 1;
+  const nd = Math.max(2, Math.round((3 + run * 3) * lod));
+  for (let i = 0; i < nd; i++) {
+    const a = rnd(0, 6.283), h = rnd(0.4, 1.1) * (0.7 + run * 0.5);
+    emit(FX_ADD, { life: rnd(0.3, 0.45), x, y, z, vx: Math.sin(a) * h - fx * 0.6, vy: rnd(1.3, 2.4) * (0.8 + run * 0.4), vz: Math.cos(a) * h - fz * 0.6, s0: rnd(0.08, 0.12) * (1 + d / 40), s1: 0.05, r: 0.42, g: 0.45, b: 0.5, a: 1, grav: 9.8, drag: 0.7 });   // drops catching the grey light
+  }
+  emit(FX_SMOKE, { life: rnd(0.6, 0.8), x, y: y + 0.08, z, vx: -fx * 0.3, vy: 0.35, vz: -fz * 0.3, s0: 0.2, s1: 0.55 + run * 0.2, r: 1, g: 1, b: 1, a: 0.5 + run * 0.12, drag: 2.2 });
+  waterRing(x, z, 0.05, 0.34 + run * 0.14, 0.6, 0.75, y);
+  RSTEP.last = { x, y, z, t: now, d: +d.toFixed(1) };
+  return true;
 }
 function sfxHit(head, kill, arm, helm) {
   if (!AU.ctx) return;
@@ -6597,7 +6642,7 @@ function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw, limp = 0)
   const lp = limp * clamp(vs / 0.7, 0, 1) * (1 - crouch), stR = Math.cos(ph0) > 0;
   s.walkPh = ph0 + dt * vs * 3.4 * (1 + lp * (stR ? 0.7 : -0.25));
   // a foot plants every half stride: other soldiers' steps are heard (distance, direction, cover, surface)
-  if (s.moveAmt > 0.3 && crouch < 0.98 && Math.floor(s.walkPh / Math.PI) !== Math.floor(ph0 / Math.PI)) sfxSoldierStep(s.root.position, vs, crouch, s.sndKey);
+  if (s.moveAmt > 0.3 && crouch < 0.98 && Math.floor(s.walkPh / Math.PI) !== Math.floor(ph0 / Math.PI)) { if (WX.on) stepKick(s, vs, crouch); sfxSoldierStep(s.root.position, vs, crouch, s.sndKey); }
   const fwdV = (-Math.sin(yaw) * vx - Math.cos(yaw) * vz) >= -0.2 ? 1 : -1;
   const sw = Math.sin(s.walkPh) * 0.6 * s.moveAmt * fwdV, cr = crouch;
   s.thL.rotation.x = lerp(sw, 1.25, cr); s.thR.rotation.x = lerp(-sw * (1 - 0.45 * lp), 0.2, cr);
@@ -6696,6 +6741,7 @@ function sfxSoldierStep(pos, vs, crouch, key) {
   const surf = surfaceUnder(pos);
   noiseBurst(t, dest, { f: surf === 'metal' ? 1350 : surf === 'wood' ? 480 : 650, q: surf === 'metal' ? 3.5 : 0.8, a: 0.003, d: 0.065 + loud * 0.03, g: 1, rate: rnd(0.8, 1.15) });
   noiseBurst(t + 0.012, dest, { f: 260, type: 'lowpass', a: 0.002, d: 0.06, g: 0.5 * (0.4 + loud) }); // heel weight
+  if (stepWet(pos.x, pos.y, pos.z)) { wetSplashSnd(t, dest, 0.9, loud > 0.55, surf); RSTEP.en++; }   // v69 rain: a wet slap
   if (loud > 0.55 && Math.random() < 0.45) noiseBurst(t + rnd(0.03, 0.07), dest, { f: rnd(2600, 3400), q: 3, a: 0.001, d: 0.04, g: 0.22 }); // gear rattle on the run
 }
 // enemy voice callouts: contractors shout short, readable lines (reloading, grenade out, man down, flanking…) — a muffled
@@ -10780,7 +10826,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
