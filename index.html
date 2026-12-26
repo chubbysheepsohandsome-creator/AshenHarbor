@@ -5537,6 +5537,16 @@ function gunKit(g, k) {
     const [gy, gz] = k.gripAt;
     const v = new THREE.Group(); g.add(v); P(v, RB(0.022, 0.012, 0.04, 0.003), GM.body, 0, gy - 0.004, gz); P(v, RB(0.026, 0.085, 0.03, 0.012, 3), GM.furn, 0, gy - 0.05, gz + 0.003, 0.08); P(v, boxes([[0.0272, 0.004, 0.02, 0, gy - 0.04, gz], [0.0272, 0.004, 0.02, 0, gy - 0.058, gz], [0.0272, 0.004, 0.02, 0, gy - 0.076, gz]]), GM.dark); P(v, CY(0.016, 0.016, 0.01, 14), GM.rubber, 0, gy - 0.093, gz + 0.006, Math.PI / 2); v.visible = false; m.att.grip.vert = v;
     const a = new THREE.Group(); g.add(a); P(a, RB(0.024, 0.03, 0.075, 0.008, 3), GM.furn, 0, gy - 0.016, gz + 0.01, -0.55); P(a, RB(0.02, 0.01, 0.06, 0.003), GM.body, 0, gy - 0.004, gz + 0.01); a.visible = false; m.att.grip.angled = a;
+    // (v70) side-rail laser module on the left of the handguard (the side you see), red emitter at the front
+    const l = new THREE.Group(); g.add(l); const lx = -0.04, ly = gy + 0.026, lz = gz - 0.05;
+    P(l, RB(0.006, 0.012, 0.03, 0.002), GM.body, lx + 0.007, ly, lz);
+    P(l, RB(0.016, 0.026, 0.062, 0.005, 3), GM.dark, lx - 0.004, ly, lz);
+    P(l, boxes([[0.017, 0.003, 0.05, lx - 0.004, ly + 0.0135, lz], [0.004, 0.006, 0.01, lx - 0.012, ly + 0.004, lz + 0.016]]), GM.rubber);
+    P(l, CY(0.0052, 0.0052, 0.006, 14), GM.body, lx - 0.004, ly + 0.005, lz - 0.033);
+    P(l, CY(0.0038, 0.0038, 0.0015, 14), LASER_LENS(), lx - 0.004, ly + 0.005, lz - 0.0362);
+    P(l, CY(0.0045, 0.0045, 0.004, 12), GM.dark, lx - 0.004, ly - 0.007, lz - 0.032);
+    const tip = new THREE.Object3D(); tip.position.set(lx - 0.004, ly + 0.005, lz - 0.038); l.add(tip); l.userData.tip = tip;
+    l.visible = false; m.att.grip.laser = l;
   }
   // camo targets
   g.traverse((o) => { if (!o.isMesh) return; const mm = o.material; if (mm === GM.body) o.userData.cs = 'body'; else if (mm === GM.furn || mm === GM.tan || mm === GM.od || mm === GM.wood) o.userData.cs = 'furn'; if (o.userData.cs) o.userData.m0 = mm; });
@@ -5804,7 +5814,7 @@ MUZ.none = () => 0;
 const ATT_CAT = {
   optic: { iron: { n: '机械瞄具', p: 0 }, holo: { n: '全息瞄准镜', p: 0 }, rdot: { n: '微型红点', p: 16000, d: '更窄的框，开镜更快 +15%' }, acog: { n: '4 倍棱镜', p: 42000, d: '中距离放大 · 视野变窄' }, scope: { n: '6 倍狙击镜', p: 0 }, int: { n: '一体 1.5 倍镜', p: 0 } },
   muzzle: { std: { n: '标准枪口', p: 0 }, comp: { n: '补偿器', p: 22000, d: '垂直后坐 -15% · 枪声更响' }, sup: { n: '消音器', p: 48000, d: '枪声范围 -60% · 射程 -10%' } },
-  grip: { none: { n: '无握把', p: 0 }, vert: { n: '垂直握把', p: 14000, d: '垂直后坐 -12%' }, angled: { n: '斜握把', p: 14000, d: '开镜速度 +25% · 水平后坐 -8%' } },
+  grip: { none: { n: '无握把', p: 0 }, vert: { n: '垂直握把', p: 14000, d: '垂直后坐 -12%' }, angled: { n: '斜握把', p: 14000, d: '开镜速度 +25% · 水平后坐 -8%' }, laser: { n: '战术激光', p: 24000, d: '腰射散布 -28% · 红点可能暴露你' } },
   mag: { std: { n: '标准弹匣', p: 0 }, ext: { n: '扩容弹匣', p: 26000, d: '容量 +50% · 换弹 +12% 时间' } },
 };
 const CAMOS = [
@@ -6033,6 +6043,7 @@ function attDef(def, A, m) {
   if (A.muzzle === 'comp') { d.recoilV *= 0.85; d.noiseR = 120; }
   if (A.grip === 'vert') d.recoilV *= 0.88;
   if (A.grip === 'angled') { d.adsSpeed = (d.adsSpeed || 1) * 1.25; d.recoilH *= 0.92; }
+  if (A.grip === 'laser' && m.att.grip.laser) { d.hip *= 0.72; d.laser = true; }
   if (A.mag === 'ext' && m.mags.ext) { d.mag = Math.round(d.mag * 1.5); d.reload *= 1.12; }
   return d;
 }
@@ -6356,6 +6367,64 @@ function autoFireUI() {
   const on = AF.on && STATE.mode === 'playing';
   if (on === AF.ui) return; AF.ui = on;
   $('crosshair').classList.toggle('af', on); $('tFire').classList.toggle('auto', on); $('tFire2').classList.toggle('auto', on);
+}
+// ---------------------------------------------------------------- (v70) tactical laser
+// red dot at the crosshair point (where hip-fire rounds centre), faint beam from the module's emitter;
+// on only while hip-firing (not aiming down sights, sprinting, reloading, switching, healing or vaulting)
+const LASER = { on: false, mesh: null, dot: new THREE.Vector3(), dir: new THREE.Vector3(), tip: new THREE.Vector3(), dist: 0, onEnemy: false, seeR: 2.4, seeT: 0.36, alerts: 0, log: [], n: 0 };
+let _laserLens = null;
+function LASER_LENS() { return _laserLens || (_laserLens = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.18, 0.12), toneMapped: false })); }
+function laserInit() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,240,235,1)'); gr.addColorStop(0.16, 'rgba(255,70,50,1)'); gr.addColorStop(0.42, 'rgba(255,30,20,0.32)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+  dot.renderOrder = 6; dot.frustumCulled = false;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(9), 3));
+  const beam = new THREE.Line(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+  beam.frustumCulled = false; beam.renderOrder = 6;
+  dot.visible = beam.visible = false; scene.add(dot); scene.add(beam);
+  LASER.mesh = { dot, beam };
+}
+function laserHide() { LASER.on = false; if (LASER.mesh) LASER.mesh.dot.visible = LASER.mesh.beam.visible = false; }
+const _lzD = new THREE.Vector3();
+function laserUpdate(dt) {
+  const w = WEAPON.cur, P = PLAYER;
+  const want = !!(w && w.def.laser && P.alive && STATE.mode === 'playing' && !UI.panelOpen && !STATE.coopPause && WEAPON.adsT < 0.45 && !P.sprinting && w.reloadT <= 0 && WEAPON.switchT <= 0 && P.healT <= 0 && !MANTLE.act && !TD.on && WEAPON.block < 0.35 && !(NAIM && NAIM.on));
+  if (!want) { if (LASER.on) laserHide(); return; }
+  if (!LASER.mesh) laserInit();
+  const lm = w.model.att.grip.laser; if (!lm || !lm.visible) { laserHide(); return; }
+  camera.updateMatrixWorld();
+  const o = camera.position; _lzD.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  let best = Math.min(bulletcast(o.x, o.y, o.z, _lzD.x, _lzD.y, _lzD.z, 120), 120), be = null;
+  for (const e of ENEMIES) { if (e.dead) continue; const h = e.rayHit(o, _lzD, best); if (h) { best = h.t; be = e; } }
+  const hit = best < 120;
+  LASER.dist = best; LASER.onEnemy = !!be; LASER.dir.copy(_lzD);
+  LASER.dot.copy(o).addScaledVector(_lzD, best - 0.025);
+  lm.userData.tip.getWorldPosition(LASER.tip);
+  const { dot, beam } = LASER.mesh;
+  // dot: real ~1 cm spot, but never smaller than ~4 css px on a phone so it reads at range
+  const pxK = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, innerHeight);
+  const sz = Math.max(0.03, best * pxK * 16);
+  dot.visible = hit; dot.position.copy(LASER.dot); dot.scale.setScalar(sz);
+  dot.material.opacity = 0.85 + Math.sin(TIME * 37) * 0.08;   // speckle shimmer, very small
+  // beam: invisible right at the emitter, faint along the way, a touch brighter in rain (scatter off the drops)
+  const pos = beam.geometry.attributes.position.array, col = beam.geometry.attributes.color.array;
+  const end = hit ? LASER.dot : _tmpV.copy(o).addScaledVector(_lzD, 60);
+  const L = LASER.tip.distanceTo(end), mid = Math.min(0.9, L * 0.4);
+  pos[0] = LASER.tip.x; pos[1] = LASER.tip.y; pos[2] = LASER.tip.z;
+  _tmpV2.copy(end).sub(LASER.tip).normalize();
+  pos[3] = LASER.tip.x + _tmpV2.x * mid; pos[4] = LASER.tip.y + _tmpV2.y * mid; pos[5] = LASER.tip.z + _tmpV2.z * mid;
+  pos[6] = end.x; pos[7] = end.y; pos[8] = end.z;
+  const k = WX.on ? 1.1 : 0.65;
+  col.set([0.05 * k, 0, 0, 0.3 * k, 0.025 * k, 0.02 * k, 0.12 * k, 0.01 * k, 0.008 * k]);
+  beam.geometry.attributes.position.needsUpdate = true; beam.geometry.attributes.color.needsUpdate = true;
+  beam.visible = true;
+  LASER.on = true; LASER.n++;
 }
 function weaponUpdate(dt) {
   const w = WEAPON.cur; if (!w) return;
@@ -6749,8 +6818,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'], laser: ['那边有激光！', '有红点，有人！', '激光，那边有人！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a', laser: '#ff8a8a' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -7224,6 +7293,7 @@ class Enemy {
       if (heard && this.state !== 'combat') this.hear(heard.pos, 2.5);
       // just lost sight of the target behind thin wood/sheet metal? then the spot is worth shooting through
       this.wbOK = !best && this.state === 'combat' && D !== DIFF.easy && TIME - this.spotT < 3 && this.wbCheck();
+      if (LASER.on && this.state !== 'combat' && !best) this.spotLaser(step);
       if ((NADES.length || BAR.burning) && !this.nade) this.spotNade(D);
       if (this.state !== 'combat' && !this.nade && !best) this.spotBody();
     }
@@ -7609,6 +7679,17 @@ class Enemy {
     if (!pen) return false;
     const s0 = pen.t + 0.003;
     return s0 < L && bulletcast(ox + _ed.x * s0, oy + _ed.y * s0, oz + _ed.z * s0, _ed.x, _ed.y, _ed.z, L - s0 + 0.2) === Infinity;
+  }
+  // (v70) an unaware contractor sees the red dot of your laser crawl over the ground or wall near him (or on him)
+  spotLaser(step) {
+    const L = LASER, dx = L.dot.x - this.pos.x, dz = L.dot.z - this.pos.z, dh = Math.hypot(dx, dz), dy = L.dot.y - this.pos.y;
+    if (dh > L.seeR || dy < -1 || dy > 3 || TIME < (this.lzNext || 0)) { this.lzT = Math.max(0, (this.lzT || 0) - step); return; }
+    const ang = dh < 0.6 ? 0 : Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz)));
+    if (ang > 1.25 || !sightClear(this.pos.x, this.eyeY, this.pos.z, L.dot.x - L.dir.x * 0.08, L.dot.y - L.dir.y * 0.08, L.dot.z - L.dir.z * 0.08)) { this.lzT = Math.max(0, (this.lzT || 0) - step); return; }
+    this.lzT = (this.lzT || 0) + step;
+    if (this.lzT < L.seeT) return;
+    this.lzT = 0; this.lzNext = TIME + 6; L.alerts++; L.log.push(this.idx); if (L.log.length > 20) L.log.shift();
+    this.hear(PLAYER.pos, 4); enemyShout(this, 'laser', 0.1);
   }
   hear(pos, jitter) {
     if (this.state === 'combat') return;
@@ -10094,7 +10175,7 @@ function renderSmith(G, bal) {
   const own = new Set(G.attOwn[gid] || []);
   const dur = G.dur[gid] ?? 100, rc = Math.ceil((100 - dur) * repairRate(w.price));
   const d = attDef(moddedDef(e.def, gid), A, m);
-  const slots = [['optic', '瞄具', Object.keys(m.aim)], ['muzzle', '枪口', Object.keys(m.att.muzzle)], ['grip', '握把', ['none', ...Object.keys(m.att.grip)]], ['mag', '弹匣', Object.keys(m.mags)]].filter(([, , o]) => o.length > 1);
+  const slots = [['optic', '瞄具', Object.keys(m.aim)], ['muzzle', '枪口', Object.keys(m.att.muzzle)], ['grip', '下挂', ['none', ...Object.keys(m.att.grip)]], ['mag', '弹匣', Object.keys(m.mags)]].filter(([, , o]) => o.length > 1);
   const optHtml = (slot, oid) => {
     const c = ATT_CAT[slot][oid] || { n: oid, p: 0 }, has = c.p === 0 || own.has(slot + ':' + oid), on = A[slot] === oid;
     const btn = on ? '<button disabled>使用中</button>' : `<button data-act="att" data-slot="${slot}" data-id="${oid}" ${has || bal >= c.p ? '' : 'disabled'}>${has ? '装上' : fmtMoney(c.p)}</button>`;
@@ -10107,7 +10188,7 @@ function renderSmith(G, bal) {
       <div class="smInfo"><h3>${w.name}</h3>
         <div>耐久 ${dur.toFixed(0)}%${dur < 60 ? ' · <b style="color:#ff8a6b">会卡壳</b>' : ''}</div><div class="durBar"><i style="width:${dur}%"></i></div>
         <button class="btn amberOutline" data-act="repair" ${dur >= 99.9 || bal < rc ? 'disabled' : ''}>${dur >= 99.9 ? '状态完好' : `维修 · ${fmtMoney(rc)}`}</button>
-        <div class="armStats"><span>伤害 ${Math.round(d.dmg)}${d.pellets ? ' ×' + d.pellets : ''}</span><span>射速 ${d.rpm}</span><span>弹匣 ${d.mag}</span><span>垂直后坐 ${(d.recoilV * 1000).toFixed(1)}</span><span>开镜 ×${((d.adsSpeed || 1) / (d.adsSlow || 1)).toFixed(2)}</span><span>枪声 ${d.noiseR || 95} 米</span></div>
+        <div class="armStats"><span>伤害 ${Math.round(d.dmg)}${d.pellets ? ' ×' + d.pellets : ''}</span><span>射速 ${d.rpm}</span><span>弹匣 ${d.mag}</span><span>垂直后坐 ${(d.recoilV * 1000).toFixed(1)}</span><span>腰射散布 ${(d.hip * 1000).toFixed(0)}</span><span>开镜 ×${((d.adsSpeed || 1) / (d.adsSlow || 1)).toFixed(2)}</span><span>枪声 ${d.noiseR || 95} 米</span></div>
         <div style="color:var(--ink-dim);font-size:11.5px">每打一发都会磨损枪械。耐久低于 60% 开始卡壳，散布也会变大。护甲吸收的伤害会磨损护甲，耐久越低开局护甲越少。</div>
         <div>护甲「${arm.name}」耐久 ${adur.toFixed(0)}%</div><div class="durBar"><i style="width:${adur}%"></i></div>
         <button class="btn amberOutline" data-act="repairArm" ${adur >= 99.9 || bal < arc ? 'disabled' : ''}>${adur >= 99.9 ? '护甲完好' : `修复护甲 · ${fmtMoney(arc)}`}</button>
@@ -10669,6 +10750,7 @@ function gameUpdate(dt) {
   takedownTick(dt);
   playerUpdate(dt);
   weaponUpdate(dt);
+  laserUpdate(dt);
   for (const e of ENEMIES) e.update(dt);
   lootTick(dt);
   STATE.suppress = damp(STATE.suppress, 0, 1.8, dt);
@@ -10738,7 +10820,7 @@ function frame(now) {
   const dt = Math.min(raw, 0.05);
   const paused = STATE.mode === 'paused';
   if (!paused) TIME += dt;
-  if (STATE.mode === 'playing') gameUpdate(dt);
+  if (STATE.mode === 'playing') gameUpdate(dt); else if (LASER.on) laserHide();
   else {
     if (STATE.mode === 'menu' || STATE.mode === 'result') menuCam(dt);
     if (AU.waterG) AU.waterG.gain.value = 0;
@@ -10826,7 +10908,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { LASER, laserUpdate, laserHide, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
