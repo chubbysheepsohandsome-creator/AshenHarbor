@@ -6518,6 +6518,86 @@ function wlightUpdate(dt) {
   const k = 0.32 + W.lit * 2.4; WLIGHT_LENS().color.setRGB(k, k * 0.97, k * 0.88);
   W.n++;
 }
+// ---------------------------------------------------------------- (v73) contractors' weapon lights
+// In the dark sheds and warehouses (sky openness at his feet < 0.5, off again > 0.6) every contractor switches on the
+// light on his rifle: a warm lens glare at the gun (bigger when the beam points at you) and a soft pool where the beam
+// lands (on the floor ahead while he walks at low ready, on you / your cover when he aims). On a phone you can now see
+// where someone is and where he is looking in a dark room; in return, standing in his beam you get no dark-room cover.
+// Two instanced additive meshes for the nearest lit contractors (≤ ELIGHT.cap), shown only while one is lit: +2 draw calls
+// indoors near a contractor, none otherwise. No real lights (no shader cost). Out of the 'playing'/'paused' states.
+const ELIGHT = { cap: 6, on: 0.5, off: 0.6, range: 26, cone: 0.42, seeCone: 0.5, seeR: 22, glare: null, pool: null, n: 0, shown: 0, frames: 0, maxR: 70 };
+const _elM = new THREE.Matrix4(), _elQ = new THREE.Quaternion(), _elS = new THREE.Vector3(), _elP = new THREE.Vector3(), _elD = new THREE.Vector3(), _elN = new THREE.Vector3(), _elZ = new THREE.Vector3(0, 0, 1), _elC = new THREE.Color();
+function buildELight() {
+  const tex = (inner, mid) => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, `rgba(255,250,240,1)`); gr.addColorStop(inner, `rgba(255,235,200,${mid})`); gr.addColorStop(1, 'rgba(255,220,170,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  const mk = (map, order, off) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, polygonOffset: off, polygonOffsetFactor: off ? -2 : 0, polygonOffsetUnits: off ? -4 : 0 });
+  const geo = new THREE.PlaneGeometry(1, 1);
+  ELIGHT.glare = makeInst(geo, mk(tex(0.12, 0.55), 7, false), ELIGHT.cap, 7);
+  ELIGHT.pool = makeInst(geo, mk(tex(0.35, 0.5), 5, true), ELIGHT.cap, 5);
+  for (const im of [ELIGHT.glare, ELIGHT.pool]) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(ELIGHT.cap * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.visible = false; im.castShadow = im.receiveShadow = false; }
+}
+// is target T (d m away) inside contractor e's lit beam? (horizontal cone, the beam sweeps with his body)
+function elightOn(e, T, d) {
+  if (!(e.lamp > 0.5) || d > ELIGHT.seeR) return false;
+  return Math.abs(angDiff(e.yaw, Math.atan2(-(T.pos.x - e.pos.x), -(T.pos.z - e.pos.z)))) < ELIGHT.seeCone + Math.min(0.4, 0.6 / Math.max(1, d));
+}
+function elightHide() { if (ELIGHT.glare) { ELIGHT.glare.visible = ELIGHT.pool.visible = false; ELIGHT.glare.count = ELIGHT.pool.count = 0; } ELIGHT.shown = 0; }
+const _elList = [];
+function elightUpdate(dt) {
+  if (!ELIGHT.glare) return;
+  const live = STATE.mode === 'playing' || STATE.mode === 'paused';
+  _elList.length = 0;
+  for (const e of ENEMIES) {
+    if (e.dead || !live) { e.lamp = Math.max(0, (e.lamp || 0) - dt * 6); e.lampDark = false; continue; }
+    const sk = sampleSkyMap(e.pos.x, e.pos.z);
+    e.lampDark = e.lampDark ? sk < ELIGHT.off : sk < ELIGHT.on;
+    e.lamp = e.lampDark ? Math.min(1, (e.lamp || 0) + dt * 4) : Math.max(0, (e.lamp || 0) - dt * 4);
+    if (e.lamp > 0 && e.root.visible) { const d = e.pos.distanceTo(camera.position); if (d < ELIGHT.maxR) { e.lampCamD = d; _elList.push(e); } }
+  }
+  if (!_elList.length) { if (ELIGHT.shown) elightHide(); return; }
+  _elList.sort((a, b) => a.lampCamD - b.lampCamD);
+  const n = Math.min(ELIGHT.cap, _elList.length), G = ELIGHT.glare, PL = ELIGHT.pool, cp = camera.position;
+  const pxK = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, innerHeight);
+  let ng = 0, np = 0;
+  for (let i = 0; i < n; i++) {
+    const e = _elList[i], A = e.arms, mz = e.muzzleLocal;
+    A.updateWorldMatrix(true, false);
+    _elP.set(mz.x - 0.035, mz.y - 0.05, mz.z + 0.2).applyMatrix4(A.matrixWorld);   // the light sits under the front of the handguard
+    // in combat the beam follows his rifle onto his target; walking or searching he holds the rifle at high ready, so the
+    // light points where he walks and looks: ahead and down at the floor (~7 m out)
+    e.lampAim = damp(e.lampAim || 0, e.state === 'combat' ? 1 : 0, 5, dt);
+    _elD.set(0, 0, -1).transformDirection(A.matrixWorld).multiplyScalar(e.lampAim);
+    { const cp2 = Math.cos(-0.24) * (1 - e.lampAim); _elD.x += -Math.sin(e.yaw) * cp2; _elD.z += -Math.cos(e.yaw) * cp2; _elD.y += Math.sin(-0.24) * (1 - e.lampAim); _elD.normalize(); }
+    e.lampPos = e.lampPos || new THREE.Vector3(); e.lampDir = e.lampDir || new THREE.Vector3(); e.lampPos.copy(_elP); e.lampDir.copy(_elD);
+    const k = e.lamp;
+    // glare at the lens: small from the side, wide when the beam is on you; never under ~5 css px so it reads on a phone
+    const cd = e.lampCamD, tx = cp.x - _elP.x, ty = cp.y - _elP.y, tz = cp.z - _elP.z, tl = Math.hypot(tx, ty, tz) || 1;
+    const face = (tx * _elD.x + ty * _elD.y + tz * _elD.z) / tl;
+    const fk = (() => { const x = clamp((face - 0.55) / 0.42, 0, 1); return x * x * (3 - 2 * x); })();
+    if (sightClear(cp.x, cp.y, cp.z, _elP.x - tx / tl * 0.12, _elP.y - ty / tl * 0.12, _elP.z - tz / tl * 0.12) || cd < 4) {
+      const sz = Math.max(0.12 + fk * 0.6, cd * pxK * (12 + fk * 28));
+      _elS.setScalar(sz); _elM.compose(_tmpV.copy(_elP).addScaledVector(_tmpV2.set(tx, ty, tz).normalize(), 0.08), camera.quaternion, _elS);
+      G.setMatrixAt(ng, _elM); const b = k * (0.7 + fk * 1.1); G.setColorAt(ng, _elC.setRGB(b, b * 0.95, b * 0.84)); ng++;
+    }
+    // pool where the beam lands (赤砂 rooms are pale plaster lit by bounce: a full-strength additive pool would blow out there)
+    const t = bulletcast(_elP.x, _elP.y, _elP.z, _elD.x, _elD.y, _elD.z, ELIGHT.range);
+    if (t < ELIGHT.range && t > 0.25) {
+      _elN.set(HIT.nx, HIT.ny, HIT.nz); if (_elN.lengthSq() < 0.5) _elN.set(-_elD.x, -_elD.y, -_elD.z); _elN.normalize();
+      const inc = Math.max(0.4, Math.abs(_elN.dot(_elD))), r = clamp(t * Math.tan(ELIGHT.cone) * 1.15 / Math.sqrt(inc), 0.35, 3.4);
+      _elQ.setFromUnitVectors(_elZ, _elN); _elS.set(r * 2, r * 2, 1);
+      _elM.compose(_tmpV.set(_elP.x + _elD.x * t + _elN.x * 0.03, _elP.y + _elD.y * t + _elN.y * 0.03, _elP.z + _elD.z * t + _elN.z * 0.03), _elQ, _elS);
+      PL.setMatrixAt(np, _elM); const b = k * clamp(1.5 / (1 + t * 0.16), 0.3, 1.1) * (MAP_ID === 'desert' ? 0.4 : 0.95); PL.setColorAt(np, _elC.setRGB(b, b * 0.93, b * 0.8)); np++;
+      e.lampHit = t;
+    } else e.lampHit = 0;
+  }
+  G.count = ng; PL.count = np; G.visible = ng > 0; PL.visible = np > 0;
+  G.instanceMatrix.needsUpdate = PL.instanceMatrix.needsUpdate = true; G.instanceColor.needsUpdate = PL.instanceColor.needsUpdate = true;
+  ELIGHT.shown = ng + np; ELIGHT.n = n; ELIGHT.frames++;
+}
 function weaponUpdate(dt) {
   const w = WEAPON.cur; if (!w) return;
   const P = PLAYER, def = w.def;
@@ -7373,7 +7453,7 @@ class Enemy {
       if (best) {
         this.canSee = true; this.tgt = best;
         const lit = best === LOCALT && WLIGHT.lit > 0.3, inBeam = lit && wlightOn(this, bestD);
-        const light = lit ? 1 : sampleSkyMap(best.pos.x, best.pos.z);   // (v72) your own weapon light shows you up in a dark room
+        const light = lit || elightOn(this, best, bestD) ? 1 : sampleSkyMap(best.pos.x, best.pos.z);   // (v73) ...or his own light is on you   // (v72) your own weapon light shows you up in a dark room
         const vis = (best.crouch > 0.5 ? 0.6 : 1) * (best.speed < 0.5 ? 0.75 : 1) * lerp(0.65, 1, light);
         const notice = (0.2 + bestD / 32) / vis * (this.alert ? 0.35 : 1) * D.react * bestK * (inBeam ? WLIGHT.noticeK : 1);
         if (inBeam && bestD < WLIGHT.glareR && this.state === 'combat') { if (!(this.glareT > TIME)) WLIGHT.glares++; this.glareT = TIME + step + 0.12; }
@@ -10950,7 +11030,7 @@ function frame(now) {
   netUpdate(dt);
   if (!paused) {
     updateParticles(FX_ADD, dt); updateParticles(FX_SMOKE, dt);
-    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); updateGlints(dt); updateDroppedGuns(dt); updateHelmets(dt); updateWaterRings(dt); updateSmoke(dt); updateBirds(dt);
+    updateTracers(dt); updateShells(dt); updateEnemyFlashes(dt); elightUpdate(dt); updateGlints(dt); updateDroppedGuns(dt); updateHelmets(dt); updateWaterRings(dt); updateSmoke(dt); updateBirds(dt);
   }
   syncDecals();
   // shader clocks
@@ -11009,7 +11089,7 @@ async function init() {
   { let mp = 160; try { const gl = renderer.getContext(); mp = clamp(gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] || 160, 64, 320); } catch (e) { /* keep 160 */ }
     FX_ADD = makeParticleSystem(500, true, mp); FX_SMOKE = makeParticleSystem(420, false, mp); }
   buildAtmos(); wxInit(); birdsReset(1); barrelsBuild();
-  buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildGlints(); buildWeapons(); buildMapBase();
+  buildTracers(); buildDecals(); buildShells(); buildEnemyFlashes(); buildELight(); buildGlints(); buildWeapons(); buildMapBase();
   for (const e of EXTRACTS) { const b = makeBeacon(e.x, e.z, e.y); b.visible = false; STATE.beacons[e.id] = b; }
   WEAPON.root.visible = false;
   applyQuality();
@@ -11028,7 +11108,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
