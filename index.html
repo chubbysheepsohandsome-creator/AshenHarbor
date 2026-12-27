@@ -166,6 +166,10 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 #wPad.press{background:rgba(255,178,63,.1);box-shadow:inset 0 0 0 1px rgba(255,178,63,.28)}
 body.lyed #wPad,body.tguide #wPad{display:none}
 #wMode .mt{display:inline-flex;align-items:center;vertical-align:-2px;margin-left:3px;padding:1px 2px;letter-spacing:0;border:1px solid rgba(255,178,63,.6);border-radius:4px;background:rgba(40,28,6,.45)}
+#wName .lz{display:inline-flex;align-items:center;gap:4px;margin-right:8px;padding:2px 7px 2px 5px;vertical-align:1px;font-size:11px;letter-spacing:.08em;line-height:1.2;color:#ffd2c8;border:1px solid rgba(255,90,70,.7);border-radius:5px;background:rgba(60,10,6,.5)}
+#wName .lz i{width:7px;height:7px;border-radius:50%;background:#ff3b2a;box-shadow:0 0 5px #ff3b2a}
+#wName .lz.off{color:var(--ink-dim);border-color:rgba(240,235,224,.3);background:rgba(10,10,10,.35);text-decoration:line-through}
+#wName .lz.off i{background:transparent;box-shadow:inset 0 0 0 1px rgba(240,235,224,.55)}
 #wMode .mt svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 body.tpad #weaponInfo .slots span{padding:3px 5px}
 #modeTag{position:absolute;left:50%;top:calc(50% - 74px);transform:translateX(-50%);padding:3px 12px;border-radius:8px;background:rgba(8,10,12,.55);font-family:var(--f-display);font-weight:700;letter-spacing:.16em;font-size:14px;color:var(--amber);text-shadow:0 1px 3px rgba(0,0,0,.9);opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap}
@@ -809,7 +813,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。买了烟雾弹（战备补给）时手雷键下方会出现烟雾弹键，按住看落点，松手扔出，落地后放出约 5 米的浓烟，双方都看不穿。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。买了烟雾弹（战备补给）时手雷键下方会出现烟雾弹键，按住看落点，松手扔出，落地后放出约 5 米的浓烟，双方都看不穿。装了战术激光时，武器面板枪名左边的红色「激光」小牌点一下关掉/打开红点（键盘 L），摸哨时关掉免得被承包商看到。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -6043,7 +6047,7 @@ function attDef(def, A, m) {
   if (A.muzzle === 'comp') { d.recoilV *= 0.85; d.noiseR = 120; }
   if (A.grip === 'vert') d.recoilV *= 0.88;
   if (A.grip === 'angled') { d.adsSpeed = (d.adsSpeed || 1) * 1.25; d.recoilH *= 0.92; }
-  if (A.grip === 'laser' && m.att.grip.laser) { d.hip *= 0.72; d.laser = true; }
+  if (A.grip === 'laser' && m.att.grip.laser) { d.hipRaw = d.hip; d.hip *= 0.72; d.laser = true; }
   if (A.mag === 'ext' && m.mags.ext) { d.mag = Math.round(d.mag * 1.5); d.reload *= 1.12; }
   return d;
 }
@@ -6279,7 +6283,7 @@ function fireShot() {
   if (w.dur < 60 && Math.random() < (60 - w.dur) / 60 * 0.045) { w.jam = true; WEAPON.cd = 0.2; sfxClick(900, 0.2); sfxClick(400, 0.15, 0.05); toast('卡壳！按 [R] 排除故障', '#ff6b6b'); return; }
   w.mag--; WEAPON.cd = 60 / def.rpm; WEAPON.firingT = 0; WEAPON.shotN++;
   w.dur = Math.max(0, w.dur - (def.wear || 0.02));
-  let spread = lerp(def.hip, def.ads, WEAPON.adsT);
+  let spread = lerp(hipOf(def), def.ads, WEAPON.adsT);
   spread *= 1 + P.speed * 0.16 + (P.onGround ? 0 : 2.5) + WEAPON.bloom * (1 - WEAPON.adsT * 0.6);
   spread *= lerp(1, 0.72, P.crouch) * (1 + (100 - w.dur) / 300) * (P.exhaust ? 1.35 : 1);
   WEAPON.bloom = Math.min(1.6, WEAPON.bloom + def.bloomAdd);
@@ -6390,11 +6394,23 @@ function laserInit() {
   dot.visible = beam.visible = false; scene.add(dot); scene.add(beam);
   LASER.mesh = { dot, beam };
 }
+// v71 laser on/off (autopilot 2026-12-27): the v70 dot gives you away to contractors who see it, so sneaking players need to
+// switch it off. Touch: the red 激光 chip at the left of the gun name in the weapon panel; keyboard L. Remembered across raids.
+// Off = no dot, no beam, and no hip-spread bonus (the dot is what helps you hip-fire).
+const hipOf = (d) => (d.laser && SETTINGS.laser === false && d.hipRaw) ? d.hipRaw : d.hip;
+function laserToggle() {
+  const w = WEAPON.cur;
+  if (!w || !w.def.laser) { modeTag('未装战术激光', true); return false; }
+  SETTINGS.laser = SETTINGS.laser === false; saveSettings();
+  if (!SETTINGS.laser) laserHide();
+  sfxClick(SETTINGS.laser ? 2600 : 1500, 0.08); modeTag(SETTINGS.laser ? '激光 开' : '激光 关', !SETTINGS.laser);
+  updateWeaponHUD(); return true;
+}
 function laserHide() { LASER.on = false; if (LASER.mesh) LASER.mesh.dot.visible = LASER.mesh.beam.visible = false; }
 const _lzD = new THREE.Vector3();
 function laserUpdate(dt) {
   const w = WEAPON.cur, P = PLAYER;
-  const want = !!(w && w.def.laser && P.alive && STATE.mode === 'playing' && !UI.panelOpen && !STATE.coopPause && WEAPON.adsT < 0.45 && !P.sprinting && w.reloadT <= 0 && WEAPON.switchT <= 0 && P.healT <= 0 && !MANTLE.act && !TD.on && WEAPON.block < 0.35 && !(NAIM && NAIM.on));
+  const want = !!(w && w.def.laser && SETTINGS.laser !== false && P.alive && STATE.mode === 'playing' && !UI.panelOpen && !STATE.coopPause && WEAPON.adsT < 0.45 && !P.sprinting && w.reloadT <= 0 && WEAPON.switchT <= 0 && P.healT <= 0 && !MANTLE.act && !TD.on && WEAPON.block < 0.35 && !(NAIM && NAIM.on));
   if (!want) { if (LASER.on) laserHide(); return; }
   if (!LASER.mesh) laserInit();
   const lm = w.model.att.grip.laser; if (!lm || !lm.visible) { laserHide(); return; }
@@ -8329,6 +8345,11 @@ function wpadTap(x, y) {
     if (bi >= 0 && bi !== WEAPON.idx && bi < WEAPON.list.length) { equip(bi); modeTag(`${bi + 1} · ${WEAPON.list[bi].def.short}`, true); }
     return;
   }
+  const lz = $('wName').querySelector('.lz');
+  if (lz) {   // the laser chip: small on screen, so it gets a generous touch slop (~44 px tall in all)
+    const q = lz.getBoundingClientRect();
+    if (x >= q.left - 12 && x <= q.right + 10 && y >= q.top - 12 && y <= q.bottom + 10) { WPAD.last = { kind: 'laser' }; laserToggle(); return; }
+  }
   WPAD.last = { kind: 'mode' };
   cycleMode();
 }
@@ -8340,7 +8361,8 @@ function modeTag(txt, dim = false) {
 }
 function updateWeaponHUD() {
   const w = WEAPON.cur; if (!w) return;
-  $('wName').textContent = w.def.name;
+  const nm = w.def.laser ? `<span class="lz${SETTINGS.laser === false ? ' off' : ''}"><i></i>激光${IS_TOUCH ? '' : ' [L]'}</span>${w.def.name}` : w.def.name;
+  if (nm !== WPAD.nm) { WPAD.nm = nm; $('wName').innerHTML = nm; }
   const a = $('wAmmo'); a.innerHTML = `${w.mag}<small> / ${w.reserve}</small>`;
   a.classList.toggle('low', w.mag <= Math.ceil(w.def.mag * 0.2));
   const tr = $('tReload'); if (tr) tr.classList.toggle('need', !!w.jam || (w.reloadT <= 0 && w.reserve > 0 && w.mag <= Math.ceil(w.def.mag * 0.2)));
@@ -8754,7 +8776,7 @@ function updateHUD(dt) {
   // crosshair spread
   const w = WEAPON.cur;
   if (w) {
-    const sp = lerp(w.def.hip, w.def.ads, WEAPON.adsT) * (1 + P.speed * 0.16 + (P.onGround ? 0 : 2.5) + WEAPON.bloom) * lerp(1, 0.72, P.crouch);
+    const sp = lerp(hipOf(w.def), w.def.ads, WEAPON.adsT) * (1 + P.speed * 0.16 + (P.onGround ? 0 : 2.5) + WEAPON.bloom) * lerp(1, 0.72, P.crouch);
     const px = 4 + sp / Math.tan(camera.fov * Math.PI / 360) * innerHeight / 2;
     hset('xh', Math.round(px), (q) => { const ch = UI.cross.children; ch[0].style.top = (-q - 9) + 'px'; ch[1].style.top = q + 'px'; ch[2].style.left = (-q - 9) + 'px'; ch[3].style.left = q + 'px'; });
   }
@@ -9172,6 +9194,7 @@ addEventListener('keydown', (e) => {
       else if (e.code === 'KeyY') nadeAimStart('key', 'smoke');
       else if (e.code === 'KeyG') usePlate();
       else if (e.code === 'KeyB') cycleMode();
+      else if (e.code === 'KeyL') laserToggle();
       else if (e.code === 'Digit1') equip(0);
       else if (e.code === 'Digit2') equip(1);
       else if (e.code === 'Digit3' && WEAPON.list.length > 2) equip(2);
@@ -10908,7 +10931,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { LASER, laserUpdate, laserHide, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
