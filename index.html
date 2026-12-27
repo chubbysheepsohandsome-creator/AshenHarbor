@@ -168,6 +168,9 @@ body.lyed #wPad,body.tguide #wPad{display:none}
 #wMode .mt{display:inline-flex;align-items:center;vertical-align:-2px;margin-left:3px;padding:1px 2px;letter-spacing:0;border:1px solid rgba(255,178,63,.6);border-radius:4px;background:rgba(40,28,6,.45)}
 #wName .lz{display:inline-flex;align-items:center;gap:4px;margin-right:8px;padding:2px 7px 2px 5px;vertical-align:1px;font-size:11px;letter-spacing:.08em;line-height:1.2;color:#ffd2c8;border:1px solid rgba(255,90,70,.7);border-radius:5px;background:rgba(60,10,6,.5)}
 #wName .lz i{width:7px;height:7px;border-radius:50%;background:#ff3b2a;box-shadow:0 0 5px #ff3b2a}
+#wName .lz.fl{color:#ffeccc;border-color:rgba(255,206,120,.75);background:rgba(58,40,8,.5)}
+#wName .lz.fl i{background:#8a7a5a;box-shadow:none}
+#wName .lz.fl.lit i{background:#fff2d2;box-shadow:0 0 7px #ffd27a,0 0 2px #fff}
 #wName .lz.off{color:var(--ink-dim);border-color:rgba(240,235,224,.3);background:rgba(10,10,10,.35);text-decoration:line-through}
 #wName .lz.off i{background:transparent;box-shadow:inset 0 0 0 1px rgba(240,235,224,.55)}
 #wMode .mt svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -813,7 +816,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。买了烟雾弹（战备补给）时手雷键下方会出现烟雾弹键，按住看落点，松手扔出，落地后放出约 5 米的浓烟，双方都看不穿。装了战术激光时，武器面板枪名左边的红色「激光」小牌点一下关掉/打开红点（键盘 L），摸哨时关掉免得被承包商看到。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。买了烟雾弹（战备补给）时手雷键下方会出现烟雾弹键，按住看落点，松手扔出，落地后放出约 5 米的浓烟，双方都看不穿。装了战术激光时，武器面板枪名左边的红色「激光」小牌点一下关掉/打开红点（键盘 L），摸哨时关掉免得被承包商看到。装了战术手电时，进入仓库、棚屋等暗处会自动亮起，出门自动熄灭；同一位置的黄色「手电」小牌点一下可关掉/打开（灯光会让暗处的承包商更早发现你，但能晃到近处正对光束的敌人）。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -5551,6 +5554,16 @@ function gunKit(g, k) {
     P(l, CY(0.0045, 0.0045, 0.004, 12), GM.dark, lx - 0.004, ly - 0.007, lz - 0.032);
     const tip = new THREE.Object3D(); tip.position.set(lx - 0.004, ly + 0.005, lz - 0.038); l.add(tip); l.userData.tip = tip;
     l.visible = false; m.att.grip.laser = l;
+    // (v72) weapon light: a short tube light on the left side rail, warm-white lens at the front, rail clamp + tail switch
+    const f = new THREE.Group(); g.add(f); const fx = -0.042, fy = gy + 0.024, fz = gz - 0.045;
+    P(f, RB(0.008, 0.014, 0.034, 0.002), GM.body, fx + 0.009, fy, fz + 0.004);
+    P(f, CY(0.0105, 0.0105, 0.07, 16), GM.dark, fx - 0.004, fy, fz);
+    P(f, CY(0.0128, 0.011, 0.016, 18), GM.dark, fx - 0.004, fy, fz - 0.042);
+    P(f, boxes([[0.0215, 0.002, 0.04, fx - 0.004, fy + 0.0105, fz + 0.004], [0.0215, 0.002, 0.04, fx - 0.004, fy - 0.0105, fz + 0.004]]), GM.rubber);
+    P(f, CY(0.0085, 0.0085, 0.008, 12), GM.rubber, fx - 0.004, fy, fz + 0.039);
+    P(f, CY(0.0108, 0.0108, 0.0015, 18), WLIGHT_LENS(), fx - 0.004, fy, fz - 0.0505);
+    const ftip = new THREE.Object3D(); ftip.position.set(fx - 0.004, fy, fz - 0.053); f.add(ftip); f.userData.tip = ftip;
+    f.visible = false; m.att.grip.wlight = f;
   }
   // camo targets
   g.traverse((o) => { if (!o.isMesh) return; const mm = o.material; if (mm === GM.body) o.userData.cs = 'body'; else if (mm === GM.furn || mm === GM.tan || mm === GM.od || mm === GM.wood) o.userData.cs = 'furn'; if (o.userData.cs) o.userData.m0 = mm; });
@@ -5818,7 +5831,7 @@ MUZ.none = () => 0;
 const ATT_CAT = {
   optic: { iron: { n: '机械瞄具', p: 0 }, holo: { n: '全息瞄准镜', p: 0 }, rdot: { n: '微型红点', p: 16000, d: '更窄的框，开镜更快 +15%' }, acog: { n: '4 倍棱镜', p: 42000, d: '中距离放大 · 视野变窄' }, scope: { n: '6 倍狙击镜', p: 0 }, int: { n: '一体 1.5 倍镜', p: 0 } },
   muzzle: { std: { n: '标准枪口', p: 0 }, comp: { n: '补偿器', p: 22000, d: '垂直后坐 -15% · 枪声更响' }, sup: { n: '消音器', p: 48000, d: '枪声范围 -60% · 射程 -10%' } },
-  grip: { none: { n: '无握把', p: 0 }, vert: { n: '垂直握把', p: 14000, d: '垂直后坐 -12%' }, angled: { n: '斜握把', p: 14000, d: '开镜速度 +25% · 水平后坐 -8%' }, laser: { n: '战术激光', p: 24000, d: '腰射散布 -28% · 红点可能暴露你' } },
+  grip: { none: { n: '无握把', p: 0 }, vert: { n: '垂直握把', p: 14000, d: '垂直后坐 -12%' }, angled: { n: '斜握把', p: 14000, d: '开镜速度 +25% · 水平后坐 -8%' }, laser: { n: '战术激光', p: 24000, d: '腰射散布 -28% · 红点可能暴露你' }, wlight: { n: '战术手电', p: 18000, d: '进入室内自动照明 · 近距离晃眼敌人 · 灯光会暴露你' } },
   mag: { std: { n: '标准弹匣', p: 0 }, ext: { n: '扩容弹匣', p: 26000, d: '容量 +50% · 换弹 +12% 时间' } },
 };
 const CAMOS = [
@@ -6048,6 +6061,7 @@ function attDef(def, A, m) {
   if (A.grip === 'vert') d.recoilV *= 0.88;
   if (A.grip === 'angled') { d.adsSpeed = (d.adsSpeed || 1) * 1.25; d.recoilH *= 0.92; }
   if (A.grip === 'laser' && m.att.grip.laser) { d.hipRaw = d.hip; d.hip *= 0.72; d.laser = true; }
+  if (A.grip === 'wlight' && m.att.grip.wlight) d.wlight = true;
   if (A.mag === 'ext' && m.mags.ext) { d.mag = Math.round(d.mag * 1.5); d.reload *= 1.12; }
   return d;
 }
@@ -6062,6 +6076,7 @@ function applyLoadout() {
     const def = attDef(moddedDef(e.def, gids[k]), A, e.model);
     return { def, gid: gids[k], model: e.model, mag: def.mag, reserve: Math.round(def.reserve * magMul), mode: 0, reloadT: 0, dur: (G.dur || {})[gids[k]] ?? 100, jam: false, cycleT: 0 };
   });
+  wlightEnsure(WEAPON.list.some((w) => w.def.wlight));
 }
 function resetWeapons() {
   applyLoadout();
@@ -6400,7 +6415,8 @@ function laserInit() {
 const hipOf = (d) => (d.laser && SETTINGS.laser === false && d.hipRaw) ? d.hipRaw : d.hip;
 function laserToggle() {
   const w = WEAPON.cur;
-  if (!w || !w.def.laser) { modeTag('未装战术激光', true); return false; }
+  if (w && w.def.wlight) return wlightToggle();
+  if (!w || !w.def.laser) { modeTag('未装激光或手电', true); return false; }
   SETTINGS.laser = SETTINGS.laser === false; saveSettings();
   if (!SETTINGS.laser) laserHide();
   sfxClick(SETTINGS.laser ? 2600 : 1500, 0.08); modeTag(SETTINGS.laser ? '激光 开' : '激光 关', !SETTINGS.laser);
@@ -6441,6 +6457,66 @@ function laserUpdate(dt) {
   beam.geometry.attributes.position.needsUpdate = true; beam.geometry.attributes.color.needsUpdate = true;
   beam.visible = true;
   LASER.on = true; LASER.n++;
+}
+// ---------------------------------------------------------------- (v72) weapon light
+// 战术手电 in the under-barrel slot. Phones rarely have a spare finger for a light switch, so with the light switched on
+// (chip in the weapon panel / L) it lights itself when you are somewhere dark (inside a shed or warehouse: low sky
+// openness at the camera) and goes out again in the open. One SpotLight, only in the scene when a carried gun has the
+// light (so nobody else pays for it), no shadows, no extra draw calls. Drawbacks: in a dark room you are as visible as in
+// daylight to anyone who sees you, the beam on someone makes him spot you faster, and an unaware contractor who sees the
+// pool of light near him (or the beam pointing at him) comes to look. Upside: contractors in the beam within 14 m are
+// dazzled (spread ×1.35).
+const WLIGHT = { spot: null, tgt: null, lit: 0, want: false, dark: false, sky: 1, pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), hit: new THREE.Vector3(1e5, -100, 1e5), dist: 0,
+  I: 22, range: 40, cone: 0.5, on: 0.5, off: 0.6, glare: 1.35, glareR: 14, noticeK: 0.55, seeR: 3.2, seeT: 0.4, alerts: 0, glares: 0, log: [], n: 0, chipLit: false };
+let _wlLens = null;
+function WLIGHT_LENS() { return _wlLens || (_wlLens = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.31, 0.28), toneMapped: false })); }
+function wlightEnsure(any) {
+  if (any && !WLIGHT.spot) {
+    const sp = new THREE.SpotLight(0xfff0d6, 0, WLIGHT.range, WLIGHT.cone, 0.7, 1); sp.castShadow = false;
+    const t = new THREE.Object3D(); sp.target = t; WLIGHT.spot = sp; WLIGHT.tgt = t;
+  }
+  const sp = WLIGHT.spot; if (!sp) return;
+  if (any && sp.parent !== scene) { scene.add(sp); scene.add(WLIGHT.tgt); }
+  else if (!any && sp.parent === scene) { scene.remove(sp); scene.remove(WLIGHT.tgt); WLIGHT.lit = 0; }
+}
+function wlightOff() { WLIGHT.lit = 0; WLIGHT.want = false; if (WLIGHT.spot) WLIGHT.spot.intensity = 0; WLIGHT_LENS().color.setRGB(0.32, 0.31, 0.28); WLIGHT.hit.set(1e5, -100, 1e5); }
+function wlightToggle() {
+  SETTINGS.wlight = SETTINGS.wlight === false; saveSettings();
+  if (!SETTINGS.wlight) wlightOff();
+  sfxClick(SETTINGS.wlight ? 2300 : 1400, 0.08); modeTag(SETTINGS.wlight ? '手电 开 · 暗处自动亮' : '手电 关', !SETTINGS.wlight);
+  updateWeaponHUD(); return true;
+}
+// is contractor e (d m from you) inside the lit beam?
+function wlightOn(e, d) {
+  const W = WLIGHT; if (W.lit < 0.3 || d > W.range * 0.9) return false;
+  const vx = e.pos.x - W.pos.x, vy = e.eyeY - 0.4 - W.pos.y, vz = e.pos.z - W.pos.z, L = Math.hypot(vx, vy, vz) || 1;
+  const c = (vx * W.dir.x + vy * W.dir.y + vz * W.dir.z) / L;
+  return c > Math.cos(W.cone * 1.05 + Math.min(0.35, 0.5 / L)) && sightClear(W.pos.x, W.pos.y, W.pos.z, e.pos.x, e.eyeY - 0.3, e.pos.z);
+}
+function wlightUpdate(dt) {
+  const W = WLIGHT, w = WEAPON.cur, P = PLAYER;
+  const fm = w && w.def.wlight && w.model.att.grip.wlight;
+  if (!W.spot || W.spot.parent !== scene) { if (W.lit) wlightOff(); return; }
+  W.sky = sampleSkyMap(camera.position.x, camera.position.z);
+  W.dark = W.dark ? W.sky < W.off : W.sky < W.on;
+  W.want = !!(fm && fm.visible && SETTINGS.wlight !== false && P.alive && STATE.mode === 'playing' && !STATE.coopPause && W.dark);
+  W.lit = W.want ? Math.min(1, W.lit + dt * 7) : Math.max(0, W.lit - dt * 9);
+  const chip = W.lit > 0.5; if (chip !== W.chipLit) { W.chipLit = chip; updateWeaponHUD(); }
+  if (W.lit <= 0) { W.spot.intensity = 0; WLIGHT_LENS().color.setRGB(0.32, 0.31, 0.28); W.hit.set(1e5, -100, 1e5); return; }
+  camera.updateMatrixWorld();
+  W.dir.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  const o = camera.position, dd = Math.min(bulletcast(o.x, o.y, o.z, W.dir.x, W.dir.y, W.dir.z, 60), 60);
+  W.dist = dd; W.hit.copy(o).addScaledVector(W.dir, dd - 0.05);
+  // the lamp sits low-left of your eye where the light is on the gun (the viewmodel itself is drawn at its own scale, so
+  // its tip is no place for a world light); never past a wall you are pressed against. The beam converges on the crosshair.
+  W.pos.set(-0.07, -0.09, -Math.min(0.28, Math.max(0.02, dd - 0.12))).applyQuaternion(camera.quaternion).add(o);
+  W.spot.position.copy(W.pos); W.tgt.position.copy(o).addScaledVector(W.dir, Math.max(6, dd)); W.tgt.updateMatrixWorld();
+  // decay 1 (not the physical 2) and a little less right up against a wall: a phone screen has no auto-exposure, so a
+  // physically falling-off beam either blows out the wall in front of you or shows nothing at 10 m
+  W.spot.intensity = W.I * W.lit * clamp(0.15 + dd * 0.17, 0.2, 1);
+  W.camD = W.pos.distanceTo(o);
+  const k = 0.32 + W.lit * 2.4; WLIGHT_LENS().color.setRGB(k, k * 0.97, k * 0.88);
+  W.n++;
 }
 function weaponUpdate(dt) {
   const w = WEAPON.cur; if (!w) return;
@@ -6834,8 +6910,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'], laser: ['那边有激光！', '有红点，有人！', '激光，那边有人！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a', laser: '#ff8a8a' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'], laser: ['那边有激光！', '有红点，有人！', '激光，那边有人！'], wlight: ['那边有手电！', '有灯光，里面有人！', '手电，有人进来了！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a', laser: '#ff8a8a', wlight: '#ffe2a6' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -7296,9 +7372,11 @@ class Enemy {
       }
       if (best) {
         this.canSee = true; this.tgt = best;
-        const light = sampleSkyMap(best.pos.x, best.pos.z);
+        const lit = best === LOCALT && WLIGHT.lit > 0.3, inBeam = lit && wlightOn(this, bestD);
+        const light = lit ? 1 : sampleSkyMap(best.pos.x, best.pos.z);   // (v72) your own weapon light shows you up in a dark room
         const vis = (best.crouch > 0.5 ? 0.6 : 1) * (best.speed < 0.5 ? 0.75 : 1) * lerp(0.65, 1, light);
-        const notice = (0.2 + bestD / 32) / vis * (this.alert ? 0.35 : 1) * D.react * bestK;
+        const notice = (0.2 + bestD / 32) / vis * (this.alert ? 0.35 : 1) * D.react * bestK * (inBeam ? WLIGHT.noticeK : 1);
+        if (inBeam && bestD < WLIGHT.glareR && this.state === 'combat') { if (!(this.glareT > TIME)) WLIGHT.glares++; this.glareT = TIME + step + 0.12; }
         this.notice = notice;
         this.seeT += step;
         if (this.seeT > notice) {
@@ -7310,6 +7388,7 @@ class Enemy {
       // just lost sight of the target behind thin wood/sheet metal? then the spot is worth shooting through
       this.wbOK = !best && this.state === 'combat' && D !== DIFF.easy && TIME - this.spotT < 3 && this.wbCheck();
       if (LASER.on && this.state !== 'combat' && !best) this.spotLaser(step);
+      if (WLIGHT.lit > 0.5 && this.state !== 'combat' && !best) this.spotWLight(step);
       if ((NADES.length || BAR.burning) && !this.nade) this.spotNade(D);
       if (this.state !== 'combat' && !this.nade && !best) this.spotBody();
     }
@@ -7707,6 +7786,22 @@ class Enemy {
     this.lzT = 0; this.lzNext = TIME + 6; L.alerts++; L.log.push(this.idx); if (L.log.length > 20) L.log.shift();
     this.hear(PLAYER.pos, 4); enemyShout(this, 'laser', 0.1);
   }
+  // (v72) an unaware contractor sees the pool of your weapon light sweep the floor or wall near him, or the beam
+  // pointing straight at him from inside a room he cannot see into
+  spotWLight(step) {
+    const W = WLIGHT, dx = W.hit.x - this.pos.x, dz = W.hit.z - this.pos.z, dh = Math.hypot(dx, dz), dy = W.hit.y - this.pos.y;
+    const face = wlightOn(this, this.pos.distanceTo(camera.position));
+    const nearPool = dh <= W.seeR && dy > -1 && dy < 3.2;
+    if ((!nearPool && !face) || TIME < (this.flNext || 0)) { this.flT = Math.max(0, (this.flT || 0) - step); return; }
+    let ok = false;
+    if (face) ok = Math.abs(angDiff(this.yaw, Math.atan2(-(camera.position.x - this.pos.x), -(camera.position.z - this.pos.z)))) < 1.3 && sightClear(this.pos.x, this.eyeY, this.pos.z, W.pos.x, W.pos.y, W.pos.z);
+    if (!ok && nearPool) { const ang = dh < 0.6 ? 0 : Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz))); ok = ang < 1.3 && sightClear(this.pos.x, this.eyeY, this.pos.z, W.hit.x - W.dir.x * 0.1, W.hit.y - W.dir.y * 0.1, W.hit.z - W.dir.z * 0.1); }
+    if (!ok) { this.flT = Math.max(0, (this.flT || 0) - step); return; }
+    this.flT = (this.flT || 0) + step;
+    if (this.flT < W.seeT) return;
+    this.flT = 0; this.flNext = TIME + 6; W.alerts++; W.log.push(this.idx); if (W.log.length > 20) W.log.shift();
+    this.hear(PLAYER.pos, 3.5); enemyShout(this, 'wlight', 0.1);
+  }
   hear(pos, jitter) {
     if (this.state === 'combat') return;
     this.lastKnown.set(pos.x + rnd(-jitter, jitter), pos.y, pos.z + rnd(-jitter, jitter));
@@ -7793,7 +7888,7 @@ class Enemy {
     else if (T === LOCALT && Math.abs(PLAYER.lean) > 0.3) _tgt.set(T.eye.x, T.eye.y - (head ? 0.02 : 0.3), T.eye.z);   // leaning out: shoot at what sticks out
     else _tgt.set(T.pos.x, head ? T.eye.y - 0.02 : T.pos.y + T.h * 0.62, T.pos.z);
     _ed.subVectors(_tgt, mz).normalize();
-    const sig = (0.03 + dist * 0.00055) * (DB ? 0.8 : (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1)) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * this.kit.spr * (1 + Math.max(0, dist - (this.kit.farFrom || 0)) * this.kit.far) * (1 + (this.suppress || 0) * 0.9) * (this.pushT > TIME ? RPUSH.spr : this.covT > TIME ? RPUSH.covSpr : 1) * (1 + (this.wound || 0) * 0.3);
+    const sig = (0.03 + dist * 0.00055) * (DB ? 0.8 : (1 + T.speed * 0.13) * (T.crouch > 0.5 ? 0.85 : 1)) / (D.acc * (1 + Math.min(this.aimT, 3) * 0.5)) * (this.boss ? 0.7 : 1) * this.kit.spr * (1 + Math.max(0, dist - (this.kit.farFrom || 0)) * this.kit.far) * (1 + (this.suppress || 0) * 0.9) * (this.pushT > TIME ? RPUSH.spr : this.covT > TIME ? RPUSH.covSpr : 1) * (1 + (this.wound || 0) * 0.3) * (this.glareT > TIME ? WLIGHT.glare : 1);
     const g3 = () => (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.4;
     _ed.x += g3(); _ed.y += g3(); _ed.z += g3(); _ed.normalize();
     let tw = bulletcast(mz.x, mz.y, mz.z, _ed.x, _ed.y, _ed.z, 300);
@@ -8361,7 +8456,8 @@ function modeTag(txt, dim = false) {
 }
 function updateWeaponHUD() {
   const w = WEAPON.cur; if (!w) return;
-  const nm = w.def.laser ? `<span class="lz${SETTINGS.laser === false ? ' off' : ''}"><i></i>激光${IS_TOUCH ? '' : ' [L]'}</span>${w.def.name}` : w.def.name;
+  const nm = w.def.laser ? `<span class="lz${SETTINGS.laser === false ? ' off' : ''}"><i></i>激光${IS_TOUCH ? '' : ' [L]'}</span>${w.def.name}`
+    : w.def.wlight ? `<span class="lz fl${SETTINGS.wlight === false ? ' off' : WLIGHT.chipLit ? ' lit' : ''}"><i></i>手电${IS_TOUCH ? '' : ' [L]'}</span>${w.def.name}` : w.def.name;
   if (nm !== WPAD.nm) { WPAD.nm = nm; $('wName').innerHTML = nm; }
   const a = $('wAmmo'); a.innerHTML = `${w.mag}<small> / ${w.reserve}</small>`;
   a.classList.toggle('low', w.mag <= Math.ceil(w.def.mag * 0.2));
@@ -10774,6 +10870,7 @@ function gameUpdate(dt) {
   playerUpdate(dt);
   weaponUpdate(dt);
   laserUpdate(dt);
+  wlightUpdate(dt);
   for (const e of ENEMIES) e.update(dt);
   lootTick(dt);
   STATE.suppress = damp(STATE.suppress, 0, 1.8, dt);
@@ -10843,7 +10940,7 @@ function frame(now) {
   const dt = Math.min(raw, 0.05);
   const paused = STATE.mode === 'paused';
   if (!paused) TIME += dt;
-  if (STATE.mode === 'playing') gameUpdate(dt); else if (LASER.on) laserHide();
+  if (STATE.mode === 'playing') gameUpdate(dt); else if (LASER.on || WLIGHT.lit) { if (LASER.on) laserHide(); if (WLIGHT.lit) wlightOff(); }
   else {
     if (STATE.mode === 'menu' || STATE.mode === 'result') menuCam(dt);
     if (AU.waterG) AU.waterG.gain.value = 0;
@@ -10931,7 +11028,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
