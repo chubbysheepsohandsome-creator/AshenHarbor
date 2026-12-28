@@ -6267,6 +6267,7 @@ function shotRay(def, spread, o, tracer) {
       for (const e of ENEMIES) { const h = e.rayHit(o, _dir, best); if (h && h.t > tw) { best = h.t; be = e; bpart = h.part; } }
     }
   }
+  { const lh = lampShot(o, _dir, best); if (lh) lampBreak(lh.e, _dir); }   // (v74) a lit lens on the way is smashed; the round flies on
   const dist = best === Infinity ? 450 : best;
   _hp.copy(o).addScaledVector(_dir, dist);
   if (be) {
@@ -6546,6 +6547,55 @@ function elightOn(e, T, d) {
   return Math.abs(angDiff(e.yaw, Math.atan2(-(T.pos.x - e.pos.x), -(T.pos.z - e.pos.z)))) < ELIGHT.seeCone + Math.min(0.4, 0.6 / Math.max(1, d));
 }
 function elightHide() { if (ELIGHT.glare) { ELIGHT.glare.visible = ELIGHT.pool.visible = false; ELIGHT.glare.count = ELIGHT.pool.count = 0; } ELIGHT.shown = 0; }
+// ---------------------------------------------------------------- (v74) shooting out a contractor's light
+// A round of yours that passes within LAMPHIT.r of a lit lens (only lamps drawn this or last frame; your own shot only,
+// never a teammate's) smashes it: a little burst of warm sparks and glass glints, a soft glass tinkle, the glare and pool
+// go out for good (he does not switch on again in that raid), and he flinches, ducks his aim (aim time ×0.3) and calls it
+// out (他把我灯打了！…). The bullet flies on: a lens on his handguard never stops a body or head hit behind it.
+// Phones get a slightly bigger lens (0.15 m vs 0.11 m), since the glare is the brightest thing to aim at in a dark room.
+const LAMPHIT = { on: true, r: 0.11, rTouch: 0.15, n: 0, last: null };
+function lampShot(o, d, maxT) {
+  if (!LAMPHIT.on || !ELIGHT.glare || !ELIGHT.shown) return null;
+  const R = IS_TOUCH ? LAMPHIT.rTouch : LAMPHIT.r;
+  let be = null, bt = maxT === Infinity ? 450 : maxT + 0.05;
+  for (const e of ENEMIES) {
+    if (e.dead || e.puppet || e.lampBroken || !(e.lamp > 0.5) || !e.lampPos || ELIGHT.frames - (e.lampF ?? -99) > 2) continue;
+    const px = e.lampPos.x - o.x, py = e.lampPos.y - o.y, pz = e.lampPos.z - o.z, t = px * d.x + py * d.y + pz * d.z;
+    if (t < 0.3 || t > bt) continue;
+    const q2 = px * px + py * py + pz * pz - t * t;
+    if (q2 < R * R) { be = e; bt = t; }
+  }
+  return be ? { e: be, t: bt } : null;
+}
+function lampBreak(e, d) {
+  const L = e.lampPos, x = L.x, y = L.y, z = L.z;
+  e.lampBroken = true; e.lamp = Math.min(e.lamp, 0.45); e.lampDark = false; LAMPHIT.n++;
+  for (let i = 0; i < 10; i++) {
+    const s = rnd(1.5, 5.5);
+    emit(FX_ADD, { life: rnd(0.15, 0.4), x, y, z, vx: (-d.x * 0.4 + rnd(-0.9, 0.9)) * s, vy: rnd(-0.2, 1) * s, vz: (-d.z * 0.4 + rnd(-0.9, 0.9)) * s, s0: 0.03, s1: 0.008, r: 5, g: 4, b: 2.6, grav: 12, drag: 1.6 });
+  }
+  for (let i = 0; i < 6; i++) emit(FX_ADD, { life: rnd(0.35, 0.7), x, y, z, vx: rnd(-1.4, 1.4), vy: rnd(0, 1.6), vz: rnd(-1.4, 1.4), s0: 0.02, s1: 0.012, r: 1.6, g: 1.8, b: 2, grav: 9, drag: 0.8 });
+  emit(FX_ADD, { life: 0.09, x, y, z, vx: 0, vy: 0, vz: 0, s0: 0.22, s1: 0.05, r: 3, g: 2.6, b: 1.9, grav: 0, drag: 0 });
+  sfxLampBreak(L);
+  if (!e.dead) {
+    e.flinch = Math.min(1.2, (e.flinch || 0) + 0.8); e.flinchS = Math.random() < 0.5 ? -1 : 1;
+    e.aimT = (e.aimT || 0) * 0.3; e.suppress = Math.min(1, (e.suppress || 0) + 0.3);
+    e.alert = 1; if (e.lastKnown) e.lastKnown.copy(PLAYER.pos);
+    if (e.state !== 'combat' && e.state !== 'dead') { e.state = 'combat'; e.tgt = LOCALT; e.aimT = 0; }
+    e.voxT = -99; enemyShout(e, 'lampout', 0.25);
+  }
+  LAMPHIT.last = { idx: e.idx, t: TIME, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) };
+}
+// soft glass tinkle + a small dull pop (quiet; no harsh crack)
+function sfxLampBreak(pos) {
+  if (!AU.ctx) return;
+  const { pan, dist } = panFor(pos); if (dist > 50) return;
+  const o = out(pan, dist); o.input.gain.value = clamp(0.8 / (1 + dist / 6), 0, 0.3);
+  const t = AU.ctx.currentTime;
+  noiseBurst(t, o.input, { f: 900, q: 0.9, a: 0.001, d: 0.05, g: 0.35 });
+  for (let i = 0; i < 5; i++) tone(t + 0.01 + i * rnd(0.018, 0.04), o.input, { f0: rnd(3200, 5600), a: 0.001, d: rnd(0.05, 0.12), g: 0.12 - i * 0.015, type: 'triangle' });
+  noiseBurst(t + 0.02, o.input, { f: 6200, q: 2.5, a: 0.002, d: 0.14, g: 0.16 });
+}
 const _elList = [];
 function elightUpdate(dt) {
   if (!ELIGHT.glare) return;
@@ -6554,7 +6604,7 @@ function elightUpdate(dt) {
   for (const e of ENEMIES) {
     if (e.dead || !live) { e.lamp = Math.max(0, (e.lamp || 0) - dt * 6); e.lampDark = false; continue; }
     const sk = sampleSkyMap(e.pos.x, e.pos.z);
-    e.lampDark = e.lampDark ? sk < ELIGHT.off : sk < ELIGHT.on;
+    e.lampDark = e.lampBroken ? false : e.lampDark ? sk < ELIGHT.off : sk < ELIGHT.on;   // (v74) a shot-out light stays dark
     e.lamp = e.lampDark ? Math.min(1, (e.lamp || 0) + dt * 4) : Math.max(0, (e.lamp || 0) - dt * 4);
     if (e.lamp > 0 && e.root.visible) { const d = e.pos.distanceTo(camera.position); if (d < ELIGHT.maxR) { e.lampCamD = d; _elList.push(e); } }
   }
@@ -6572,7 +6622,7 @@ function elightUpdate(dt) {
     e.lampAim = damp(e.lampAim || 0, e.state === 'combat' ? 1 : 0, 5, dt);
     _elD.set(0, 0, -1).transformDirection(A.matrixWorld).multiplyScalar(e.lampAim);
     { const cp2 = Math.cos(-0.24) * (1 - e.lampAim); _elD.x += -Math.sin(e.yaw) * cp2; _elD.z += -Math.cos(e.yaw) * cp2; _elD.y += Math.sin(-0.24) * (1 - e.lampAim); _elD.normalize(); }
-    e.lampPos = e.lampPos || new THREE.Vector3(); e.lampDir = e.lampDir || new THREE.Vector3(); e.lampPos.copy(_elP); e.lampDir.copy(_elD);
+    e.lampPos = e.lampPos || new THREE.Vector3(); e.lampDir = e.lampDir || new THREE.Vector3(); e.lampPos.copy(_elP); e.lampDir.copy(_elD); e.lampF = ELIGHT.frames;
     const k = e.lamp;
     // glare at the lens: small from the side, wide when the beam is on you; never under ~5 css px so it reads on a phone
     const cd = e.lampCamD, tx = cp.x - _elP.x, ty = cp.y - _elP.y, tz = cp.z - _elP.z, tl = Math.hypot(tx, ty, tz) || 1;
@@ -6990,8 +7040,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'], laser: ['那边有激光！', '有红点，有人！', '激光，那边有人！'], wlight: ['那边有手电！', '有灯光，里面有人！', '手电，有人进来了！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a', laser: '#ff8a8a', wlight: '#ffe2a6' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'], laser: ['那边有激光！', '有红点，有人！', '激光，那边有人！'], wlight: ['那边有手电！', '有灯光，里面有人！', '手电，有人进来了！'], lampout: ['他把我灯打了！', '我的灯没了！', '手电被打烂了！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a', laser: '#ff8a8a', wlight: '#ffe2a6', lampout: '#ffe2a6' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -11108,7 +11158,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
