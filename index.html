@@ -317,6 +317,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .smith{grid-column:1/-1;display:flex;flex-direction:column;gap:10px}
 .smGuns{display:flex;flex-wrap:wrap;gap:6px}.smGuns button{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer}.smGuns button.on{border-color:#ffb23f;color:#ffb23f;background:rgba(255,178,63,.1)}
 .smTop{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.smPrev{display:flex;flex-direction:column;gap:8px;min-width:0}.smStatsP{display:none!important}
 .smTop canvas{width:100%;height:auto;aspect-ratio:560/240;border-radius:10px;background:radial-gradient(ellipse at 50% 40%,#2c3238,#101215 75%);border:1px solid rgba(255,255,255,.08)}
 .smInfo{display:flex;flex-direction:column;gap:8px;font-size:12.5px}.smInfo h3{margin:0;font-size:16px}
 .durBar{height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.durBar i{display:block;height:100%;background:linear-gradient(90deg,#c2483a,#e0b04a 45%,#6fe2a8 80%)}
@@ -327,6 +328,21 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .smCamo{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.smCamo>div{border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:5px;font-size:12px;align-items:stretch}.smCamo>div.on{border-color:#ffb23f}
 .smCamo .sw{height:42px;border-radius:6px;background-size:cover}
 @media (max-width:700px){.smTop{grid-template-columns:1fr}}
+/* short landscape phones (iPhone SE 667x375 … Pro Max 932x430): the preview used to fill the whole scroll area and every
+   attachment sat below the fold. Now the gun stays pinned on the left while the info, attachments and camos scroll on the
+   right, so each tap shows its result on the gun at once. */
+@media (orientation:landscape) and (max-height:500px){
+  .smith{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);column-gap:12px;row-gap:10px;align-items:start}
+  .smith .smGuns{grid-column:1/-1;grid-row:1}
+  .smith .smTop{display:contents}
+  .smith .smPrev{grid-column:1;grid-row:2/span 3;position:sticky;top:0;align-self:start}
+  .smith .smPrev canvas{aspect-ratio:auto;height:clamp(120px,calc(100vh - 232px),230px)}
+  .smith .smStatsP{display:flex!important;font-size:11px}.smith .smStatsI{display:none!important}
+  .smith .smSlots{grid-column:2;grid-row:2;grid-template-columns:1fr;min-width:0}
+  .smith .smInfo{grid-column:2;grid-row:3;min-width:0}
+  .smith>.smSlot{grid-column:2;grid-row:4;min-width:0}
+  .smith .smCamo{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+}
 .armGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;overflow-y:auto;padding-right:2px}
 .armLoadout[hidden],.armTabs[hidden]{display:none!important}
 .menuBtnRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.menuBtnRow .btn{min-width:0}
@@ -404,6 +420,8 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .streakBadge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid rgba(255,178,63,.5);background:rgba(255,178,63,.12);font-family:var(--f-mono);font-size:12px;color:var(--amber);letter-spacing:0}
 .contractBox{display:flex;flex-direction:column;gap:6px;max-width:380px;padding:10px 12px;border:1px solid var(--line);background:rgba(14,17,16,.65)}
 .contractBox .ctHead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;letter-spacing:.14em;color:var(--ink-dim)}
+.contractBox .ctHead>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.streakBadge{white-space:nowrap;flex:none}
+@media (max-width:720px){.contractBox .ctHead{letter-spacing:.06em}}
 #contractList{display:flex;flex-direction:column;gap:5px}
 .ctItem{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:5px 8px;background:rgba(255,255,255,.03);border-left:2px solid var(--signal)}
 .ctItem b{font-family:var(--f-mono);color:var(--amber);font-weight:400;white-space:nowrap}
@@ -848,7 +866,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
     <div class="bar"><i id="loadBar"></i></div>
     <div class="s" id="loadText">初始化渲染器…</div>
   </div>
-  <div id="rotateHint">请横置手机<small style="font-size:12px;color:#f2a93b;letter-spacing:1px">灰烬港区是横屏射击游戏 · 转不过来请在控制中心关闭「竖排方向锁定」</small></div>
+  <div id="rotateHint">请横置手机<small style="font-size:12px;color:#f2a93b;letter-spacing:1px"><span style="white-space:nowrap">灰烬港区是横屏射击游戏</span> · <span style="white-space:nowrap">转不过来请在控制中心关闭</span><span style="white-space:nowrap">「竖排方向锁定」</span></small></div>
 </div>
 
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/","three-mesh-bvh":"./vendor/libs/three-mesh-bvh.module.js"}}</script>
@@ -9091,7 +9109,7 @@ function refreshMenu() {
   segSet('mapSeg', MAP_ID);
   $('hudZone').textContent = MAP_ID === 'desert' ? '赤砂前哨 · RED SANDS' : '灰烬港区 · ASHFALL';
   { const M = MAPS[MAP_ID], h = document.querySelector('#menu h1'); if (h) h.innerHTML = `${M.name}<span>${M.en}</span>`; const br = document.querySelector('#menu .brief'); if (br) br.textContent = M.brief; }
-  $('mapHint').textContent = MAP_ID === 'desert' ? '当前：赤砂前哨（物资 ×1.25 · 经验 ×1.2）。切换地图会重新加载场景。' : '当前：灰烬港区 · 约 1/3 的行动会下雨。切换地图需重新加载。';
+  $('mapHint').innerHTML = (MAP_ID === 'desert' ? '<span style="white-space:nowrap">当前：赤砂前哨</span><span style="white-space:nowrap">（物资 ×1.25 · 经验 ×1.2）。</span>' : '<span style="white-space:nowrap">当前：灰烬港区 · 约 1/3 的行动会下雨。</span>') + '<span style="white-space:nowrap">切换地图会重新加载场景。</span>';
   $('stashVal').textContent = fmtMoney(s.value); $('stashRuns').textContent = s.runs; $('stashKills').textContent = s.kills;
   segSet('diffSeg', SETTINGS.difficulty);
   renderMenuLoadout();
@@ -10450,13 +10468,14 @@ function renderSmith(G, bal) {
     return `<div class="smOpt${on ? ' on' : ''}"><span>${c.n}${c.d ? `<em>${c.d}</em>` : ''}</span>${btn}</div>`;
   };
   const arm = getEquippedArmor(), adur = G.dur[G.armor] ?? 100, arc = Math.ceil((100 - adur) * Math.max(110, Math.round(arm.price * 0.003)));
+  const stats = `<span>伤害 ${Math.round(d.dmg)}${d.pellets ? ' ×' + d.pellets : ''}</span><span>射速 ${d.rpm}</span><span>弹匣 ${d.mag}</span><span>垂直后坐 ${(d.recoilV * 1000).toFixed(1)}</span><span>腰射散布 ${(d.hip * 1000).toFixed(0)}</span><span>开镜 ×${((d.adsSpeed || 1) / (d.adsSlow || 1)).toFixed(2)}</span><span>枪声 ${d.noiseR || 95} 米</span>`;
   $('armGrid').innerHTML = `<div class="smith">
     <div class="smGuns">${owned.map((x) => `<button data-act="sgun" data-id="${x.id}" class="${x.id === gid ? 'on' : ''}">${x.short}${(G.dur[x.id] ?? 100) < 60 ? ' ⚠' : ''}</button>`).join('')}</div>
-    <div class="smTop"><canvas id="smCv" width="${SMITH.W}" height="${SMITH.H}" aria-label="枪械预览"></canvas>
+    <div class="smTop"><div class="smPrev"><canvas id="smCv" width="${SMITH.W}" height="${SMITH.H}" aria-label="枪械预览"></canvas><div class="armStats smStatsP">${stats}</div></div>
       <div class="smInfo"><h3>${w.name}</h3>
         <div>耐久 ${dur.toFixed(0)}%${dur < 60 ? ' · <b style="color:#ff8a6b">会卡壳</b>' : ''}</div><div class="durBar"><i style="width:${dur}%"></i></div>
         <button class="btn amberOutline" data-act="repair" ${dur >= 99.9 || bal < rc ? 'disabled' : ''}>${dur >= 99.9 ? '状态完好' : `维修 · ${fmtMoney(rc)}`}</button>
-        <div class="armStats"><span>伤害 ${Math.round(d.dmg)}${d.pellets ? ' ×' + d.pellets : ''}</span><span>射速 ${d.rpm}</span><span>弹匣 ${d.mag}</span><span>垂直后坐 ${(d.recoilV * 1000).toFixed(1)}</span><span>腰射散布 ${(d.hip * 1000).toFixed(0)}</span><span>开镜 ×${((d.adsSpeed || 1) / (d.adsSlow || 1)).toFixed(2)}</span><span>枪声 ${d.noiseR || 95} 米</span></div>
+        <div class="armStats smStatsI">${stats}</div>
         <div style="color:var(--ink-dim);font-size:11.5px">每打一发都会磨损枪械。耐久低于 60% 开始卡壳，散布也会变大。护甲吸收的伤害会磨损护甲，耐久越低开局护甲越少。</div>
         <div>护甲「${arm.name}」耐久 ${adur.toFixed(0)}%</div><div class="durBar"><i style="width:${adur}%"></i></div>
         <button class="btn amberOutline" data-act="repairArm" ${adur >= 99.9 || bal < arc ? 'disabled' : ''}>${adur >= 99.9 ? '护甲完好' : `修复护甲 · ${fmtMoney(arc)}`}</button>
