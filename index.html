@@ -7224,8 +7224,8 @@ function sfxSoldierStep(pos, vs, crouch, key) {
 const VOX = { on: true, els: null, live: [], q: [], lastT: -9, n: 0, log: [], v: new THREE.Vector3(), h: new THREE.Vector3(), qt: new THREE.Quaternion(),
   L: { spot: ['发现目标！', '接敌！', '这边有人！'], reload: ['换弹！', '掩护我，换弹！'], nade: ['手雷出手！', '吃雷！'], down: ['倒下一个！', '有人倒了！'],
     flank: ['我去包抄！', '我绕过去！'], heal: ['掩护我，包扎！', '我要包扎！'], hurt: ['我中弹了！', '腿中弹了！', '我受伤了！'], lost: ['人跑哪去了？', '丢失目标！'],
-    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'], laser: ['那边有激光！', '有红点，有人！', '激光，那边有人！'], wlight: ['那边有手电！', '有灯光，里面有人！', '手电，有人进来了！'], lampout: ['他把我灯打了！', '我的灯没了！', '手电被打烂了！'], flare: ['上照明！', '照明棒！照亮他！', '打个照明，看清楚！'] },
-  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a', laser: '#ff8a8a', wlight: '#ffe2a6', lampout: '#ffe2a6', flare: '#ff8a72' } };
+    fall: ['撤！往后撤！', '顶不住了，后撤！', '火力太猛，撤！'], helm: ['头盔被打飞了！', '差点爆头！'], smoke: ['放烟！', '烟雾弹！', '上烟，掩护！'], fuel: ['油桶要炸了！', '快闪开，油桶！', '着火了，快跑！'], drum: ['打他旁边的油桶！', '打油桶！', '把油桶打爆！'], push: ['他在换弹，压上去！', '他没子弹了，冲！', '趁他换弹，上！'], cover: ['我掩护，上！', '压住他！', '火力掩护！'], spush: ['上烟，冲！', '烟雾掩护，我上！', '放烟，压上去！'], csmoke: ['给你放烟，冲！', '上烟，我掩护！', '烟雾弹，上！'], laser: ['那边有激光！', '有红点，有人！', '激光，那边有人！'], wlight: ['那边有手电！', '有灯光，里面有人！', '手电，有人进来了！'], lampout: ['他把我灯打了！', '我的灯没了！', '手电被打烂了！'], flare: ['上照明！', '照明棒！照亮他！', '打个照明，看清楚！'], flrback: ['照明扔回来了！', '离开红光！', '他把照明扔回来了，散开！'] },
+  C: { reload: '#ffb23f', nade: '#ff7a5c', spot: '#ff9a7a', heal: '#ffd27a', hurt: '#ffd27a', helm: '#ffd27a', smoke: '#d4d8da', fuel: '#ff7a5c', drum: '#ff7a5c', push: '#ff7a5c', cover: '#ff9a7a', spush: '#ff7a5c', csmoke: '#ff9a7a', laser: '#ff8a8a', wlight: '#ffe2a6', lampout: '#ffe2a6', flare: '#ff8a72', flrback: '#ff8a72' } };
 const VOX_R = 34;
 function enemyShout(e, kind, delay = 0) {
   if (!VOX.on || !e || e.dead || e.puppet || STATE.mode !== 'playing' || !PLAYER.alive) return false;
@@ -7705,7 +7705,7 @@ class Enemy {
       this.wbOK = !best && this.state === 'combat' && D !== DIFF.easy && TIME - this.spotT < 3 && this.wbCheck();
       if (LASER.on && this.state !== 'combat' && !best) this.spotLaser(step);
       if (WLIGHT.lit > 0.5 && this.state !== 'combat' && !best) this.spotWLight(step);
-      if ((NADES.length || BAR.burning) && !this.nade) this.spotNade(D);
+      if ((NADES.length || BAR.burning || FLARE.C.length) && !this.nade) this.spotNade(D);
       if (this.state !== 'combat' && !this.nade && !best) this.spotBody();
     }
     const T = this.tgt;
@@ -7973,6 +7973,7 @@ class Enemy {
       if (dT < 6 || dT > dT0 + 6) continue;
       if (!coverFree(x, z, 0.45, by + 0.05, by + 1.7)) continue;
       if (Math.abs(groundAt(x, z, by + 0.5) - by) > 0.4) continue;
+      if (flareZone(x, by, z, 0.3)) continue;   // (v81) not in the red light of a flare you threw back
       if (losClear(ex, ey, ez, x, by + 0.8, z)) continue;   // crouched torso must be covered
       const peek = losClear(ex, ey, ez, x, by + 1.62, z);
       if (!peek && !allowFull) continue;
@@ -8017,6 +8018,22 @@ class Enemy {
       this.evadeReact = (rnd(0.55, 1.05) + (heard ? 0.35 : 0) + (this.healT > 0 || this.reloadT > 0 ? 0.3 : 0)) * D.react;
       return;
     }
+    // (v81) a flare you threw back, burning in reach of him: bright, so seen in a wide arc (or heard landing close by)
+    if (FLRBACK.on && FLARE.C.length) for (const c of FLARE.C) {
+      if (c.by !== 'you' || c.n || c.wet || c.k < 0.3 || c.life - c.t < 3 || (this.flrSeen && this.flrSeen.includes(c))) continue;
+      const dx = c.x - this.pos.x, dz = c.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (d > FLRBACK.R || Math.abs(c.y - this.pos.y) > 2.5) continue;
+      const ang = Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz)));
+      const seen = ang < 2.3 && sightClear(this.pos.x, this.eyeY, this.pos.z, c.x, c.y + 0.12, c.z);
+      if (!seen && d > 3) continue;
+      (this.flrSeen || (this.flrSeen = [])).push(c); if (this.flrSeen.length > 4) this.flrSeen.shift();
+      this.nade = { flr: true, fl: c, p: new V3(c.x, c.y, c.z) }; this.evadeT = 0; this.evadeDir = null; this.evadeRe = 0;
+      this.evadeReact = (rnd(0.35, 0.7) + (this.healT > 0 || this.reloadT > 0 ? 0.25 : 0)) * D.react;
+      if (this.state !== 'combat') this.hear(new V3(c.x - dx / Math.max(d, 0.1) * 6, c.y, c.z - dz / Math.max(d, 0.1) * 6), 4);   // it came from somewhere beyond it
+      this.voxT = -99; enemyShout(this, 'flrback', 0.15);
+      FLRBACK.n++; FLRBACK.log.push({ idx: this.idx, t: +TIME.toFixed(2), ev: 'see', d: +d.toFixed(1) }); if (FLRBACK.log.length > 20) FLRBACK.log.shift();
+      return;
+    }
     // a burning fuel drum: loud and bright, so seen in a wide arc (or heard hissing close by), and run from further out
     if (BAR.burning) for (const b of BAR.list) {
       if (b.st !== 1 || b.fuse < 0.25) continue;
@@ -8034,12 +8051,18 @@ class Enemy {
   // returns true while the grenade drives movement; result in _evx/_evz/_evs
   evade(dt) {
     const n = this.nade;
-    if (!(n.bar ? n.st === 1 : NADES.includes(n)) || this.evadeT > 4.5) { this.nade = null; this.evadeDir = null; this.burst = 0; return false; }
+    if (!(n.flr ? FLARE.C.includes(n.fl) && !n.fl.wet && !n.fl.n && n.fl.k > 0.05 : n.bar ? n.st === 1 : NADES.includes(n)) || this.evadeT > 4.5) { if (n.flr) { this.coverT = 0; if (this.cover && flareZone(this.cover.x, this.pos.y, this.cover.z)) this.cover = null; } this.nade = null; this.evadeDir = null; this.burst = 0; return false; }
     this.evadeT += dt; this.burst = 0; this.stopHeal('nade');
     const dx = n.p.x - this.pos.x, dz = n.p.z - this.pos.z, d = Math.hypot(dx, dz);
     this._evx = this._evz = this._evs = 0;
     if (this.evadeT < this.evadeReact) { this.yawT = Math.atan2(-dx, -dz); return true; }   // freeze and stare at it for a beat
     const by = this.pos.y;
+    if (n.flr && (d > FLRBACK.R + 0.3 || (d > 3.5 && !losClear(n.p.x, n.p.y + 0.3, n.p.z, this.pos.x, by + 1.0, this.pos.z)))) {   // (v81) out of the red light: done, pick a fresh spot
+      this.nade = null; this.evadeDir = null; this.burst = 0; this.coverT = 0;
+      if (this.cover && flareZone(this.cover.x, by, this.cover.z)) this.cover = null;
+      FLRBACK.log.push({ idx: this.idx, t: +TIME.toFixed(2), ev: 'out', d: +d.toFixed(1) }); if (FLRBACK.log.length > 20) FLRBACK.log.shift();
+      return false;
+    }
     if (d > (n.bar ? BAR.R + 0.7 : 7.6) || (d > 3.5 && !losClear(n.p.x, n.p.y + 0.3, n.p.z, this.pos.x, by + 1.2, this.pos.z))) { this.crouchWant = true; return true; }  // safe: hunker down until it goes off
     this.evadeRe -= dt;
     if (!this.evadeDir || this.evadeRe <= 0) {
@@ -9715,6 +9738,21 @@ function flareToss(c) {
   WEAPON.kickY -= 0.04; sfxFlare(from, 0);
   FLARE.log.push({ ev: 'toss', t: +TIME.toFixed(2), x: +from.x.toFixed(1), z: +from.z.toFixed(1) }); if (FLARE.log.length > 20) FLARE.log.shift();
   return true;
+}
+// (v81) contractors react to a flare you threw back: one who sees it land in reach of its red light (or has it land at his
+// feet) calls it out (照明扔回来了！), stares a beat, then sprints out of the light like from a burning drum; once he is out
+// of the red pool he stops (no hunkering for 26 s) and his cover picks avoid the pool for as long as it burns. Each flare
+// triggers him once. Host AI only. FLRBACK.on = false restores v80.
+const FLRBACK = { on: true, R: FLARE.R + 0.4, n: 0, log: [] };
+// the burning flare you threw that lights (x, z) on this floor, or null (cheap: distance + height only)
+function flareZone(x, y, z, pad = 0) {
+  if (!FLRBACK.on || !FLARE.C.length) return null;
+  for (const c of FLARE.C) {
+    if (c.by !== 'you' || c.n || c.wet || c.k < 0.05 || c.life - c.t < 1) continue;
+    if (Math.abs(y - c.y) > 2.5) continue;
+    const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz < (FLRBACK.R + pad) * (FLRBACK.R + pad)) return c;
+  }
+  return null;
 }
 
 // ---- silent takedown (autopilot 2026-12-12): creep up behind an unaware contractor and finish him with the knife ----
@@ -11396,7 +11434,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { FLRBACK, flareZone, FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
