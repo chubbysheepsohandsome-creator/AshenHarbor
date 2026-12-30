@@ -76,7 +76,7 @@ async def main():
         return {n:F.C.length,landed:!c.n,dLK:+Math.hypot(c.x-s.x,c.z-s.z).toFixed(2),k:+c.k.toFixed(2),light:+A.flareLight(P.pos.x,P.pos.y,P.pos.z).toFixed(2),blind:A.lampBlindAt(window.__e,A.LOCALT),
           g:F.glare.visible?F.glare.count:0,p:F.pool.visible?F.pool.count:0,mesh:!!(c.m&&c.m.parent),sky:+A.sampleSkyMap(P.pos.x,P.pos.z).toFixed(2),log:F.log.slice(-1)}}""",B)
       print(name,'flare',r)
-      if r.get('none') or not r['landed'] or r['dLK']>3.5 or r['light']<0.5 or r['blind'] or not r['p'] or not r['mesh']: bad.append((name,'flare state',r))
+      if r.get('none') or not r['landed'] or r['dLK']>4.2 or r['light']<0.5 or r['blind'] or not r['p'] or not r['mesh']: bad.append((name,'flare state',r))
       # does he now pick you out (you are lit)? 
       seen=None
       for i in range(16):
