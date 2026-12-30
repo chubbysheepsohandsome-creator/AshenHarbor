@@ -201,6 +201,7 @@ body.tpad #weaponInfo .slots span{padding:3px 5px}
 #tJump .cl{display:none}#tJump.mt .cl{display:block;width:60%;height:60%}#tJump.mt .jp{display:none}
 #tJump.mt{border-color:#7fe0a8;color:#9cf0bf;background:rgba(40,120,80,.32);box-shadow:0 0 0 2px rgba(127,224,168,.3)}
 #tInteract.show{display:flex;border-color:var(--signal);color:var(--signal)}
+#tInteract .flr{display:none}#tInteract.flr .srch{display:none}#tInteract.flr{flex-direction:column;gap:0;border-color:#ff7a5c;color:#ffc6b4;background:rgba(70,14,8,.55);box-shadow:0 0 0 3px rgba(255,110,80,.24)}#tInteract.flr svg.flr{display:block;width:50%;height:50%}#tInteract.flr b.flr{display:block;font-size:10.5px;font-weight:600;line-height:1;margin-top:1px}
 #tTakedown{display:none;width:64px!important;height:64px!important}
 #tNadeX{display:none;width:52px!important;height:52px!important;flex-direction:column;gap:0;border-color:rgba(255,120,90,.7);color:#ffd2c4;background:rgba(40,10,6,.5)}
 #tNadeX.show{display:flex}#tNadeX svg{width:46%;height:46%;stroke-width:2.2}#tNadeX b{font-size:10px;font-weight:600;line-height:1;margin-top:1px}
@@ -210,7 +211,7 @@ body.tpad #weaponInfo .slots span{padding:3px 5px}
 body.naim #prompt,body.naim #tInteract,body.naim #tTakedown{visibility:hidden}
 #tTakedown.show{display:flex;border-color:#ff8a5c;color:#ffc2a8;background:rgba(58,16,8,.55);box-shadow:0 0 0 3px rgba(255,138,92,.22)}
 #tTakedown svg{width:58%;height:58%;stroke-width:1.8}
-#prompt .td{color:#ff9f7a;font-weight:600}
+#prompt .td{color:#ff9f7a;font-weight:600}#prompt .fg{color:#ff8a70;font-weight:600}
 
 /* ---------- panels ---------- */
 .sheet{position:absolute;pointer-events:auto;background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -640,7 +641,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
     <button aria-label="烟雾弹" class="tbtn s" id="tSmoke" style="right:calc(158px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><rect x="5.5" y="11" width="6" height="10" rx="1"/><path d="M5.5 14h6"/><path d="M12.5 9.5a3 3 0 0 1 3.2-3.4 3.4 3.4 0 0 1 6 1.6 2.6 2.6 0 0 1-1.2 4.9h-5.6"/></svg></button>
     <button aria-label="插板" class="tbtn s" id="tPlate" style="right:calc(382px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3v6.2c0 4.6-3.4 8.4-8 9.8-4.6-1.4-8-5.2-8-9.8V5.5z"/><path d="M8.5 12h7"/></svg></button>
     <button aria-label="背后处决" class="tbtn m" id="tTakedown" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><path d="M4.5 19.5l2.2-2.2"/><path d="M5.6 15.6l2.8 2.8"/><path d="M7.6 16.4L18.8 5.2l.9-2.4-2.4.9L6.1 14.9"/><path class="f" d="M3.2 20.8l1.1-2.6 1.5 1.5z"/></svg></button>
-    <button aria-label="搜索" class="tbtn m" id="tInteract" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/></svg></button>
+    <button aria-label="搜索" class="tbtn m" id="tInteract" style="left:calc(50% + 90px);top:calc(50% + 40px)"><svg class="srch" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/></svg><svg class="flr" viewBox="0 0 24 24"><path d="M4.5 19.5l7-7"/><path class="f" d="M11.5 12.5l1.6-1.6 1.2 1.2-1.6 1.6z"/><path d="M14.2 9.8c.6-1.6 1.9-2.4 3.3-2.6M15.6 11.6c1.4-.3 2.4-.2 3.4.5"/><path d="M15.5 3.5h5v5M20.5 3.5l-4 4"/></svg><b class="flr">扔开</b></button>
     <button aria-label="背包" class="tbtn s sq" id="tBag" style="right:calc(132px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="14" rx="3"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/><path d="M8.5 13.5h7v4h-7z"/></svg></button>
     <button aria-label="地图" class="tbtn s sq" id="tMap" style="right:calc(184px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><path d="M3 6l6-2.5 6 2.5 6-2.5v14.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 3.5v14.5M15 6v14.5"/></svg></button>
     <button aria-label="暂停" class="tbtn s sq" id="tPause" style="right:calc(236px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px))"><svg viewBox="0 0 24 24"><path d="M8.5 5v14M15.5 5v14"/></svg></button>
@@ -834,7 +835,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
           <kbd>Esc</kbd><span>暂停</span>
         </div>
       </div>
-      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。买了烟雾弹（战备补给）时手雷键下方会出现烟雾弹键，按住看落点，松手扔出，落地后放出约 5 米的浓烟，双方都看不穿。装了战术激光时，武器面板枪名左边的红色「激光」小牌点一下关掉/打开红点（键盘 L），摸哨时关掉免得被承包商看到。装了战术手电时，进入仓库、棚屋等暗处会自动亮起，出门自动熄灭；同一位置的黄色「手电」小牌点一下可关掉/打开（灯光会让暗处的承包商更早发现你，但能晃到近处正对光束的敌人）。暗处承包商枪上的灯被你打掉后，他看不清十几米外同样站在暗处的你（但你的手电和没装消音器的枪口火光仍会暴露你）；过一会儿他会把一根红色照明棒扔到你最后出现的地方，离开那片红光就行。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
+      <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7">iPad / 触屏：左半屏任意位置按下出现摇杆，推到边缘自动冲刺；右半屏滑动转视角；按住开火键时也可以拖动瞄准；左上方两个探头键点一下向左/右探头，再点一下站直，冲刺时自动收回。蹲着从背后摸近未察觉的承包商（1.8 米内）会出现红色刀形按钮，点一下无声处决。面前有齐腰到齐胸高（约 0.5–1.75 米）的箱子、矮墙或岸边时，跳跃键会变成绿色攀爬图标，点一下爬上去，矮而薄的墙会直接翻越过去；跳起时一直往前推也会抓住边缘。买了烟雾弹（战备补给）时手雷键下方会出现烟雾弹键，按住看落点，松手扔出，落地后放出约 5 米的浓烟，双方都看不穿。装了战术激光时，武器面板枪名左边的红色「激光」小牌点一下关掉/打开红点（键盘 L），摸哨时关掉免得被承包商看到。装了战术手电时，进入仓库、棚屋等暗处会自动亮起，出门自动熄灭；同一位置的黄色「手电」小牌点一下可关掉/打开（灯光会让暗处的承包商更早发现你，但能晃到近处正对光束的敌人）。暗处承包商枪上的灯被你打掉后，他看不清十几米外同样站在暗处的你（但你的手电和没装消音器的枪口火光仍会暴露你）；过一会儿他会把一根红色照明棒扔到你最后出现的地方，离开那片红光，或者走到照明棒旁边点红色「扔开」按钮（键盘 F），把它捡起来朝准星方向扔远（扔进海里会熄灭）。静音玩时，准星周围的橙色爆点（带距离）是看不见的枪声，白色脚印是附近的脚步声（设置里可关闭）。按键位置、大小和透明度可在 画质与操作 → 自定义按键布局 里调整。建议横屏并添加到主屏幕全屏游玩。</div>
       <div class="hint" style="font-size:13px;color:var(--ink-dim);line-height:1.7;margin-top:6px">纯键盘模式（设置 → 电脑操作方式）：<b>方向键</b> 转视角，<b>J</b> 射击，<b>K</b> 按住瞄准，其余按键不变；菜单里用方向键选择、回车确认、Esc 返回。</div>
       <div class="hint" style="font-size:11.5px;color:var(--ink-dim);line-height:1.6;margin-top:8px">枪械模型：TastyTony（sketchfab.com/TastyTony）的 Low-Poly M4a1 / HK MP5 / AKM / FN P90 / Mossberg 590 / FN SCAR H / M14 / M249 SAW / Mk14 EBR / SR-25 / L118A1 / G17 / Desert Eagle / Famas F1 / M1911 / Beretta 92fs / Beretta 93R / FN Five-seveN / HK USP / Sig P226 / Browning Hi-Power / Makarov / P08 Luger / Mauser C96 / Colt SAA / Taurus Raging Judge / RSh-12 / Kimber K6S / MP-443 Grach / Tec-9，均以 CC BY 4.0 许可使用，游戏内对材质、比例与附件做了改动。</div>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary" id="helpClose">明白</button></div>
@@ -6652,7 +6653,7 @@ function sfxLampBreak(pos) {
 // sight) counts as standing in light for every contractor (no dark-room cover, no v77 half-blindness), so the answer is to
 // leave the red light. Two instanced additive meshes, only while a flare burns (≤ 2 draw calls); no real light, no shader
 // cost. A flare that lands in the sea fizzles out. Host-side AI only, like the v55 smoke.
-const FLARE = { on: true, C: [], max: 3, life: 26, R: 6.5, cd: 7, lastT: -99, lost: 1.4, maxD: 20, n: 0, lit: 0, log: [], glare: null, pool: null, tick: 0 };
+const FLARE = { on: true, C: [], max: 3, life: 26, R: 6.5, cd: 7, lastT: -99, lost: 1.4, maxD: 20, n: 0, lit: 0, log: [], glare: null, pool: null, tick: 0, grabR: 1.9, tossed: 0 };
 const _flM = new THREE.Matrix4(), _flQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), _flS = new THREE.Vector3(), _flC = new THREE.Color(), _flP = new THREE.Vector3();
 let FLARE_GEO = null, FLARE_MAT = null;
 function flareMesh() {
@@ -9684,7 +9685,37 @@ function findInteract() {
   }
   return best;
 }
-function doInteract() { if (TD.cand && !TD.on && startTakedown()) return; const c = STATE.interact; if (c && PLAYER.alive) openLoot(c); }
+function doInteract() { if (TD.cand && !TD.on && startTakedown()) return; if (STATE.flareGrab && flareToss(STATE.flareGrab)) return; const c = STATE.interact; if (c && PLAYER.alive) openLoot(c); }
+// v80 (autopilot 2026-12-30): a contractor's v79 flare lit you up and the only answer was to walk out of the red light, which
+// on a phone in a small shed often meant running into his sights. Now, standing next to a burning flare that lies on the
+// floor (<= FLARE.grabR m, same floor, in reach), the context button (or F) turns into a red 「扔开」: one tap picks the stick
+// up and lobs it along your aim like a grenade (same launch), so the red light (and the "you are lit" effect) goes with it,
+// e.g. onto the contractors, or into the sea where it fizzles. It keeps its remaining burn time. Host/solo only (flares are
+// host-side AI). No new meshes or draw calls.
+function flareGrabOK() { const P = PLAYER; return P.alive && STATE.mode === 'playing' && !UI.panelOpen && !STATE.coopPause && !TD.on && !NAIM.on && !(P.healT > 0) && !(P.bandT > 0) && !MANTLE.act && P.nadeCD <= TIME; }
+function findFlareGrab() {
+  const C = FLARE.C; if (!C.length || !flareGrabOK()) return null;
+  const P = PLAYER; let best = null, bd = FLARE.grabR;
+  for (const c of C) {
+    if (c.n || c.wet || !c.m || c.life - c.t < 1.5 || c.k < 0.05) continue;
+    const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z);
+    if (d >= bd || c.y < P.pos.y - 0.6 || c.y > P.pos.y + 1.0) continue;
+    if (d > 0.6 && !losClear(camera.position.x, camera.position.y - 0.2, camera.position.z, c.x, c.y + 0.08, c.z)) continue;
+    bd = d; best = c;
+  }
+  return best;
+}
+function flareToss(c) {
+  if (!c || !FLARE.C.includes(c) || c.n || c.wet || !flareGrabOK()) return false;
+  const P = PLAYER, from = new V3(), vel = new V3(); nadeLaunch(from, vel);
+  if (c.m) scene.remove(c.m);
+  const n = throwNade(from, vel, LOCALT, 'flare');
+  n.fl = c; c.n = n; c.m = n.m; c.x = from.x; c.y = from.y; c.z = from.z; c.by = 'you';
+  P.nadeCD = TIME + 0.8; FLARE.tossed++; STATE.flareGrab = null;
+  WEAPON.kickY -= 0.04; sfxFlare(from, 0);
+  FLARE.log.push({ ev: 'toss', t: +TIME.toFixed(2), x: +from.x.toFixed(1), z: +from.z.toFixed(1) }); if (FLARE.log.length > 20) FLARE.log.shift();
+  return true;
+}
 
 // ---- silent takedown (autopilot 2026-12-12): creep up behind an unaware contractor and finish him with the knife ----
 // one context button (same place as the search button), no new permanent HUD; the kill is quiet like a suppressed one
@@ -10209,7 +10240,7 @@ const TGUIDE = { open: false, prev: null, auto: false, last: null, m: 6 };
 const TG_TXT = {
   tFire: ['开火', '按住拖动可同时瞄准'], tFire2: ['左手开火', ''], tAds: ['开镜瞄准', ''], tLeanL: ['左探头', '再点一下站直'], tLeanR: ['右探头', '再点一下站直'],
   tJump: ['跳 · 攀爬', ''], tCrouch: ['蹲下', ''], tReload: ['换弹', ''], tSwap: ['切枪', ''], tHeal: ['医疗包', ''], tBand: ['绷带', ''],
-  tFrag: ['手雷', '按住看落点，松手投出'], tSmoke: ['烟雾弹', '有烟雾弹时出现'], tPlate: ['护甲板', '有板时出现'], tInteract: ['搜索 / 处决', '靠近时出现'],
+  tFrag: ['手雷', '按住看落点，松手投出'], tSmoke: ['烟雾弹', '有烟雾弹时出现'], tPlate: ['护甲板', '有板时出现'], tInteract: ['搜索 / 处决 / 扔开照明棒', '靠近时出现'],
   tBag: ['背包', ''], tMap: ['地图', ''], tPause: ['暂停', ''],
 };
 const TG_CTX = { tPlate: 1, tSmoke: 1, tInteract: 1 };
@@ -11213,14 +11244,19 @@ function gameUpdate(dt) {
   MANTLE.chkT -= dt; if (MANTLE.chkT <= 0) { MANTLE.chkT = 0.1; MANTLE.cand = !UI.panelOpen && !STATE.coopPause && PLAYER.onGround ? findMantle() : null; }
   if (touchMode) mantleUI();
   const tdc = !!TD.cand && !TD.on && !UI.panelOpen && P.alive;
+  STATE.flareGrab = !tdc ? findFlareGrab() : null;
+  const fgc = !!STATE.flareGrab;
   const pr = $('prompt');
   if (tdc) { pr.hidden = false; pr.innerHTML = `${touchMode ? '' : '<kbd>F</kbd>'}<span class="td">背后处决</span> · 无声`; }
+  else if (fgc) { pr.hidden = false; pr.innerHTML = `${touchMode ? '' : '<kbd>F</kbd>'}<span class="fg">捡起照明棒</span> · 朝准星扔开`; }
   else if (STATE.interact) {
     const c = STATE.interact, left = c.items.filter((i) => !i.taken).length;
     pr.hidden = false;
     pr.innerHTML = `${touchMode ? '' : '<kbd>F</kbd>'}${c.items.some((i) => !i.revealed) ? '搜索' : '查看'} ${c.name}${left ? '' : ' · 已搜空'}`;
   } else pr.hidden = true;
-  $('tInteract').classList.toggle('show', !tdc && !!STATE.interact && touchMode);
+  const tI = $('tInteract');
+  tI.classList.toggle('show', !tdc && (fgc || !!STATE.interact) && touchMode);
+  if (tI.classList.contains('flr') !== fgc) { tI.classList.toggle('flr', fgc); tI.setAttribute('aria-label', fgc ? '扔开照明棒' : '搜索'); }
   $('tTakedown').classList.toggle('show', tdc && touchMode);
   // extraction
   let inZone = null;
@@ -11360,7 +11396,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { FLARE, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
