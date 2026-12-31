@@ -7052,13 +7052,23 @@ function buildEnemyAssets() {
     const boot = C(boss ? 0x121212 : MAP_ID === 'desert' ? 0x8a7454 : 0x2a2622);
     ENEMY_GEO[k + 'shin'] = partsGeo([[LA([[0, 0.02], [0.064, 0.02], [0.068, -0.06], [0.071, -0.15], [0.062, -0.27], [0.055, -0.36], [0, -0.37]], 1, 1.1), cloth, 0, 0, 0], [R2(0.15, 0.12, 0.07, 0.03), dark, 0, -0.03, -0.07], [R2(0.155, 0.13, 0.29, 0.04), boot, 0, -0.445, -0.05], [R2(0.145, 0.05, 0.16, 0.02), boot, 0, -0.36, 0.0],
       [R2(0.165, 0.035, 0.3, 0.012), dark, 0, -0.505, -0.05], [R2(0.1, 0.06, 0.05, 0.015), dark, 0, -0.39, -0.17], [R2(0.13, 0.04, 0.16, 0.015), cloth, 0, -0.31, 0]]);
-    ENEMY_GEO[k + 'arms'] = partsGeo([
+    const ARMS = [
       [CAP(0.055, 0.34), cloth, 0.19, -0.08, -0.1, Math.PI / 2, 0.35, 0],
       [CAP(0.052, 0.46), cloth, -0.08, -0.07, -0.25, Math.PI / 2, -0.5, 0],
       [new THREE.TorusGeometry(0.05, 0.013, 6, 14), cloth, 0.13, -0.08, -0.25, 0, 0.35, 0], [new THREE.TorusGeometry(0.047, 0.013, 6, 14), cloth, 0.035, -0.07, -0.44, 0, -0.5, 0],
       [R2(0.11, 0.06, 0.09, 0.025), dark, 0.2, -0.04, -0.12, 0, 0.35, 0], [R2(0.11, 0.06, 0.09, 0.025), dark, -0.1, -0.03, -0.2, 0, -0.5, 0],
       [R2(0.075, 0.085, 0.09, 0.025), dark, 0.09, -0.1, -0.22], [R2(0.075, 0.075, 0.09, 0.025), dark, 0.075, -0.05, -0.5],
-    ]);
+    ];
+    if (!fr) {
+      // (v84) SHADE: the rifle held in the right hand only, and the left arm raised to shade the eyes from a flare's glare
+      ENEMY_GEO[k + 'armsR'] = partsGeo([0, 2, 4, 6].map((i) => [ARMS[i][0].clone(), ...ARMS[i].slice(1)]));
+      const seg = (r, a, b) => { const d = new V3().subVectors(b, a), g = CAP(r, d.length() + r * 1.4); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); return g; };
+      const sh = new V3(0, 0, 0), el = new V3(-0.05, 0.16, -0.24), hd = new V3(0.24, 0.34, -0.24);   // shoulder → elbow out in front → hand at the brow
+      const hand = R2(0.12, 0.032, 0.085, 0.014); hand.rotateZ(-0.5); hand.rotateX(0.3);
+      ENEMY_GEO[k + 'shade'] = partsGeo([[seg(0.052, sh, el), cloth], [seg(0.048, el, hd), cloth], [new THREE.TorusGeometry(0.047, 0.013, 6, 14), cloth, 0.19, 0.31, -0.24, 0.2, 1.0, 0.5],
+        [R2(0.1, 0.06, 0.085, 0.025), dark, -0.04, 0.15, -0.24, 0.3, 0, 0.6], [hand, dark, 0.255, 0.355, -0.24]]);
+    }
+    ENEMY_GEO[k + 'arms'] = partsGeo(ARMS);
   }
   ENEMY_GEO.gun = partsGeo([
     [RB(0.05, 0.07, 0.3, 0.01, 2), C(0x26282b), 0.08, -0.02, -0.28],
@@ -7107,13 +7117,13 @@ function buildSoldier(k, gk = 'gun') {
   const upper = new THREE.Group(); root.add(upper);
   const body = new THREE.Mesh(ENEMY_GEO[k + 'body'], ENEMY_MAT); upper.add(body);
   const arms = new THREE.Group(); arms.position.set(0, 1.38, 0); upper.add(arms);
-  arms.add(new THREE.Mesh(ENEMY_GEO[k + 'arms'], ENEMY_MAT));
+  const armsM = new THREE.Mesh(ENEMY_GEO[k + 'arms'], ENEMY_MAT); arms.add(armsM);
   if (!ENEMY_GEO[gk]) gk = 'gun';
   const gunHi = new THREE.Mesh(ENEMY_GEO[gk], ENEMY_HARD); arms.add(gunHi);
   const gunLo = new THREE.Mesh(ENEMY_GUN_LOS[gk] || (ENEMY_GUN_LOS[gk] = (() => { const g = new THREE.BoxGeometry(0.07, 0.12, 0.8); const b = new THREE.Box3().setFromBufferAttribute(ENEMY_GEO[gk].attributes.position); const c = b.getCenter(new V3()), sz = b.getSize(new V3()); g.scale(sz.x / 0.07 * 0.8, sz.y / 0.12 * 0.7, sz.z / 0.8); g.translate(c.x, c.y, c.z); return g; })()), ENEMY_HARD); gunLo.visible = false; arms.add(gunLo);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const far = new THREE.Mesh(farGeo(k), ENEMY_MAT); far.visible = false; root.add(far);
-  return { root, thL, shL, thR, shR, upper, arms, gunHi, gunLo, far, lod: 0, body, k };
+  return { root, thL, shL, thR, shR, upper, arms, armsM, gunHi, gunLo, far, lod: 0, body, k };
 }
 function animateSoldier(s, dt, vx, vz, yaw, crouch, aimPitch, armsYaw, limp = 0) {
   const vs = Math.hypot(vx, vz);
@@ -7667,6 +7677,7 @@ class Enemy {
   }
   update(dt) {
     if (this.puppet) { this.puppetUpdate(dt); return; }
+    if ((this.dead || this.tdHold) && this.s && this.s.shadeOn) shadeOff(this);
     if (this.dead) { this.deathAnim(dt); return; }
     if (this.tdHold) { this.vel.set(0, 0, 0); this.root.rotation.x = damp(this.root.rotation.x, -0.12, 10, dt); return; }   // grabbed from behind (takedown)
     const D = DIFF[RAID_DIFF] || DIFF.normal;
@@ -7910,6 +7921,7 @@ class Enemy {
     animateSoldier(this.s, dt, this.vel.x, this.vel.z, this.yaw, this.crouch, this.aimPitch, this.state === 'combat' ? 0 : 0.35, this.wound);
     this.applyHeal(dt, this.healT > 0 && HEAL.on);
     this.applyFlinch(dt);
+    shadeUpdate(this, dt);
   }
   stopHeal(why) {
     if (!(this.healT > 0)) return;
@@ -8237,6 +8249,7 @@ class Enemy {
   }
   fire(dist, D) {
     const T = this.tgt; if (!T) return;
+    this.fireT = TIME;
     this.root.updateMatrixWorld(true);
     const mz = this.arms.localToWorld(_mz.copy(this.muzzleLocal));
     const head = Math.random() < (this.boss ? 0.14 : 0.07);
@@ -9773,6 +9786,34 @@ function flareDazed(e, T, d) {
   if (flareZone(T.pos.x, T.pos.y, T.pos.z) === c) return false;   // you are standing in the same red light: nothing to look out into
   FLRDAZE.n++; if (e.dazeOf !== c && enemyShout(e, 'daze', 0.2)) e.dazeOf = c;   // once per flare: tells you it is working
   return true;
+}
+
+// (v84) SHADE: the v82 dazzle made visible. A contractor standing in the red light of a flare you threw back (the same
+// flareZone as v81/v82) lowers his rifle into his right hand and lifts his left forearm across his brow against the glare,
+// so on a phone you can see at a glance who is caught in your light and half blind. The arm drops at once when he fires
+// (it comes back 0.55 s after his last shot), flinches, heals, is grabbed or dies. One small mesh per shading contractor,
+// built on first use, hidden otherwise (no draw call); looks only, no change to the v82 numbers. Host/solo AI only.
+// SHADE.on = false restores v83.
+const SHADE = { on: true, n: 0, rest: 0.55, chk: 0.15 };
+function shadeOff(e) { const s = e.s; e.shadeK = 0; if (s.shade) s.shade.visible = false; if (s.shadeOn) { s.shadeOn = false; s.armsM.geometry = ENEMY_GEO[s.k + 'arms']; } }
+function shadeUpdate(e, dt) {
+  const s = e.s; if (!s || !s.armsM || !ENEMY_GEO[s.k + 'shade']) return;
+  let want = false;
+  if (SHADE.on && !e.dead && !e.tdHold && !((e.healK || 0) > 0.05) && !((e.flinch || 0) > 0.3) && TIME - (e.fireT ?? -99) > SHADE.rest && s.lod < 2) {
+    e.shadeChk = (e.shadeChk || 0) - dt;
+    if (e.shadeChk <= 0) { e.shadeChk = SHADE.chk; e.shadeZ = !!flareZone(e.pos.x, e.pos.y, e.pos.z); }
+    want = e.shadeZ;
+  } else e.shadeChk = 0;
+  e.shadeK = damp(e.shadeK || 0, want ? 1 : 0, want ? 7 : 16, dt);
+  const k = e.shadeK, on = k > 0.03;
+  if (!on) { if (s.shadeOn) shadeOff(e); return; }
+  if (!s.shade) { s.shade = new THREE.Mesh(ENEMY_GEO[s.k + 'shade'], ENEMY_MAT); s.shade.position.set(-0.2, 1.43, -0.02); s.shade.castShadow = false; s.shade.receiveShadow = true; s.upper.add(s.shade); }
+  if (!s.shadeOn) { s.shadeOn = true; s.armsM.geometry = ENEMY_GEO[s.k + 'armsR']; SHADE.n++; }
+  s.shade.visible = true;
+  const wob = Math.sin(TIME * 2.3 + e.idx) * 0.03;   // a little unsteady, squinting into the glare
+  s.shade.rotation.set(-(1 - k) * 1.6 + wob, (1 - k) * 0.3, 0);
+  s.arms.rotation.x = lerp(s.arms.rotation.x, -0.75, k); s.arms.rotation.y += 0.3 * k;   // rifle hangs muzzle-down in one hand, a little aside
+  s.upper.rotation.x -= 0.05 * k;   // leans back from the light
 }
 
 // ---- silent takedown (autopilot 2026-12-12): creep up behind an unaware contractor and finish him with the knife ----
@@ -11454,7 +11495,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { FLTINT, FLRDAZE, flareDazed, FLRBACK, flareZone, FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { SHADE, shadeUpdate, ENEMY_GEO, FLTINT, FLRDAZE, flareDazed, FLRBACK, flareZone, FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
