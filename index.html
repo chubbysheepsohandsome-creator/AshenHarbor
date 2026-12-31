@@ -6653,7 +6653,9 @@ function sfxLampBreak(pos) {
 // sight) counts as standing in light for every contractor (no dark-room cover, no v77 half-blindness), so the answer is to
 // leave the red light. Two instanced additive meshes, only while a flare burns (≤ 2 draw calls); no real light, no shader
 // cost. A flare that lands in the sea fizzles out. Host-side AI only, like the v55 smoke.
-const FLARE = { on: true, C: [], max: 3, life: 26, R: 6.5, cd: 7, lastT: -99, lost: 1.4, maxD: 20, n: 0, lit: 0, log: [], glare: null, pool: null, tick: 0, grabR: 1.9, tossed: 0 };
+const FLARE = { on: true, C: [], max: 3, life: 26, R: 6.5, cd: 7, lastT: -99, lost: 1.4, maxD: 20, n: 0, lit: 0, log: [], glare: null, pool: null, tint: null, tick: 0, grabR: 1.9, tossed: 0 };
+// v83: strength of the floor tint under a burning flare (green, blue taken out at the centre); harbour floors are dark, so less there
+const FLTINT = { on: true, desert: [0.5, 0.56], harbor: [0.26, 0.3] };
 const _flM = new THREE.Matrix4(), _flQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), _flS = new THREE.Vector3(), _flC = new THREE.Color(), _flP = new THREE.Vector3();
 let FLARE_GEO = null, FLARE_MAT = null;
 function flareMesh() {
@@ -6672,7 +6674,10 @@ function flareBuild() {
   const geo = new THREE.PlaneGeometry(1, 1);
   FLARE.glare = makeInst(geo, mk(tex(0.1, 0.5), false), FLARE.max, 7);
   FLARE.pool = makeInst(geo, mk(tex(0.3, 0.42), true), FLARE.max, 5);
-  for (const im of [FLARE.glare, FLARE.pool]) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FLARE.max * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.visible = false; im.castShadow = im.receiveShadow = false; }
+  // v83 FLTINT: an additive red pool barely shows on pale 赤砂 sand/plaster (the red channel is already near full), so under it
+  // a darkening pool takes green/blue out of the floor (dst * (1 - src)): the floor turns red instead of just a little brighter
+  FLARE.tint = makeInst(geo, new THREE.MeshBasicMaterial({ map: tex(0.35, 0.55), transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcColorFactor, premultipliedAlpha: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), FLARE.max, 4);
+  for (const im of [FLARE.glare, FLARE.pool, FLARE.tint]) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FLARE.max * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.visible = false; im.castShadow = im.receiveShadow = false; }
 }
 // 0..1: how much a burning flare lights the spot (x, y, z) (feet height); 0 at once when none burns
 function flareLight(x, y, z) {
@@ -6690,7 +6695,7 @@ function flareLight(x, y, z) {
   }
   return best;
 }
-function flareClear() { for (const c of FLARE.C) if (c.m) scene.remove(c.m); FLARE.C.length = 0; FLARE.lastT = -99; FLARE.lit = 0; if (FLARE.glare) { FLARE.glare.visible = FLARE.pool.visible = false; FLARE.glare.count = FLARE.pool.count = 0; } }
+function flareClear() { for (const c of FLARE.C) if (c.m) scene.remove(c.m); FLARE.C.length = 0; FLARE.lastT = -99; FLARE.lit = 0; if (FLARE.glare) { FLARE.glare.visible = FLARE.pool.visible = FLARE.tint.visible = false; FLARE.glare.count = FLARE.pool.count = FLARE.tint.count = 0; } }
 // e lobs his flare onto (tx, tz) (where he last saw you); a wall in the way: it lands short, on his side
 function enemyThrowFlare(e, tx, tz) {
   if (!FLARE.on || e.dead || e.puppet || !(e.flares > 0) || FLARE.C.length >= FLARE.max) return false;
@@ -6729,11 +6734,11 @@ function flareDouse(c) {
 }
 function updateFlares(dt) {
   const C = FLARE.C;
-  if (!C.length) { if (FLARE.glare && FLARE.glare.visible) { FLARE.glare.visible = FLARE.pool.visible = false; } FLARE.lit = 0; return; }
+  if (!C.length) { if (FLARE.glare && (FLARE.glare.visible || FLARE.pool.visible || FLARE.tint.visible)) { FLARE.glare.visible = FLARE.pool.visible = FLARE.tint.visible = false; } FLARE.lit = 0; return; }
   flareBuild();
-  const G = FLARE.glare, PL = FLARE.pool, cp = camera.position, desert = MAP_ID === 'desert';
+  const G = FLARE.glare, PL = FLARE.pool, TN = FLARE.tint, cp = camera.position, desert = MAP_ID === 'desert', TK = FLTINT.on ? (desert ? FLTINT.desert : FLTINT.harbor) : null;
   const pxK = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(200, innerHeight);
-  let ng = 0, np = 0, lit = 0;
+  let ng = 0, np = 0, nt = 0, lit = 0;
   for (let i = C.length - 1; i >= 0; i--) {
     const c = C[i]; c.t += dt;
     if (c.n && NADES.includes(c.n)) { c.x = c.n.p.x; c.y = c.n.p.y; c.z = c.n.p.z; } else c.n = null;
@@ -6757,6 +6762,7 @@ function updateFlares(dt) {
       _flS.set(r * 2, r * 2, 1); _flM.compose(_tmpV.set(c.x, gy + 0.03, c.z), _flQ, _flS);
       const b = k * (desert ? 0.5 : 0.66);
       PL.setMatrixAt(np, _flM); PL.setColorAt(np, _flC.setRGB(b, b * 0.2, b * 0.12)); np++;
+      if (TK) { const t = Math.min(1, c.k) * (0.92 + fl * 0.08); TN.setMatrixAt(nt, _flM); TN.setColorAt(nt, _flC.setRGB(0, TK[0] * t, TK[1] * t)); nt++; }
       // pink smoke wisp + a few sparks, fewer far away (phones)
       c.fx -= dt;
       if (c.fx <= 0 && dCam < 80) {
@@ -6767,8 +6773,8 @@ function updateFlares(dt) {
       c.snd -= dt; if (c.snd <= 0) { c.snd = rnd(0.25, 0.6); if (dCam < 22) sfxFlare(c, 1); }
     }
   }
-  G.count = ng; PL.count = np; G.visible = ng > 0; PL.visible = np > 0;
-  G.instanceMatrix.needsUpdate = PL.instanceMatrix.needsUpdate = true; G.instanceColor.needsUpdate = PL.instanceColor.needsUpdate = true;
+  G.count = ng; PL.count = np; TN.count = nt; G.visible = ng > 0; PL.visible = np > 0; TN.visible = nt > 0;
+  G.instanceMatrix.needsUpdate = PL.instanceMatrix.needsUpdate = TN.instanceMatrix.needsUpdate = true; G.instanceColor.needsUpdate = PL.instanceColor.needsUpdate = TN.instanceColor.needsUpdate = true;
   FLARE.lit = lit;
 }
 // kind 0: strike (scratch + soft whoosh), 1: burning crackle tick, 2: fizzle in water. All quiet.
@@ -11448,7 +11454,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { FLRDAZE, flareDazed, FLRBACK, flareZone, FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { FLTINT, FLRDAZE, flareDazed, FLRBACK, flareZone, FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
