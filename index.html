@@ -146,6 +146,8 @@ button:focus-visible,.btn:focus-visible{outline:2px solid var(--amber);outline-o
 #vitals .num{width:34px;text-align:right;font-family:var(--f-mono);font-size:15px}
 #bagValue{font-family:var(--f-mono);font-size:15px;color:var(--amber)}
 #bagValue small{font-family:var(--f-body);color:var(--ink-dim);font-size:11.5px;margin-right:6px;letter-spacing:.1em}
+#bagValue em{font-style:normal;color:rgba(240,235,224,.62);font-size:.8em;margin-left:5px}#bagValue em.ok{color:#5fd38a}
+#pauseCt{display:flex;flex-direction:column;gap:4px}#pauseCt .ctItem{font-size:12px;padding:4px 8px}#pauseCt .ctItem b{font-family:var(--f-mono);white-space:nowrap;color:var(--ink-dim)}#pauseCt .ctItem.ok{border-left-color:#5fd38a}#pauseCt .ctItem.ok b{color:#5fd38a}#pauseCt .ctHd{font-size:11px;letter-spacing:.12em;color:var(--ink-dim)}
 #meds{font-size:12.5px;color:var(--ink-dim);font-family:var(--f-body)}
 #weaponInfo{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));text-align:right;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 #weaponInfo .wname{font-size:14px;letter-spacing:.1em;color:var(--ink-dim)}
@@ -499,6 +501,8 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #weaponInfo .slots{margin-top:3px}#weaponInfo .slots span{font-size:10px;padding:1px 5px}
   #toasts{bottom:calc(92px + env(safe-area-inset-bottom,0px));font-size:12px}
   #toasts div{white-space:normal;max-width:60vw;text-align:center}
+  /* (v88) keep toasts in the free column between the left lean buttons and the right button cluster (long ones used to run under 手雷/换弹 on 667-wide phones) */
+  #toasts{left:calc(50% - 34px)}#toasts div{box-sizing:border-box;max-width:min(60vw,max(150px,calc(100vw - 470px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))))}
   #prompt{font-size:12.5px;top:calc(50% + 44px);padding:5px 10px}
   #tInteract,#tTakedown{width:52px!important;height:52px!important;left:calc(50% + 66px)!important;top:calc(50% + 62px)!important}
   #progress{top:calc(50% + 78px);width:200px}
@@ -605,7 +609,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
     <div id="toasts"></div>
     <div id="vitals">
       <div id="team"></div>
-      <div id="bagValue"><small>背包价值</small><span>¥0</span></div>
+      <div id="bagValue"><small>背包价值</small><span>¥0</span><em id="bagGoal"></em></div>
       <div class="row"><span class="lbl">护甲</span><div class="bar armor"><i id="armorBar"></i></div><span class="num" id="armorNum">0</span></div>
       <div class="row"><span class="lbl">生命</span><div class="bar"><i id="hpBar"></i></div><span class="num" id="hpNum">100</span></div>
       <div class="row"><span class="lbl">体力</span><div class="bar stam"><i id="stamBar"></i></div><span class="num" id="bleedNum"></span></div>
@@ -758,6 +762,7 @@ body.tguide #touch .tbtn[data-tg].tgctx{border-style:dashed}
     <div class="dialog">
       <h2>行动暂停</h2>
       <div class="sub" id="pauseSub" style="color:var(--ink-dim);font-size:13px"></div>
+      <div id="pauseCt" hidden></div>
       <div class="menuBtns" style="max-width:none">
         <button class="btn primary" id="btnResume">继续行动 <em>RESUME</em></button>
         <button class="btn" id="btnSettings2">画质与操作 <em>SETTINGS</em></button>
@@ -9382,6 +9387,50 @@ function renderContracts() {
   $('contractList').innerHTML = list.map((c) => `<div class="ctItem"><span>${c.desc}</span><b>+${fmtMoney(c.reward)}</b></div>`).join('');
 }
 
+// (v88) in-raid contract tracker. Before: the black-market contracts (搜索 N 个容器 / 消灭 N 名 / 爆头 / 带出 ≥ ¥X / 铁砧) were shown only on the menu,
+// so during a raid you could not tell how far along you were or whether one was already done — the goal vanished the moment you deployed.
+// Now: a toast each time a counted contract advances (合同进度 · 消灭承包商 2 / 3), a green one when it is met (✓ 合同达成 … 撤离后 +¥X) with a soft
+// two-note chime, the bag-value line in the HUD shows the 带出 target next to your bag value (green ✓ once met; back to dim if you drop loot below it),
+// and the pause screen lists every contract with its live progress. Reads the same counters the result screen pays out on. ?ctk=0 restores v87.
+const CTRK = { on: !/[?&]ctk=0/.test(location.search), list: [], last: {}, done: {}, t: 0, mul: 1, n: 0, log: [] };
+const CT_SHORT = { val: '带出物资', kills: '消灭承包商', heads: '爆头击杀', loot: '搜索容器', boss: '击杀「铁砧」' };
+function ctrkProg() { const P = PLAYER; return { val: bagValue(), kills: P.kills || 0, heads: P.heads || 0, loot: P.looted || 0, boss: P.bossKills || 0 }; }
+function ctrkReward(c) { return Math.round(c.reward * CTRK.mul); }
+function ctrkReset() {
+  CTRK.list = []; CTRK.done = {}; CTRK.t = 0; CTRK.n = 0; CTRK.log.length = 0;
+  if (CTRK.on) { try { CTRK.list = syncContracts(stash()).map((c) => ({ type: c.type, target: c.target, reward: c.reward, desc: c.desc })); CTRK.mul = (getProg().hide.intel | 0) >= 2 ? 1.3 : 1; } catch (e) { CTRK.list = []; } }
+  CTRK.last = ctrkProg(); ctrkGoal();
+}
+function sfxContract() { if (!AU.ctx) return; const t = AU.ctx.currentTime; tone(t, AU.master, { f0: 660, type: 'triangle', a: 0.004, d: 0.22, g: 0.07 }); tone(t + 0.12, AU.master, { f0: 990, type: 'triangle', a: 0.004, d: 0.34, g: 0.06 }); }
+function ctrkGoal() {
+  const el = $('bagGoal'); if (!el) return;
+  const c = CTRK.list.find((x) => x.type === 'val');
+  const txt = c ? (CTRK.done.val ? '✓ 合同' : '/ ' + fmtMoney(c.target)) : '';
+  if (el.textContent !== txt) el.textContent = txt;
+  el.classList.toggle('ok', !!(c && CTRK.done.val));
+}
+function ctrkTick(dt) {
+  if (!CTRK.on || !CTRK.list.length || !PLAYER.alive) return;
+  CTRK.t -= dt; if (CTRK.t > 0) return; CTRK.t = 0.25;
+  const pr = ctrkProg();
+  for (const c of CTRK.list) {
+    const v = pr[c.type] || 0, was = CTRK.last[c.type] || 0, hit = v >= c.target;
+    if (hit && !CTRK.done[c.type]) { CTRK.done[c.type] = true; CTRK.n++; CTRK.log.push({ t: TIME, type: c.type, ev: 'done', v }); toast(`✓ 合同达成 · ${CT_SHORT[c.type] || c.desc} · 撤离后 +${fmtMoney(ctrkReward(c))}`, '#5fd38a'); sfxContract(); }
+    else if (!hit && CTRK.done[c.type]) { CTRK.done[c.type] = false; CTRK.log.push({ t: TIME, type: c.type, ev: 'lost', v }); toast(`合同未达标 · 背包 ${fmtMoney(v)} / ${fmtMoney(c.target)}`, '#e0a040'); }
+    else if (!hit && c.type !== 'val' && v > was) { CTRK.log.push({ t: TIME, type: c.type, ev: 'prog', v }); toast(`合同进度 · ${CT_SHORT[c.type] || c.desc} ${v} / ${c.target}`, '#d9b25a'); }
+  }
+  CTRK.last = pr; ctrkGoal();
+}
+function ctrkPause() {
+  const box = $('pauseCt'); if (!box) return;
+  if (!CTRK.on || !CTRK.list.length) { box.hidden = true; return; }
+  const pr = ctrkProg();
+  box.innerHTML = '<div class="ctHd">黑市悬赏合同 · 撤离兑现</div>' + CTRK.list.map((c) => { const v = pr[c.type] || 0, ok = v >= c.target;
+    const pg = c.type === 'val' ? `${fmtMoney(Math.min(v, c.target))} / ${fmtMoney(c.target)}` : `${Math.min(v, c.target)} / ${c.target}`;
+    return `<div class="ctItem${ok ? ' ok' : ''}"><span>${c.desc}</span><b>${ok ? '✓ ' : ''}${pg} · +${fmtMoney(ctrkReward(c))}</b></div>`; }).join('');
+  box.hidden = false;
+}
+
 // ================= game state & flow =================
 const STATE = { mode: 'loading', timeLeft: 1200, extracts: [], beacons: {}, extractT: 0, kills: 0, suppress: 0, raidStart: 0, deathTimer: 0, interact: null };
 const RAID_TIME = 20 * 60;
@@ -9454,6 +9503,7 @@ function startRaid(opts = {}) {
   showScreen(null);
   $('hud').hidden = false; $('touch').hidden = !touchMode;
   $('objective').textContent = '开放撤离点：' + ex.map((e) => e.name).join(' / ');
+  ctrkReset();
   $('killfeed').innerHTML = ''; $('toasts').innerHTML = ''; voxReset();
   for (const s of SHELLS) s.m.visible = false;
   for (const d of DECALS) { d.visible = false; d.userData.live = false; }
@@ -9474,7 +9524,7 @@ function pause() {
     STATE.coopPause = true;
     closePanels(false); releasePointer();
     INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null; MANTLE.cand = null;
-    $('pauseSub').textContent = '联机中：战局不会暂停，敌人仍可能攻击你。';
+    $('pauseSub').textContent = '联机中：战局不会暂停，敌人仍可能攻击你。'; ctrkPause();
     showScreen('pause'); $('touch').hidden = true;
     return;
   }
@@ -9482,7 +9532,7 @@ function pause() {
   closePanels(false);
   releasePointer();
   INPUT.keys.clear(); INPUT.mouseFire = INPUT.mouseAds = false; INPUT.tFire = 0; setTLean(0); autoFireReset(); autoFireUI(); takedownEnd(); TD.cand = null; MANTLE.cand = null;
-  $('pauseSub').textContent = `剩余时间 ${fmtTime(STATE.timeLeft)} · 背包价值 ${fmtMoney(bagValue())} · 击杀 ${PLAYER.kills}`;
+  $('pauseSub').textContent = `剩余时间 ${fmtTime(STATE.timeLeft)} · 背包价值 ${fmtMoney(bagValue())} · 击杀 ${PLAYER.kills}`; ctrkPause();
   showScreen('pause');
   $('touch').hidden = true;
 }
@@ -11422,6 +11472,7 @@ function gameUpdate(dt) {
   wlightUpdate(dt);
   for (const e of ENEMIES) e.update(dt);
   lootTick(dt);
+  ctrkTick(dt);
   STATE.suppress = damp(STATE.suppress, 0, 1.8, dt);
   if (!P.alive) { STATE.deathTimer -= dt; if (STATE.deathTimer <= 0) endRaid('dead'); }
   // interaction prompt
@@ -11583,7 +11634,7 @@ async function init() {
 }
 init().catch((err) => { console.error(err); $('loadText').textContent = '加载失败：' + (err && err.message ? err.message : err); });
 window.__hit = { bulletcast, raycast, HIT, get ready() { return HITREADY; }, HITSET, COLLIDERS };
-window.__ashfall = { BLOBSH, blobUpdate, get Q() { return Q; }, applyQuality, SSHAD, sshadUpdate, SHADE, shadeUpdate, ENEMY_GEO, FLTINT, FLRDAZE, flareDazed, FLRBACK, flareZone, FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
+window.__ashfall = { CTRK, toast, ctrkTick, ctrkPause, pause, resume, syncContracts, stash, BAG, get CONTAINERS() { return CONTAINERS; }, BLOBSH, blobUpdate, get Q() { return Q; }, applyQuality, SSHAD, sshadUpdate, SHADE, shadeUpdate, ENEMY_GEO, FLTINT, FLRDAZE, flareDazed, FLRBACK, flareZone, FLARE, findFlareGrab, flareToss, flareLight, enemyThrowFlare, updateFlares, flareClear, MSTAT, LAMPBLIND, lampBlindAt, LAMPDARK, LAMPHIT, lampShot, lampBreak, ELIGHT, elightUpdate, elightOn, elightHide, WLIGHT, wlightUpdate, wlightOn, wlightToggle, wlightEnsure, sampleSkyMap, LASER, laserUpdate, laserHide, laserToggle, hipOf, WPAD, RSTEP, stepWet, stepKick, HEAT, heatAdd, heatWet, WDEFS, RPUSH, reloadHeard, coverPick, pushSmoke, sfxGun, sfxStep, sfxSoldierStep, stepRoom, ACOU, acouAt, acouRoute, acouListener, spotFree, BAR, drumPick, barrelHit, barrelIgnite, barrelBlow, barrelsReset, barrelChain, BIRDS, birdsReset, birdsDisturb, birdsFlush, birdPerches, updateBirds, WX, wxSet, wxApply, wxRoofAt, WPAD, wpadPlace, wpadTap, modeTag, cycleMode, playerThrowNade, nadeAimStart, nadeAimEnd, SMOKE, popSmoke, smokeBlocks, sightClear, enemyThrowSmoke, updateSmoke, TGUIDE, tgOpen, tgClose, tgLayout, SCOPE, scopeWindow, get FX_ADD() { return FX_ADD; }, get FX_SMOKE() { return FX_SMOKE; }, WATERFX, fxSplash, fxWaterBlast, explode, NADES, throwNade, SEA_X, WATER_Y, GYRO, AIM, aimAssist, pause, resume, gyroOnMotion, gyroApply, gyroSync, gyroRequest, gyroAngle, get TIME() { return TIME; }, HELMET, knockHelmet, updateHelmets, RICO, ricochet, TREEPOS, underTree, clearOfTrees, SPAWNS, HEAL, bandGeo, LAYOUT, layoutApply, CMPL, cmpLayout, drawCompass, NAIM, nadeSim, nadeCanAim, MANTLE, findMantle, startMantle, mantleEnd, bodyFits, EFL, EFLASH, enemyFlash, eflashSize, updateEnemyFlashes, FALL, moraleHit, SETTINGS, WIRE, get scene() { return scene; }, SNDVIS, soundPing, sndVisUpdate, sndVisClear, EKITS, kitFor, GLINT, groundAt, GUNDROP, dropEnemyGun, TD, findTakedown, startTakedown, takedownOK, RLP, reloadKind, startReload, WDRIP, woundDrip, VOX, enemyShout, voxSay, setTLean, DIFF, get LOCALT() { return LOCALT; }, SMITH, STEPS, AU, initAudio, animateSoldierT: animateSoldier, PEN, EPEN, penPower, shotRay, INST, TRACERS, DECALS, SHELLS, spawnDecal, PCULL, pcullRebuild, THREE, PSAVE, AF, LM, raycast, equip, NADES, throwNade, addMissIndicator, MAT, COLLIDERS, POI, AIM, ENEMIES, TP, INPUT, get P() { return P; }, get cam() { return camera; }, get renderer() { return renderer; }, renderContracts, stash, get RAID_DIFF() { return RAID_DIFF; }, startRaid, endRaid, getGear, saveGear, store, applyLoadout, usePlate, useMed, PLAYER, ENEMIES, STATE, CONTAINERS, WEAPON, camera, openLoot, BAG, get NET() { return NET; }, netEvent: (...a) => netEvent(...a), takeItem: (c, i) => takeItem(c, i), damagePlayer, DLOG };
 
 // ================= co-op (up to 3) over the artifact `room` capability =================
 // Everything travels in each player's room *presence* (works for every viewer, any share level):
