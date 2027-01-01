@@ -1111,8 +1111,10 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // map: only the map geometry (merged statics, decor, loot crates) is drawn into it, once, and again only after you have
 // moved SSHAD.move metres — no shadow pass in ordinary frames. It uses BasicShadowMap, whose single tap is replaced
 // here by a 2×2 bilinear compare (4 taps vs 9–17 for PCF/PCFSoft), so edges are soft but the per-pixel cost stays low.
-// Soldiers, drums, grenades and smoke cast no shadow on low (they still receive the map's shade). ?ssh=0 = v84.
-const SSHAD = { on: new URLSearchParams(location.search).get('ssh') !== '0', range: 60, move: 18, nb: 0.05, done: false, pend: false, n: 0, c: new THREE.Vector3(1e9, 0, 1e9), off: [], keep: new Set() };
+// Soldiers, grenades and smoke cast no shadow on low (they still receive the map's shade). ?ssh=0 = v84.
+// (v87) SSHAD.drums: the red fuel drums are baked in too (one instanced mesh), so they no longer float on the sunlit
+// floor; a drum that blows (squashed, charred) or a raid reset re-bakes once (SSHAD.rb counts it). ?shd=0 = v86.
+const SSHAD = { on: new URLSearchParams(location.search).get('ssh') !== '0', range: 60, move: 18, nb: 0.05, done: false, pend: false, n: 0, c: new THREE.Vector3(1e9, 0, 1e9), off: [], keep: new Set(), drums: new URLSearchParams(location.search).get('shd') !== '0', rb: 0 };
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('\t\t#else\n\t\t\tshadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );',
   '\t\t#else\n\t\t\tvec2 sTs = vec2( 1.0 ) / shadowMapSize; vec2 sSt = shadowCoord.xy * shadowMapSize - 0.5; vec2 sF = fract( sSt ); vec2 sB = ( floor( sSt ) + 0.5 ) * sTs;\n' +
   '\t\t\tshadow = mix( mix( texture2DCompare( shadowMap, sB, shadowCoord.z ), texture2DCompare( shadowMap, sB + vec2( sTs.x, 0.0 ), shadowCoord.z ), sF.x ),\n' +
@@ -3217,6 +3219,7 @@ function sshadUpdate(f) {
   for (const m of STATIC_MESHES) keep.add(m);
   for (const d of DECOR) d.traverse((m) => { if (m.isMesh) keep.add(m); });
   for (const c of CONTAINERS) if (c.mesh) keep.add(c.mesh);
+  if (SSHAD.drums && BAR.mesh) keep.add(BAR.mesh);   // (v87) fuel drums join the bake; barrelPose asks for a re-bake when one blows
   SSHAD.off.length = 0;
   scene.traverse((o) => { if (o.isMesh && o.castShadow && !keep.has(o)) { o.castShadow = false; SSHAD.off.push(o); } });
   renderer.shadowMap.needsUpdate = true; SSHAD.pend = true; SSHAD.done = true; SSHAD.n++;
@@ -11312,6 +11315,7 @@ function barrelPose(b) {
   _bm4.compose(_bp.set(b.x, 0, b.z), _bq, _bs.set(blown ? 1.08 : 1, blown ? 0.36 : 1, blown ? 1.08 : 1));
   BAR.mesh.setMatrixAt(b.i, _bm4); BAR.mesh.setColorAt(b.i, blown ? _bcol.setRGB(0.09, 0.08, 0.075) : _bcol.setRGB(1, 1, 1));
   BAR.mesh.instanceMatrix.needsUpdate = true; if (BAR.mesh.instanceColor) BAR.mesh.instanceColor.needsUpdate = true;
+  if (SSHAD.baked && SSHAD.drums && SSHAD.done) { SSHAD.done = false; SSHAD.rb++; }   // (v87) its baked shadow must change with it
 }
 function barrelHissStop(b) { if (b.snd) { try { b.snd.g.gain.setTargetAtTime(0.0001, AU.ctx.currentTime, 0.05); b.snd.s.stop(AU.ctx.currentTime + 0.3); } catch (e) { /* already stopped */ } b.snd = null; } }
 function barrelsReset() {
