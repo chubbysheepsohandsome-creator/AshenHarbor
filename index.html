@@ -536,6 +536,19 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #weaponInfo{padding:3px 10px;top:calc(120px + env(safe-area-inset-top,0px))}
 }
 @media (prefers-reduced-motion:reduce){#killfeed div,#toasts div{animation-duration:.01s;animation-delay:0s;opacity:1}}
+/* v89 PAUSE2: short landscape phones — pause dialog in two columns (info + contracts | buttons) so 放弃行动 stays in view without scrolling */
+@media (orientation:landscape) and (max-height:540px) and (min-width:600px){
+  html:not(.p2off) #pause .dialog{width:min(780px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,34%);grid-template-rows:auto auto 1fr;column-gap:16px;row-gap:8px;align-items:start}
+  html:not(.p2off) #pause .dialog>h2{grid-column:1;grid-row:1;margin:0}
+  html:not(.p2off) #pause #pauseSub{grid-column:1;grid-row:2}
+  html:not(.p2off) #pause #pauseCt{grid-column:1;grid-row:3}
+  html:not(.p2off) #pause .menuBtns{grid-column:2;grid-row:1/4;align-self:center;gap:8px}
+  html:not(.p2off) #pause .menuBtns .btn{min-height:46px;padding:8px 12px;font-size:13.5px;gap:8px}
+  html:not(.p2off) #pause .menuBtns .btn em{font-size:9.5px;letter-spacing:.06em}
+  html:not(.p2off) #pause #pauseCt .ctItem{flex-wrap:wrap;row-gap:1px;column-gap:8px}
+  html:not(.p2off) #pause #pauseCt .ctItem b{margin-left:auto}
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:600px) and (max-width:700px){html:not(.p2off) #pause .menuBtns .btn em{display:none}}
 
 /* touch button layout editor (v47) */
 #touch .tbtn{opacity:var(--tbo,1)}
@@ -9392,6 +9405,8 @@ function renderContracts() {
 // Now: a toast each time a counted contract advances (合同进度 · 消灭承包商 2 / 3), a green one when it is met (✓ 合同达成 … 撤离后 +¥X) with a soft
 // two-note chime, the bag-value line in the HUD shows the 带出 target next to your bag value (green ✓ once met; back to dim if you drop loot below it),
 // and the pause screen lists every contract with its live progress. Reads the same counters the result screen pays out on. ?ctk=0 restores v87.
+// v89 PAUSE2: two-column pause dialog on short landscape phones (CSS); ?p2=0 restores the v88 single column.
+if (/[?&]p2=0/.test(location.search)) document.documentElement.classList.add('p2off');
 const CTRK = { on: !/[?&]ctk=0/.test(location.search), list: [], last: {}, done: {}, t: 0, mul: 1, n: 0, log: [] };
 const CT_SHORT = { val: '带出物资', kills: '消灭承包商', heads: '爆头击杀', loot: '搜索容器', boss: '击杀「铁砧」' };
 function ctrkProg() { const P = PLAYER; return { val: bagValue(), kills: P.kills || 0, heads: P.heads || 0, loot: P.looted || 0, boss: P.bossKills || 0 }; }
